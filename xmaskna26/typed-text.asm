@@ -121,31 +121,80 @@
     .return plain
 }
 
-.macro TypedTextDrawGlyph(text, index, bitmap) {
+.struct TypedTextWriteGroup { value, offsets }
+
+.function typedTextGroupByValue(offsets, valueAt) {
+    .var offsetsByValue = Hashtable()
+    .for (var i = 0; i < offsets.size(); i++) {
+        .var offset = offsets.get(i)
+        .var value = valueAt.get(i)
+        .if (!offsetsByValue.containsKey(value)) {
+            .eval offsetsByValue.put(value, List())
+        }
+        .eval offsetsByValue.get(value).add(offset)
+    }
+    .var groups = List()
+    .var values = offsetsByValue.keys()
+    .for (var i = 0; i < values.size(); i++) {
+        .var value = values.get(i).asNumber()
+        .eval groups.add(TypedTextWriteGroup(value, offsetsByValue.get(value).lock()))
+    }
+    .return groups.lock()
+}
+
+.function typedTextGlyphGroups(text, index) {
     .var bytesAfterGlyph = text.bytesPerGlyph.get(index)
-    .for (var i = 0; i < bytesAfterGlyph.keys().size(); i++) {
-        .var offset = bytesAfterGlyph.keys().get(i).asNumber()
-        lda #bytesAfterGlyph.get(offset)
-        sta bitmap + offset
+    .var keys = bytesAfterGlyph.keys()
+    .var offsets = List()
+    .var values = List()
+    .for (var i = 0; i < keys.size(); i++) {
+        .var offset = keys.get(i).asNumber()
+        .eval offsets.add(offset)
+        .eval values.add(bytesAfterGlyph.get(offset))
+    }
+    .return typedTextGroupByValue(offsets, values)
+}
+
+.function typedTextEraseGroups(text) {
+    .var keys = text.bitmapState.keys()
+    .var offsets = List()
+    .var values = List()
+    .for (var i = 0; i < keys.size(); i++) {
+        .var offset = keys.get(i).asNumber()
+        .eval offsets.add(offset)
+        .eval values.add(typedOriginalBitmapByte(text.picture, offset))
+    }
+    .return typedTextGroupByValue(offsets, values)
+}
+
+.macro TypedTextDrawGlyph(text, index, bitmap) {
+    .var groups = typedTextGlyphGroups(text, index)
+    .for (var i = 0; i < groups.size(); i++) {
+        lda #groups.get(i).value
+        .for (var j = 0; j < groups.get(i).offsets.size(); j++) {
+            sta bitmap + groups.get(i).offsets.get(j)
+        }
     }
 }
 
 .macro TypedTextErase(text, bitmap) {
-    .var offsets = text.bitmapState.keys()
-    .for (var i = 0; i < offsets.size(); i++) {
-        .var offset = offsets.get(i).asNumber()
-        lda #typedOriginalBitmapByte(text.picture, offset)
-        sta bitmap + offset
+    .var groups = typedTextEraseGroups(text)
+    .for (var i = 0; i < groups.size(); i++) {
+        lda #groups.get(i).value
+        .for (var j = 0; j < groups.get(i).offsets.size(); j++) {
+            sta bitmap + groups.get(i).offsets.get(j)
+        }
     }
 }
 
 .macro TypedTextPrepareColors(text, screen, colorRam) {
     .var cells = text.touchedCells.keys()
+    lda #TYPED_TEXT_SCREEN_VALUE
     .for (var i = 0; i < cells.size(); i++) {
-        .var cell = cells.get(i).asNumber()
-        lda #TYPED_TEXT_SCREEN_VALUE
-        sta screen + cell
-        lda #TYPED_TEXT_COLOR_RAM_VALUE
-        sta colorRam + cell
+        sta screen + cells.get(i).asNumber()
+    }
+    lda #TYPED_TEXT_COLOR_RAM_VALUE
+    .for (var i = 0; i < cells.size(); i++) {
+        sta colorRam + cells.get(i).asNumber()
     }
 }

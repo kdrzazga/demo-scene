@@ -21,7 +21,7 @@
     .const KEY_REPEAT_FRAMES = 4
     .const PAUSE_BEFORE_RETURN_FRAMES = 20
     .const PAUSE_AFTER_EDIT_FRAMES = 25
-    .const LISTING_LINE = "10 SOS 2049"
+    .const LISTING_LINE = "10 SOS 2064"
     .const LOGICAL_LINE_LENGTH = 80
     .const ROWS_UP_TO_LETTER_O = 2
     .const COLUMN_OF_LETTER_O = 4
@@ -32,10 +32,9 @@
     .const DOUBLE_SPEED_FIRST_TICK = SECONDS_AT_NORMAL_MUSIC_SPEED * FRAMES_PER_SECOND
     .const DOUBLE_SPEED_END_TICK = SONG_LENGTH_TICKS - SECONDS_AT_NORMAL_MUSIC_SPEED * FRAMES_PER_SECOND
     .const KERNAL_RESET = $fce2
-    .const SECONDS_FROM_MUSIC_END_TO_RESET = 6
-    .const SECONDS_FROM_MUSIC_END_TO_SID_KILL = 2
-    .const FRAMES_FROM_SID_KILL_TO_RESET = (SECONDS_FROM_MUSIC_END_TO_RESET - SECONDS_FROM_MUSIC_END_TO_SID_KILL) * FRAMES_PER_SECOND
-    .assert "SID kill countdown must fit in one byte", FRAMES_FROM_SID_KILL_TO_RESET < 256, true
+    .const LOOPED_NOTES_TICKS = 449
+    .const MUSIC_STOP_TICK = SONG_LENGTH_TICKS + LOOPED_NOTES_TICKS
+    .const SECONDS_FROM_SID_KILL_TO_RESET = 4
     .const HALF_FRAME_MUSIC_IRQ_LINE = IRQ_RASTER_LINE - PAL_RASTER_LINES / 2
 
     .encoding "petscii_upper"
@@ -284,11 +283,16 @@
             inc music_ticks_played + 1
     music_tick_counted:
             lda music_ticks_played
-            cmp #<SONG_LENGTH_TICKS
+            cmp #<MUSIC_STOP_TICK
             bne music_still_playing
             lda music_ticks_played + 1
-            cmp #>SONG_LENGTH_TICKS
+            cmp #>MUSIC_STOP_TICK
             bne music_still_playing
+            lda #0
+            sta $d418
+            sta $d404
+            sta $d40b
+            sta $d412
             lda #1
             sta music_finished
     music_still_playing:
@@ -300,17 +304,6 @@
             dec reset_frames_left + 1
     decrement_reset_low_byte:
             dec reset_frames_left
-            lda reset_frames_left + 1
-            bne check_reset_due
-            lda reset_frames_left
-            cmp #FRAMES_FROM_SID_KILL_TO_RESET
-            bne check_reset_due
-            lda #0
-            sta $d418
-            sta $d404
-            sta $d40b
-            sta $d412
-    check_reset_due:
             lda reset_frames_left
             ora reset_frames_left + 1
             bne music_still_playing
@@ -385,7 +378,7 @@
     music_enabled:      .byte 0
     music_ticks_played: .word 0
     music_finished:     .byte 0
-    reset_frames_left:  .word SECONDS_FROM_MUSIC_END_TO_RESET * FRAMES_PER_SECOND
+    reset_frames_left:  .word SECONDS_FROM_SID_KILL_TO_RESET * FRAMES_PER_SECOND
     cursor_enabled:     .byte 0
     blink_counter:      .byte BLINK_FRAMES
     frames_left:        .byte 0

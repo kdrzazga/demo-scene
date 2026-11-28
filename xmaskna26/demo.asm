@@ -27,9 +27,7 @@
 .const KOALA_COLOR = $8328
 .const KOALA_BACKGROUND = $8710
 .const FAKE_ERROR_CODE = $5500
-.const PETSCII_SCROLLER_CODE = $c000
 .const DEMO_SANTA_END_DELAY_FRAMES = SANTA_END_DELAY_FRAMES - 2 * TYPED_FRAMES_PER_SECOND
-.const PETSCII_SCROLLER_CODE_END = $d000
 .const CORNER_TEXT_LEFT = 136
 .const CORNER_TEXT_TOP = 2
 .const CORNER_GLYPH_ROW_HEIGHT = 2
@@ -49,6 +47,7 @@
 .const SANTA_KOALA_COLOR = SANTA_KOALA_SCREEN + 1000
 .const SANTA_KOALA_BACKGROUND = SANTA_KOALA_COLOR + 1000
 .const SANTA_BITMAP = $a000
+.const PETSCII_SCROLLER_CODE = SANTA_KOALA_BACKGROUND + 1
 .const SANTA_VIC_BANK_BITS = %01
 .const SANTA_D018 = ((SANTA_SCREEN & $3fff) / $400) << 4 | ((SANTA_BITMAP & $3fff) / $400)
 
@@ -872,7 +871,7 @@ fakeError: FakeError(":REM GRINCH WAS HERE :) :)", "Hej_Koleda.sid")
 
 * = PETSCII_SCROLLER_CODE "Petscii scroller"
 petsciiScroller: PetsciiScroll()
-.assert "Petscii scroller must end below I/O", * <= PETSCII_SCROLLER_CODE_END, true
+.assert "Petscii scroller must end below the santa bitmap", * <= SANTA_BITMAP, true
 .assert "Petscii strip must fit in the main picture area it reuses", PETSCII_STRIP >= BITMAP, true
 .assert "Petscii screens must reuse the santa screen and colors", PETSCII_SCREEN_A == SANTA_SCREEN && PETSCII_SCREEN_B == SANTA_KOALA_SCREEN, true
 

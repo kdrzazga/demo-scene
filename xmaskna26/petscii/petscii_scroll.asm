@@ -24,9 +24,9 @@
 .const PETSCII_TREE_FADE_FRAMES = 4
 .const PETSCII_TREE_GAP_FRAMES = 6
 .var petsciiTreeFadeColors = List().add(WHITE, LIGHT_GREEN).lock()
-.const PETSCII_TYPING_START_DELAY_FRAMES = 15
-.const PETSCII_TYPING_LINE_PAUSE_FRAMES = 12
-.var petsciiTypingDelays = List().add(2, 2, 3, 2).lock()
+.const PETSCII_TYPING_START_DELAY_FRAMES = 50
+.const PETSCII_TYPING_LINE_PAUSE_FRAMES = 40
+.var petsciiTypingDelays = List().add(5, 4, 6, 5).lock()
 
 .struct PetsciiTypedLine { row, segments }
 .var petsciiTypedLines = List().add(
