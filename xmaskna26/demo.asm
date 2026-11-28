@@ -5,6 +5,8 @@
 #import "simple-sprite-logo.asm"
 #import "santa-text.asm"
 #import "typed-text.asm"
+#import "fake_error.asm"
+#import "petscii/petscii_scroll.asm"
 
 .var music = LoadSid("Hej_Koleda.sid")
 
@@ -24,6 +26,10 @@
 .const KOALA_SCREEN = $7f40
 .const KOALA_COLOR = $8328
 .const KOALA_BACKGROUND = $8710
+.const FAKE_ERROR_CODE = $5500
+.const PETSCII_SCROLLER_CODE = $c000
+.const DEMO_SANTA_END_DELAY_FRAMES = SANTA_END_DELAY_FRAMES - 2 * TYPED_FRAMES_PER_SECOND
+.const PETSCII_SCROLLER_CODE_END = $d000
 .const CORNER_TEXT_LEFT = 136
 .const CORNER_TEXT_TOP = 2
 .const CORNER_GLYPH_ROW_HEIGHT = 2
@@ -47,9 +53,11 @@
 .const SANTA_D018 = ((SANTA_SCREEN & $3fff) / $400) << 4 | ((SANTA_BITMAP & $3fff) / $400)
 
 .const IRQ_LINE = 250
-.const REVEAL_FRAMES = 100
-.const FIRST_SCREEN_HOLD_FRAMES = 150
-.const SECOND_SCREEN_DELAY_FRAMES = 50
+.const PAL_RASTER_LINES = 312
+.const HALF_FRAME_MUSIC_IRQ_LINE = IRQ_LINE - PAL_RASTER_LINES / 2
+.const REVEAL_FRAMES = 85
+.const FIRST_SCREEN_HOLD_FRAMES = 128
+.const SECOND_SCREEN_DELAY_FRAMES = 43
 
 .const AREA_LEFT = 33 * 2
 .const AREA_RIGHT = 108 * 2
@@ -219,6 +227,7 @@ BasicUpstart2(start)
 
 * = $0810 "Code"
 start:
+        jsr fakeError.run
         lda #$80
         sta CASE_SWITCH_LOCK
         lda #WHITE
@@ -230,8 +239,6 @@ start:
         lda #$15
         sta $d018
 
-        lda #music.startSong - 1
-        jsr music.init
         jsr showSimpleLogo
         jsr setupIrq
 
@@ -241,7 +248,6 @@ start:
         jsr backupRect
         jsr copySprites
 
-sceneLoop:
         jsr startCornerTyping
         jsr merryScene
         jsr logoScene
@@ -249,7 +255,10 @@ sceneLoop:
         jsr logoScene
         jsr merryScene
         jsr santaScene
-        jmp sceneLoop
+        jsr hideSprites
+        jsr petsciiScroller.run
+waitForReset:
+        jmp waitForReset
 
 merryScene:
         jsr showMerry
@@ -378,10 +387,29 @@ setupIrq:
         cli
         rts
 
+halfFrameMusicIrq:
+        lda #$01
+        sta $d019
+        jsr fakeError.play_half_frame_music
+        lda #<irq
+        sta $0314
+        lda #>irq
+        sta $0315
+        lda #IRQ_LINE
+        sta $d012
+        jmp IRQ_EXIT
+
 irq:
         lda #$01
         sta $d019
-        jsr music.play
+        jsr fakeError.play_music_tick
+        jsr petsciiScroller.tick
+        lda #<halfFrameMusicIrq
+        sta $0314
+        lda #>halfFrameMusicIrq
+        sta $0315
+        lda #HALF_FRAME_MUSIC_IRQ_LINE
+        sta $d012
         jsr revealGreetings
         lda simpleLogoActive
         bne wanderSimpleLogo
@@ -649,8 +677,8 @@ santaScene:
         ldy #>SANTA_CHAR_DELAY_FRAMES
         jsr waitScene
         jsr santaDrawPlus
-        lda #<SANTA_END_DELAY_FRAMES
-        ldy #>SANTA_END_DELAY_FRAMES
+        lda #<DEMO_SANTA_END_DELAY_FRAMES
+        ldy #>DEMO_SANTA_END_DELAY_FRAMES
         jsr waitScene
         jmp showPicture
 
@@ -835,6 +863,18 @@ simpleLogoSpritesEnd:
 .assert "Logo must stay inside the cleared rows", LOGO_TOP + LOGO_CIRCLE_RADIUS + LOGO_VISIBLE_HEIGHT <= CLEARED_BOTTOM, true
 .assert "Merry backup must end below caption backup", MERRY_BACKUP + MERRY_WIDTH * 10 * MERRY_HEIGHT <= CAPTION_BACKUP, true
 .assert "Caption backup must end below bitmap", CAPTION_BACKUP + CAPTION_WIDTH * 10 * CAPTION_HEIGHT <= BITMAP, true
+
+* = FAKE_ERROR_CODE "Fake error"
+fakeError: FakeError(":REM GRINCH WAS HERE :) :)", "Hej_Koleda.sid")
+.encoding "screencode_upper"
+.assert "Fake error must end below bitmap", * <= BITMAP, true
+.assert "Caption backup must end below fake error", CAPTION_BACKUP + CAPTION_WIDTH * 10 * CAPTION_HEIGHT <= FAKE_ERROR_CODE, true
+
+* = PETSCII_SCROLLER_CODE "Petscii scroller"
+petsciiScroller: PetsciiScroll()
+.assert "Petscii scroller must end below I/O", * <= PETSCII_SCROLLER_CODE_END, true
+.assert "Petscii strip must fit in the main picture area it reuses", PETSCII_STRIP >= BITMAP, true
+.assert "Petscii screens must reuse the santa screen and colors", PETSCII_SCREEN_A == SANTA_SCREEN && PETSCII_SCREEN_B == SANTA_KOALA_SCREEN, true
 
 * = BITMAP "Picture"
         .import binary "mch2.kla", 2
