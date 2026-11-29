@@ -55,6 +55,32 @@ BasicUpstart2(start)
 .const FULL_CAPTION_HOLD_FRAMES = 5 * FRAMES_PER_SECOND
 .const COMMODORE_SCENE_FRAMES = FIRST_CAPTION_FRAMES + (LOGO_CAPTION_TOTAL - 1) * CAPTION_INTERVAL_FRAMES + FULL_CAPTION_HOLD_FRAMES
 .const CAPTION_RECORD_HEADER_SIZE = 8
+.const MUSIC_PLAYBACK_FRAMES = 79 * FRAMES_PER_SECOND
+.var nextProgramName = "ANNIVERSARY"
+.const NEXT_PROGRAM_FILE = "anniversary.prg"
+.const LOADER_START = $c000
+.const CIA2_INTERRUPT_CONTROL = $dd0d
+.const ALL_INTERRUPTS_OFF = $7f
+.const ALL_VIC_INTERRUPTS_ACKNOWLEDGED = $ff
+.const LAST_USED_DEVICE = $ba
+.const KERNAL_MESSAGES_MODE = $9d
+.const CURSOR_BLINK_DISABLED = $cc
+.const LOADING_DELAY_FRAMES = 5 * FRAMES_PER_SECOND
+.const FRAME_MARKER_RASTER_LINE = $ff
+.const DEFAULT_DISK_DEVICE = 8
+.const LOGICAL_FILE = 1
+.const LOAD_TO_FILE_ADDRESS = 1
+.const LOAD_NOT_VERIFY = 0
+.const BASIC_VARIABLES_START = $2d
+.const KERNAL_RESTORE_VECTORS = $fd15
+.const KERNAL_INIT_IO = $fda3
+.const KERNAL_SET_FILE_PARAMETERS = $ffba
+.const KERNAL_SET_FILE_NAME = $ffbd
+.const KERNAL_LOAD = $ffd5
+.const BASIC_RELINK_PROGRAM = $a533
+.const BASIC_PREPARE_RUN = $a659
+.const BASIC_RUN_NEXT_STATEMENT = $a7ae
+.const RESET_VECTOR = $fffc
 
 .const KOALA_SCREEN_SIZE = 1000
 .const KOALA_BITMAP_SIZE = 8000
@@ -289,7 +315,10 @@ start:
     :WaitFrames(TYPING_DONE_BEFORE_PICTURES_FRAMES)
     jsr startPictures
 stayInPictures:
-    jmp stayInPictures
+    lda musicFramesLeft
+    ora musicFramesLeft + 1
+    bne stayInPictures
+    jmp loadNextProgram
 
 startFrameInterrupt:
     sei
@@ -416,6 +445,7 @@ pictureInterrupt:
     and #1
     beq checkMusicTimer
     sta INTERRUPT_STATUS
+    jsr countMusicFrames
     lda frameWorkRunning
     bne checkMusicTimer
     inc frameWorkRunning
@@ -430,6 +460,18 @@ checkMusicTimer:
     jsr music.play
 pictureInterruptDone:
     jmp IRQ_EXIT
+
+countMusicFrames:
+    lda musicFramesLeft
+    ora musicFramesLeft + 1
+    beq musicTimeUp
+    lda musicFramesLeft
+    bne decrementMusicLowByte
+    dec musicFramesLeft + 1
+decrementMusicLowByte:
+    dec musicFramesLeft
+musicTimeUp:
+    rts
 
 countSceneFrames:
     lda sceneFramesLeft
@@ -1068,6 +1110,7 @@ sceneFramesLow: .byte <CHAMPAGNE_SCENE_FRAMES, <COMMODORE_SCENE_FRAMES
 sceneFramesHigh: .byte >CHAMPAGNE_SCENE_FRAMES, >COMMODORE_SCENE_FRAMES
 captionsShown: .byte 0
 frameWorkRunning: .byte 0
+musicFramesLeft: .word MUSIC_PLAYBACK_FRAMES
 captionFramesLeft: .word FIRST_CAPTION_FRAMES
 captionIndex: .byte 0
 captionVisible: .byte 0
@@ -1113,6 +1156,80 @@ logoPathLastsHigh: .byte >champagnePathLast, >commodorePathLast
 .assert "Logo captions must end below the Commodore bitmap", * <= LOGO_CAPTION_BITMAP, true
 .assert "LOGO_CAPTION_TOTAL must match logo_captions.asm", LOGO_CAPTION_COUNT, LOGO_CAPTION_TOTAL
 
+*=LOADER_START "Next program loader"
+loadNextProgram:
+    sei
+    lda #ALL_INTERRUPTS_OFF
+    sta CIA1_INTERRUPT_CONTROL
+    sta CIA2_INTERRUPT_CONTROL
+    lda CIA1_INTERRUPT_CONTROL
+    lda CIA2_INTERRUPT_CONTROL
+    lda #0
+    sta INTERRUPT_ENABLE
+    sta SPRITES_ENABLED
+    lda #ALL_VIC_INTERRUPTS_ACKNOWLEDGED
+    sta INTERRUPT_STATUS
+    lda #0
+    ldx #SID_REGISTER_COUNT - 1
+silenceSid:
+    sta SID,x
+    dex
+    bpl silenceSid
+    jsr KERNAL_RESTORE_VECTORS
+    jsr KERNAL_INIT_IO
+    jsr showChampagne
+    :DrawLoadingCaption(CHAMPAGNE_BANK + BITMAP_IN_BANK, CHAMPAGNE_BANK + SCREEN_IN_BANK)
+    lda #PICTURE_SCREEN_AND_BITMAP
+    sta MEMORY_SETUP
+    lda #MULTICOLOR_MODE
+    sta HORIZONTAL_CONTROL
+    lda #PICTURE_BORDER_COLOR
+    sta BORDER
+    lda #BITMAP_MODE
+    sta SCREEN_CONTROL
+    ldx #LOADING_DELAY_FRAMES
+waitForFrameMarker:
+    lda RASTER
+    cmp #FRAME_MARKER_RASTER_LINE
+    bne waitForFrameMarker
+leaveFrameMarker:
+    lda RASTER
+    cmp #FRAME_MARKER_RASTER_LINE
+    beq leaveFrameMarker
+    dex
+    bne waitForFrameMarker
+    lda #0
+    sta KERNAL_MESSAGES_MODE
+    lda #1
+    sta CURSOR_BLINK_DISABLED
+    cli
+    lda #nextProgramName.size()
+    ldx #<nextProgramNameText
+    ldy #>nextProgramNameText
+    jsr KERNAL_SET_FILE_NAME
+    ldx LAST_USED_DEVICE
+    bne deviceKnown
+    ldx #DEFAULT_DISK_DEVICE
+deviceKnown:
+    lda #LOGICAL_FILE
+    ldy #LOAD_TO_FILE_ADDRESS
+    jsr KERNAL_SET_FILE_PARAMETERS
+    lda #LOAD_NOT_VERIFY
+    jsr KERNAL_LOAD
+    bcc nextProgramLoaded
+    jmp (RESET_VECTOR)
+nextProgramLoaded:
+    stx BASIC_VARIABLES_START
+    sty BASIC_VARIABLES_START + 1
+    jsr BASIC_RELINK_PROGRAM
+    jsr BASIC_PREPARE_RUN
+    jmp BASIC_RUN_NEXT_STATEMENT
+nextProgramNameText:
+    .encoding "petscii_upper"
+    .text nextProgramName
+#import "loading_caption.asm"
+
 .disk [filename="happynew27.d64", name="HAPPY NEW 2027", id="27"] {
     [name="HAPPYNEW27", type="prg", segments="Default"],
+    [name=nextProgramName, type="prg", prgFiles=NEXT_PROGRAM_FILE],
 }

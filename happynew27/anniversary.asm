@@ -1,0 +1,291 @@
+.const ALPHABET_BITMAP = $6000
+.const ALPHABET_SCREEN = $4400
+
+.const SECOND_BUFFER_OFFSET = $40
+.const SECOND_BITMAP = ALPHABET_BITMAP + SECOND_BUFFER_OFFSET * 256
+.const SECOND_SCREEN = ALPHABET_SCREEN + SECOND_BUFFER_OFFSET * 256
+
+.const BORDER = $d020
+.const SCREEN_CONTROL = $d011
+.const RASTER = $d012
+.const HORIZONTAL_CONTROL = $d016
+.const MEMORY_SETUP = $d018
+.const INTERRUPT_STATUS = $d019
+.const INTERRUPT_ENABLE = $d01a
+.const CIA1_INTERRUPT_CONTROL = $dc0d
+.const CIA2_BANK_SELECT = $dd00
+.const IRQ_VECTOR = $0314
+.const IRQ_EXIT = $ea81
+.const SID_VOLUME = $d418
+.const RESET_VECTOR = $fffc
+.const PROCESSOR_PORT = $01
+.const RAM_UNDER_BASIC_KERNAL_AND_IO = $36
+
+.const DISPLAY_OFF = 0
+.const BITMAP_24_ROWS_MODE = $30
+.const MAX_FINE_SCROLL = 7
+.const FRAMES_PER_PIXEL = 2
+.const FRAMES_PER_SECOND = 50
+.const HOLD_BEFORE_RESET_FRAMES = 3 * FRAMES_PER_SECOND
+.const SINGLE_COLOR_40_COLUMNS = $08
+.const SCREEN_0400_BITMAP_2000_IN_BANK = $18
+.const BANK_BITS_MASK = %11111100
+.const FIRST_BUFFER_BANK = %10
+.const SECOND_BUFFER_BANK = %01
+.const CIA_INTERRUPTS_OFF = $7f
+.const RASTER_INTERRUPT_ON = $01
+.const SCROLL_RASTER_LINE = $fb
+.const BITMAP_PAGES = 32
+.const SCREEN_PAGES = 4
+.const BITMAP_ROW_BYTES = 320
+.const HALF_BITMAP_ROW_BYTES = BITMAP_ROW_BYTES / 2
+.const SCREEN_ROW_BYTES = 40
+.const BOTTOM_ROW = 24
+.const ROWS_TO_CLEAR_SCREEN = 25
+
+.const MESSAGE = @"YEAR 2027\nIS ALSO A\n45 TH\nJUBILEE\nOF OUR\nBELOVED\nCOMMODORE\n64\n\nLET US\nENJOY AND\nCELEBRATE"
+
+.var music = LoadSid("Aspiration.sid")
+
+BasicUpstart2(start)
+
+*=music.location + music.size "Alphabet"
+#import "alphabet.asm"
+.assert "Alphabet must end below the first buffer screen", * <= ALPHABET_SCREEN, true
+
+.macro FillPages(firstAddress, pages, value) {
+    lda #>firstAddress
+    sta !store+ + 2
+    lda #value
+    ldx #pages
+    ldy #0
+!store:
+    sta firstAddress,y
+    iny
+    bne !store-
+    inc !store- + 2
+    dex
+    bne !store-
+}
+
+.macro ShiftRowsUp(fromBitmap, fromScreen, toBitmap, toScreen) {
+    .for (var row = 0; row < BOTTOM_ROW; row++) {
+        ldx #HALF_BITMAP_ROW_BYTES
+    !copyBitmap:
+        lda fromBitmap + (row + 1) * BITMAP_ROW_BYTES - 1,x
+        sta toBitmap + row * BITMAP_ROW_BYTES - 1,x
+        lda fromBitmap + (row + 1) * BITMAP_ROW_BYTES + HALF_BITMAP_ROW_BYTES - 1,x
+        sta toBitmap + row * BITMAP_ROW_BYTES + HALF_BITMAP_ROW_BYTES - 1,x
+        dex
+        bne !copyBitmap-
+        ldx #SCREEN_ROW_BYTES
+    !copyScreen:
+        lda fromScreen + (row + 1) * SCREEN_ROW_BYTES - 1,x
+        sta toScreen + row * SCREEN_ROW_BYTES - 1,x
+        dex
+        bne !copyScreen-
+    }
+    ldx #HALF_BITMAP_ROW_BYTES
+    lda #0
+!clearBitmap:
+    sta toBitmap + BOTTOM_ROW * BITMAP_ROW_BYTES - 1,x
+    sta toBitmap + BOTTOM_ROW * BITMAP_ROW_BYTES + HALF_BITMAP_ROW_BYTES - 1,x
+    dex
+    bne !clearBitmap-
+    ldx #SCREEN_ROW_BYTES
+    lda #ALPHABET_PAPER
+!clearScreen:
+    sta toScreen + BOTTOM_ROW * SCREEN_ROW_BYTES - 1,x
+    dex
+    bne !clearScreen-
+    rts
+}
+
+*=$0810 "Code"
+start:
+    sei
+    lda #RAM_UNDER_BASIC_KERNAL_AND_IO
+    sta PROCESSOR_PORT
+    lda #DISPLAY_OFF
+    sta SCREEN_CONTROL
+    lda #ALPHABET_PAPER
+    sta BORDER
+    FillPages(ALPHABET_BITMAP, BITMAP_PAGES, 0)
+    FillPages(SECOND_BITMAP, BITMAP_PAGES, 0)
+    FillPages(ALPHABET_SCREEN, SCREEN_PAGES, ALPHABET_PAPER)
+    FillPages(SECOND_SCREEN, SCREEN_PAGES, ALPHABET_PAPER)
+
+    lda #0
+    sta visibleBuffer
+    sta backBufferReady
+    lda #MAX_FINE_SCROLL
+    sta fineScroll
+    jsr showVisibleBuffer
+    lda #BITMAP_24_ROWS_MODE | MAX_FINE_SCROLL
+    sta SCREEN_CONTROL
+    lda #SINGLE_COLOR_40_COLUMNS
+    sta HORIZONTAL_CONTROL
+    lda #SCREEN_0400_BITMAP_2000_IN_BANK
+    sta MEMORY_SETUP
+
+    jsr startMessage
+    lda #music.startSong - 1
+    jsr music.init
+
+    lda #CIA_INTERRUPTS_OFF
+    sta CIA1_INTERRUPT_CONTROL
+    lda CIA1_INTERRUPT_CONTROL
+    lda #<scrollInterrupt
+    sta IRQ_VECTOR
+    lda #>scrollInterrupt
+    sta IRQ_VECTOR + 1
+    lda #SCROLL_RASTER_LINE
+    sta RASTER
+    lda #RASTER_INTERRUPT_ON
+    sta INTERRUPT_ENABLE
+    asl INTERRUPT_STATUS
+    cli
+
+prepareBackBuffer:
+    lda visibleBuffer
+    bne !secondVisible+
+    jsr shiftFirstIntoSecond
+    lda #SECOND_BUFFER_OFFSET
+    jmp !drawRow+
+!secondVisible:
+    jsr shiftSecondIntoFirst
+    lda #0
+!drawRow:
+    sta alphabetBufferOffset
+    jsr drawNextMessageRow
+    lda #1
+    sta backBufferReady
+!waitForSwap:
+    lda backBufferReady
+    bne !waitForSwap-
+    lda messageFinished
+    beq prepareBackBuffer
+    lda blankRowsLeft
+    bne prepareBackBuffer
+    ldx #HOLD_BEFORE_RESET_FRAMES
+!waitForFrame:
+    lda framesShown
+!sameFrame:
+    cmp framesShown
+    beq !sameFrame-
+    dex
+    bne !waitForFrame-
+    sei
+    lda #0
+    sta SID_VOLUME
+    jmp (RESET_VECTOR)
+
+drawNextMessageRow:
+    lda blankRowsLeft
+    beq !messageRow+
+    dec blankRowsLeft
+    rts
+!messageRow:
+    lda messageLineStart
+    sta ALPHABET_TEXT_POINTER
+    lda messageLineStart + 1
+    sta ALPHABET_TEXT_POINTER + 1
+    lda messageGlyphSlice
+    sta alphabetGlyphSlice
+    lda #BOTTOM_ROW
+    sta alphabetSliceScreenRow
+    jsr drawAlphabetLineSlice
+    inc messageGlyphSlice
+    lda messageGlyphSlice
+    cmp #ALPHABET_GLYPH_CELL_ROWS
+    bne !done+
+    lda #0
+    sta messageGlyphSlice
+    ldy #0
+    lda (ALPHABET_TEXT_POINTER),y
+    beq !messageEnd+
+    jsr advanceAlphabetText
+    lda ALPHABET_TEXT_POINTER
+    sta messageLineStart
+    lda ALPHABET_TEXT_POINTER + 1
+    sta messageLineStart + 1
+!done:
+    rts
+!messageEnd:
+    lda #1
+    sta messageFinished
+    lda #ROWS_TO_CLEAR_SCREEN
+    sta blankRowsLeft
+    rts
+
+startMessage:
+    lda #<message
+    sta messageLineStart
+    lda #>message
+    sta messageLineStart + 1
+    lda #0
+    sta messageGlyphSlice
+    rts
+
+scrollInterrupt:
+    asl INTERRUPT_STATUS
+    inc framesShown
+    jsr music.play
+    dec framesUntilPixel
+    bne !exit+
+    lda #FRAMES_PER_PIXEL
+    sta framesUntilPixel
+    lda fineScroll
+    bne !moveUp+
+    lda backBufferReady
+    beq !exit+
+    lda visibleBuffer
+    eor #1
+    sta visibleBuffer
+    jsr showVisibleBuffer
+    lda #MAX_FINE_SCROLL
+    sta fineScroll
+    lda #0
+    sta backBufferReady
+    jmp !applyScroll+
+!moveUp:
+    dec fineScroll
+!applyScroll:
+    lda fineScroll
+    ora #BITMAP_24_ROWS_MODE
+    sta SCREEN_CONTROL
+!exit:
+    jmp IRQ_EXIT
+
+showVisibleBuffer:
+    lda CIA2_BANK_SELECT
+    and #BANK_BITS_MASK
+    ldx visibleBuffer
+    ora bufferBanks,x
+    sta CIA2_BANK_SELECT
+    rts
+
+shiftFirstIntoSecond:
+    ShiftRowsUp(ALPHABET_BITMAP, ALPHABET_SCREEN, SECOND_BITMAP, SECOND_SCREEN)
+
+shiftSecondIntoFirst:
+    ShiftRowsUp(SECOND_BITMAP, SECOND_SCREEN, ALPHABET_BITMAP, ALPHABET_SCREEN)
+
+bufferBanks:        .byte FIRST_BUFFER_BANK, SECOND_BUFFER_BANK
+visibleBuffer:      .byte 0
+backBufferReady:    .byte 0
+fineScroll:         .byte 0
+framesUntilPixel:   .byte FRAMES_PER_PIXEL
+framesShown:        .byte 0
+blankRowsLeft:      .byte 0
+messageFinished:    .byte 0
+messageGlyphSlice:  .byte 0
+messageLineStart:   .word 0
+
+message:
+    AlphabetCaptionText(MESSAGE)
+
+.assert "Code must end below the music", * <= music.location, true
+
+*=music.location "Music"
+    .fill music.size, music.getData(i)
