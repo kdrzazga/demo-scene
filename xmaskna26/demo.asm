@@ -2,15 +2,16 @@
 
 #import "merry_sprites.asm"
 #import "kna-sprites.asm"
+#import "simple-sprite-logo.asm"
+#import "santa-text.asm"
+#import "typed-text.asm"
+#import "fake_error.asm"
+#import "petscii/petscii_scroll.asm"
 
 .var music = LoadSid("Hej_Koleda.sid")
 
-.const SETLFS = $ffba
-.const SETNAM = $ffbd
-.const LOAD = $ffd5
 .const CLEAR_SCREEN = $e544
 .const IRQ_EXIT = $ea81
-.const LAST_DEVICE = $ba
 .const TEXT_COLOR = $0286
 .const CASE_SWITCH_LOCK = $0291
 
@@ -25,12 +26,37 @@
 .const KOALA_SCREEN = $7f40
 .const KOALA_COLOR = $8328
 .const KOALA_BACKGROUND = $8710
+.const FAKE_ERROR_CODE = $5500
+.const DEMO_SANTA_END_DELAY_FRAMES = SANTA_END_DELAY_FRAMES - 2 * TYPED_FRAMES_PER_SECOND
+.const CORNER_TEXT_LEFT = 136
+.const CORNER_TEXT_TOP = 2
+.const CORNER_GLYPH_ROW_HEIGHT = 2
+.const CORNER_GLYPH_GAP = 1
+.const CORNER_TEXT_BOTTOM = CORNER_TEXT_TOP + TYPED_GLYPH_HEIGHT * CORNER_GLYPH_ROW_HEIGHT
+.var mainPicture = LoadBinary("mch2.kla")
+.var cornerColumnTops = List()
+.var cornerColumnBottoms = List()
+.for (var column = 0; column < typedTextWidth(CORNER_GLYPH_GAP); column++) {
+    .eval cornerColumnTops.add(CORNER_TEXT_TOP)
+    .eval cornerColumnBottoms.add(CORNER_TEXT_BOTTOM)
+}
+.var cornerText = buildTypedText(mainPicture, CORNER_TEXT_LEFT, CORNER_GLYPH_GAP, cornerColumnTops, cornerColumnBottoms)
+
+.const SANTA_SCREEN = $8800
+.const SANTA_KOALA_SCREEN = $8c00
+.const SANTA_KOALA_COLOR = SANTA_KOALA_SCREEN + 1000
+.const SANTA_KOALA_BACKGROUND = SANTA_KOALA_COLOR + 1000
+.const SANTA_BITMAP = $a000
+.const PETSCII_SCROLLER_CODE = SANTA_KOALA_BACKGROUND + 1
+.const SANTA_VIC_BANK_BITS = %01
+.const SANTA_D018 = ((SANTA_SCREEN & $3fff) / $400) << 4 | ((SANTA_BITMAP & $3fff) / $400)
 
 .const IRQ_LINE = 250
-.const SCENE_FRAMES = 1100
-.const REVEAL_FRAMES = 100
-.const FIRST_SCREEN_HOLD_FRAMES = 150
-.const SECOND_SCREEN_DELAY_FRAMES = 50
+.const PAL_RASTER_LINES = 312
+.const HALF_FRAME_MUSIC_IRQ_LINE = IRQ_LINE - PAL_RASTER_LINES / 2
+.const REVEAL_FRAMES = 85
+.const FIRST_SCREEN_HOLD_FRAMES = 128
+.const SECOND_SCREEN_DELAY_FRAMES = 43
 
 .const AREA_LEFT = 33 * 2
 .const AREA_RIGHT = 108 * 2
@@ -41,6 +67,9 @@
 .const LETTERS_LEFT = floor((AREA_LEFT + AREA_RIGHT - (4 * LETTER_STEP + GLYPH_WIDTH * 2)) / 2)
 .const BOUNCE_AMPLITUDE = 5
 .const BOUNCE_PHASE_STEP = 10
+.const BOUNCE_CYCLE_FRAMES = 64
+.const MERRY_JUMPS = 4
+.const MERRY_SCENE_FRAMES = MERRY_JUMPS * BOUNCE_CYCLE_FRAMES
 .var letterColors = List().add(RED, GREEN, RED, GREEN, RED).lock()
 
 .const MERRY_COL = 8
@@ -79,6 +108,23 @@
 .const LOGO_CIRCLE_RADIUS = 12
 .const STAR_LEFT = 31 * 8
 .const LOGO_CIRCLE_STEPS = 256
+.const LOGO_PHASE_STEP = 2
+.const LOGO_ROUNDS = 3
+.const LOGO_SCENE_FRAMES = LOGO_ROUNDS * LOGO_CIRCLE_STEPS / LOGO_PHASE_STEP
+
+.const SIMPLE_LOGO_GAP = 8
+.const SIMPLE_LOGO_STEP = SIMPLE_LOGO_LETTER_WIDTH + SIMPLE_LOGO_GAP
+.const SIMPLE_LOGO_WIDTH = SIMPLE_LOGO_LETTER_COUNT * SIMPLE_LOGO_STEP - SIMPLE_LOGO_GAP
+.const SIMPLE_LOGO_TOP = 8
+.const SIMPLE_LOGO_HEIGHT = SIMPLE_LOGO_GLYPH_ROWS * SIMPLE_LOGO_SCALE_Y
+.const SIMPLE_LOGO_CENTER_LEFT = floor((320 - SIMPLE_LOGO_WIDTH) / 2)
+.const SIMPLE_LOGO_AMPLITUDE = 48
+.const SIMPLE_LOGO_WANDER_STEPS = 256
+.var simpleLogoColors = List().add(LIGHT_RED, BLACK, BLUE, BLACK).lock()
+
+.function simpleLogoSpriteOffset(sprite) {
+    .return floor(sprite / SIMPLE_LOGO_SPRITES_PER_LETTER) * SIMPLE_LOGO_STEP + mod(sprite, SIMPLE_LOGO_SPRITES_PER_LETTER) * 24
+}
 
 .var greetingRows = List().add(7, 9, 11, 13, 15).lock()
 .var greetingLines = List().add(
@@ -180,6 +226,7 @@ BasicUpstart2(start)
 
 * = $0810 "Code"
 start:
+        jsr fakeError.run
         lda #$80
         sta CASE_SWITCH_LOCK
         lda #WHITE
@@ -191,26 +238,42 @@ start:
         lda #$15
         sta $d018
 
-        lda #music.startSong - 1
-        jsr music.init
+        jsr showSimpleLogo
         jsr setupIrq
 
-        jsr loadPicture
         jsr waitGreetings
+        jsr hideSimpleLogo
         jsr showPicture
         jsr backupRect
         jsr copySprites
 
-sceneLoop:
-        jsr showMerry
-        jsr waitScene
+        jsr startCornerTyping
+        jsr merryScene
+        jsr logoScene
+        jsr merryScene
+        jsr logoScene
+        jsr merryScene
+        jsr santaScene
         jsr hideSprites
+        jsr petsciiScroller.run
+waitForReset:
+        jmp waitForReset
+
+merryScene:
+        jsr showMerry
+        lda #<MERRY_SCENE_FRAMES
+        ldy #>MERRY_SCENE_FRAMES
+        jsr waitScene
+        jmp hideSprites
+
+logoScene:
         jsr clearCaption
         jsr showLogo
+        lda #<LOGO_SCENE_FRAMES
+        ldy #>LOGO_SCENE_FRAMES
         jsr waitScene
         jsr hideSprites
-        jsr restoreRect
-        jmp sceneLoop
+        jmp restoreRect
 
 printGreetingLine:
         lda greetingCharsLow, x
@@ -323,17 +386,43 @@ setupIrq:
         cli
         rts
 
+halfFrameMusicIrq:
+        lda #$01
+        sta $d019
+        jsr fakeError.play_half_frame_music
+        lda #<irq
+        sta $0314
+        lda #>irq
+        sta $0315
+        lda #IRQ_LINE
+        sta $d012
+        jmp IRQ_EXIT
+
 irq:
         lda #$01
         sta $d019
-        jsr music.play
+        jsr fakeError.play_music_tick
+        jsr petsciiScroller.tick
+        lda #<halfFrameMusicIrq
+        sta $0314
+        lda #>halfFrameMusicIrq
+        sta $0315
+        lda #HALF_FRAME_MUSIC_IRQ_LINE
+        sta $d012
         jsr revealGreetings
+        lda simpleLogoActive
+        bne wanderSimpleLogo
         lda logoMode
         bne !+
         jsr animateLetters
-        jmp !++
+        jmp irqDone
 !:      jsr animateLogo
-!:      jsr tickSceneTimer
+        jmp irqDone
+wanderSimpleLogo:
+        jsr animateSimpleLogo
+irqDone:
+        jsr tickCornerTyping
+        jsr tickSceneTimer
         jmp IRQ_EXIT
 
 animateLetters:
@@ -352,8 +441,11 @@ animateLetters:
         rts
 
 animateLogo:
-        inc circlePhase
-        ldx circlePhase
+        lda circlePhase
+        clc
+        adc #LOGO_PHASE_STEP
+        sta circlePhase
+        tax
         lda #0
         sta logoHighX
         .for (var column = 0; column < KNA_SPRITE_COLUMNS; column++) {
@@ -394,33 +486,14 @@ timerDone:
 
 waitScene:
         sei
-        lda #<SCENE_FRAMES
         sta sceneTimer
-        lda #>SCENE_FRAMES
-        sta sceneTimer + 1
+        sty sceneTimer + 1
         cli
 !:      sei
         lda sceneTimer
         ora sceneTimer + 1
         cli
         bne !-
-        rts
-
-loadPicture:
-        lda #pictureNameEnd - pictureName
-        ldx #<pictureName
-        ldy #>pictureName
-        jsr SETNAM
-        lda #1
-        ldx LAST_DEVICE
-        cpx #8
-        bcs !+
-        ldx #8
-!:      ldy #1
-        jsr SETLFS
-        lda #0
-        jsr LOAD
-        bcs loadPicture
         rts
 
 showPicture:
@@ -437,6 +510,7 @@ showPicture:
         inx
         cpx #250
         bne !-
+        jsr prepareCornerTextColors
         lda KOALA_BACKGROUND
         sta $d021
         lda $dd00
@@ -533,11 +607,187 @@ clearCaption:
         .fill music.size, music.getData(i)
 
 * = music.location + music.size "Data"
-pictureName:
-        .encoding "petscii_upper"
-        .text "MCH2"
-        .encoding "screencode_upper"
-pictureNameEnd:
+showSimpleLogo:
+        lda #0
+        sta $d01c
+        sta $d01d
+        sta $d01b
+        sta $d017
+        .for (var i = 0; i < SIMPLE_LOGO_SPRITE_COUNT; i++) {
+            lda #simpleLogoSprites / 64 + i
+            sta TEXT_SCREEN + $3f8 + i
+            lda #simpleLogoColors.get(floor(i / SIMPLE_LOGO_SPRITES_PER_LETTER))
+            sta $d027 + i
+            lda #50 + SIMPLE_LOGO_TOP
+            sta $d001 + i * 2
+        }
+        jsr animateSimpleLogo
+        lda #1
+        sta simpleLogoActive
+        lda #$ff
+        sta $d015
+        rts
+
+hideSimpleLogo:
+        sei
+        lda #0
+        sta simpleLogoActive
+        sta $d015
+        sta $d010
+        cli
+        rts
+
+animateSimpleLogo:
+        inc simpleLogoPhase
+        ldx simpleLogoPhase
+        lda #0
+        sta simpleLogoHighX
+        .for (var i = 0; i < SIMPLE_LOGO_SPRITE_COUNT; i++) {
+            lda simpleLogoXTable, x
+            clc
+            adc #simpleLogoSpriteOffset(i)
+            sta $d000 + i * 2
+            bcc !+
+            lda simpleLogoHighX
+            ora #1 << i
+            sta simpleLogoHighX
+        !:
+        }
+        lda simpleLogoHighX
+        sta $d010
+        rts
+
+santaScene:
+        jsr showSanta
+        jsr santaEraseText
+        lda #<SANTA_START_DELAY_FRAMES
+        ldy #>SANTA_START_DELAY_FRAMES
+        jsr waitScene
+        jsr santaDrawK
+        lda #<SANTA_CHAR_DELAY_FRAMES
+        ldy #>SANTA_CHAR_DELAY_FRAMES
+        jsr waitScene
+        jsr santaDrawAmpersand
+        lda #<SANTA_CHAR_DELAY_FRAMES
+        ldy #>SANTA_CHAR_DELAY_FRAMES
+        jsr waitScene
+        jsr santaDrawA
+        lda #<SANTA_CHAR_DELAY_FRAMES
+        ldy #>SANTA_CHAR_DELAY_FRAMES
+        jsr waitScene
+        jsr santaDrawPlus
+        lda #<DEMO_SANTA_END_DELAY_FRAMES
+        ldy #>DEMO_SANTA_END_DELAY_FRAMES
+        jsr waitScene
+        jmp showPicture
+
+showSanta:
+        lda #$0b
+        sta $d011
+        ldx #0
+!:
+        .for (var i = 0; i < 4; i++) {
+            lda SANTA_KOALA_SCREEN + i * 250, x
+            sta SANTA_SCREEN + i * 250, x
+            lda SANTA_KOALA_COLOR + i * 250, x
+            sta COLOR_RAM + i * 250, x
+        }
+        inx
+        cpx #250
+        bne !-
+        :TypedTextPrepareColors(santaText, SANTA_SCREEN, COLOR_RAM)
+        lda SANTA_KOALA_BACKGROUND
+        sta $d021
+        lda $dd00
+        and #%11111100
+        ora #SANTA_VIC_BANK_BITS
+        sta $dd00
+        lda #SANTA_D018
+        sta $d018
+        lda #$18
+        sta $d016
+        lda #$3b
+        sta $d011
+        rts
+
+santaDrawK:
+        :TypedTextDrawGlyph(santaText, 0, SANTA_BITMAP)
+        rts
+
+santaDrawAmpersand:
+        :TypedTextDrawGlyph(santaText, 1, SANTA_BITMAP)
+        rts
+
+santaDrawA:
+        :TypedTextDrawGlyph(santaText, 2, SANTA_BITMAP)
+        rts
+
+santaDrawPlus:
+        :TypedTextDrawGlyph(santaText, 3, SANTA_BITMAP)
+        rts
+
+santaEraseText:
+        :TypedTextErase(santaText, SANTA_BITMAP)
+        rts
+
+startCornerTyping:
+        sei
+        :TypedTextErase(cornerText, BITMAP)
+        lda #TYPED_START_DELAY_FRAMES
+        sta cornerTypingTimer
+        lda #0
+        sta cornerTypedGlyphs
+        cli
+        rts
+
+tickCornerTyping:
+        ldx cornerTypedGlyphs
+        cpx #TYPED_GLYPH_COUNT
+        beq cornerTypingDone
+        dec cornerTypingTimer
+        bne cornerTypingDone
+        lda #TYPED_CHAR_DELAY_FRAMES
+        sta cornerTypingTimer
+        inc cornerTypedGlyphs
+        lda cornerDrawLow, x
+        sta cornerDrawJump + 1
+        lda cornerDrawHigh, x
+        sta cornerDrawJump + 2
+cornerDrawJump:
+        jmp $ffff
+cornerTypingDone:
+        rts
+
+prepareCornerTextColors:
+        :TypedTextPrepareColors(cornerText, SCREEN, COLOR_RAM)
+        rts
+
+cornerDrawK:
+        :TypedTextDrawGlyph(cornerText, 0, BITMAP)
+        rts
+
+cornerDrawAmpersand:
+        :TypedTextDrawGlyph(cornerText, 1, BITMAP)
+        rts
+
+cornerDrawA:
+        :TypedTextDrawGlyph(cornerText, 2, BITMAP)
+        rts
+
+cornerDrawPlus:
+        :TypedTextDrawGlyph(cornerText, 3, BITMAP)
+        rts
+
+.var cornerDrawRoutines = List().add(cornerDrawK, cornerDrawAmpersand, cornerDrawA, cornerDrawPlus).lock()
+cornerDrawLow:
+        .fill TYPED_GLYPH_COUNT, <cornerDrawRoutines.get(i)
+cornerDrawHigh:
+        .fill TYPED_GLYPH_COUNT, >cornerDrawRoutines.get(i)
+
+cornerTypingTimer:
+        .byte 0
+cornerTypedGlyphs:
+        .byte TYPED_GLYPH_COUNT
 
 bouncePhase:
         .byte 0
@@ -554,6 +804,12 @@ logoMode:
 circlePhase:
         .byte 0
 logoHighX:
+        .byte 0
+simpleLogoActive:
+        .byte 0
+simpleLogoPhase:
+        .byte 0
+simpleLogoHighX:
         .byte 0
 
 bounceTable:
@@ -586,9 +842,17 @@ logoXTable:
 logoYTable:
         .fill LOGO_CIRCLE_STEPS, 50 + LOGO_TOP + round(LOGO_CIRCLE_RADIUS * sin(toRadians(i * 360 / LOGO_CIRCLE_STEPS)))
 
+simpleLogoXTable:
+        .fill SIMPLE_LOGO_WANDER_STEPS, 24 + SIMPLE_LOGO_CENTER_LEFT + round(SIMPLE_LOGO_AMPLITUDE * sin(toRadians(i * 360 / SIMPLE_LOGO_WANDER_STEPS)))
+
 allSprites:
         :MerrySprites()
         :KnaSprites()
+
+        .align 64
+simpleLogoSprites:
+        :SimpleLogoSprites()
+simpleLogoSpritesEnd:
 
 .assert "Every greeting line needs a row", greetingRows.size() == greetingLines.size(), true
 .assert "Every second greeting line needs a row", greetingRows2.size() == greetingLines2.size(), true
@@ -599,7 +863,41 @@ allSprites:
 .assert "Merry backup must end below caption backup", MERRY_BACKUP + MERRY_WIDTH * 10 * MERRY_HEIGHT <= CAPTION_BACKUP, true
 .assert "Caption backup must end below bitmap", CAPTION_BACKUP + CAPTION_WIDTH * 10 * CAPTION_HEIGHT <= BITMAP, true
 
+* = FAKE_ERROR_CODE "Fake error"
+fakeError: FakeError(":REM GRINCH WAS HERE :) :)", "Hej_Koleda.sid")
+.encoding "screencode_upper"
+.assert "Fake error must end below bitmap", * <= BITMAP, true
+.assert "Caption backup must end below fake error", CAPTION_BACKUP + CAPTION_WIDTH * 10 * CAPTION_HEIGHT <= FAKE_ERROR_CODE, true
+
+* = PETSCII_SCROLLER_CODE "Petscii scroller"
+petsciiScroller: PetsciiScroll()
+.assert "Petscii scroller must end below the santa bitmap", * <= SANTA_BITMAP, true
+.assert "Petscii strip must fit in the main picture area it reuses", PETSCII_STRIP >= BITMAP, true
+.assert "Petscii screens must reuse the santa screen and colors", PETSCII_SCREEN_A == SANTA_SCREEN && PETSCII_SCREEN_B == SANTA_KOALA_SCREEN, true
+
+* = BITMAP "Picture"
+        .import binary "mch2.kla", 2
+
+.assert "Simple logo sprites must sit above the character ROM shadow", simpleLogoSprites >= $2000, true
+.assert "Simple logo sprites must stay in VIC bank 0", simpleLogoSpritesEnd <= $4000, true
+.assert "Simple logo must fit on screen at both ends of its wander", 24 + SIMPLE_LOGO_CENTER_LEFT + SIMPLE_LOGO_AMPLITUDE + SIMPLE_LOGO_WIDTH <= 24 + 320 && SIMPLE_LOGO_CENTER_LEFT - SIMPLE_LOGO_AMPLITUDE >= 0, true
+.assert "Simple logo must stay in the upper third of the screen", SIMPLE_LOGO_TOP + SIMPLE_LOGO_HEIGHT <= 200 / 3, true
+.assert "Simple logo must end above the first greeting row", SIMPLE_LOGO_TOP + SIMPLE_LOGO_HEIGHT <= greetingRows.get(0) * 8, true
+.assert "Picture must load at the bitmap", LoadBinary("mch2.kla").uget(0) + LoadBinary("mch2.kla").uget(1) * 256 == BITMAP, true
+
+* = SANTA_KOALA_SCREEN "Santa colors"
+        .fill 2001, santaPicture.uget(2 + 8000 + i)
+
+* = SANTA_BITMAP "Santa bitmap"
+        .fill 8000, santaPicture.uget(2 + i)
+
+.assert "Corner text must only cover plain background cells", typedTextCoversOnlyPlainCells(cornerText), true
+.assert "Corner text must fit on screen", CORNER_TEXT_LEFT + typedTextWidth(CORNER_GLYPH_GAP) <= 160, true
+.assert "Corner text must stay above the merry area", CORNER_TEXT_BOTTOM <= MERRY_ROW * 8, true
+.assert "Santa screen must sit above the main picture", KOALA_BACKGROUND < SANTA_SCREEN, true
+.assert "Santa colors must sit above the santa screen", SANTA_SCREEN + 1024 <= SANTA_KOALA_SCREEN, true
+.assert "Santa colors must end below the santa bitmap", SANTA_KOALA_BACKGROUND < SANTA_BITMAP, true
+
 .disk [filename="demo.d64", name="KOMODA XMAS", id="KA"] {
     [name="MERRY XMAS", type="prg", segments="Default"],
-    [name="MCH2", type="prg", prgFiles="mch2.kla"],
 }

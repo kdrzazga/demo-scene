@@ -1,0 +1,114 @@
+.const SCREEN = $0400
+.const ROM_CHARACTER_COUNT = 128
+.const COLOR_RAM = $d800
+.const CHARSET = $3800
+.const SPRITE_DATA = $2800
+.const SPRITE_POINTERS = SCREEN + $3f8
+.const BUILDING_MAP = $4000
+.const COLOR_MAP = $4800
+.const WIRE_MAP = $5000
+
+.const SCREEN_COLUMNS = 40
+.const HUD_ROWS = 3
+.const PLAY_ROWS = 22
+.const MAX_MAP_ROWS = 36
+
+.const RASTER_HUD_START = $10
+.const RASTER_BEFORE_PLAY = 50 + HUD_ROWS * 8
+.const HUD_D011 = %00011011
+.const PLAY_D011_BASE = %00011000
+.const RASTER_PLAY_START = 51 + HUD_ROWS * 8
+
+.const HUD_BACKGROUND = BROWN
+.const PLAY_BACKGROUND = DARK_GRAY
+.const SHARED_COLOR_LIGHT = LIGHT_GRAY
+.const SHARED_COLOR_DARK = BLACK
+.const MULTICOLOR = 8
+
+.const zpSource = $02
+.const zpTarget = $04
+.const zpColor = $06
+.const zpMapRow = $08
+.const zpWireRow = $0a
+.const zpScreenRow = $0c
+.const zpColorRow = $0e
+.const zpColorMapRow = $10
+
+.const INPUT_UP = %00000001
+.const INPUT_DOWN = %00000010
+.const INPUT_LEFT = %00000100
+.const INPUT_RIGHT = %00001000
+.const INPUT_FIRE = %00010000
+
+.const CH_SPACE = 32
+.const CH_LADDER_LEFT = 79
+.const CH_LADDER_RIGHT = 80
+.const CH_POWERLINE = 128
+.const CH_TAP = 129
+.const CH_GROUND = 130
+.const CH_SLAB_TOP_LEFT = 131
+.const CH_SLAB_TOP = 132
+.const CH_SLAB_TOP_RIGHT = 133
+.const CH_SLAB_LEFT = 134
+.const CH_SLAB_INSIDE = 135
+.const CH_SLAB_RIGHT = 136
+.const CH_SLAB_BOTTOM_LEFT = 137
+.const CH_SLAB_BOTTOM = 138
+.const CH_SLAB_BOTTOM_RIGHT = 139
+.const CH_SOCKET_FLOOR = 140
+.const CH_SOCKET_CEILING = 141
+.const CH_SLAB_LIT = 142
+.const CH_DIAL = 143
+.const CH_WIRE = 160
+
+.const COLUMN_LEFT_LADDER = 2
+.const COLUMN_LEFT_POWERLINE = 5
+.const COLUMN_RIGHT_POWERLINE = 34
+.const COLUMN_RIGHT_LADDER = 36
+
+.const LEVEL_END = 0
+.const LEVEL_SLAB = 1
+.const LEVEL_CHAR = 2
+.const LEVEL_RAT = 3
+.const RAT_HEADING_RIGHT = 1
+.const RAT_HEADING_LEFT = $ff
+
+.const SPRITE_POINTER_BASE = SPRITE_DATA / 64
+.const FRAME_WALK_RIGHT = 0
+.const FRAME_WALK_LEFT = 3
+.const FRAME_CLIMB = 6
+.const FRAME_JUMP = 8
+.const FRAME_REACH_UP = 10
+.const FRAME_DUCK = 12
+.const FRAME_BUG_FLOOR_RIGHT = 14
+.const FRAME_BUG_FLOOR_LEFT = 16
+.const FRAME_BUG_CEILING_RIGHT = 18
+.const FRAME_BUG_CEILING_LEFT = 20
+.const FRAME_BUG_CLIMB_UP = 22
+.const FRAME_BUG_CLIMB_DOWN = 24
+.const FRAME_ZAP_SIGN = 26
+.const FRAME_RAT_RIGHT = 27
+.const FRAME_RAT_LEFT = 29
+.const POSE_REACH_UP = FRAME_REACH_UP
+.const POSE_DUCK = FRAME_DUCK
+
+.const PLAYER_SPRITE_COLOR = BLUE
+.const PLAYER_SKIN_COLOR = LIGHT_RED
+.const PLAYER_DETAIL_COLOR = CYAN
+.const SPRITE_X_OFFSET = 24
+.const SPRITE_Y_OFFSET = 50 + HUD_ROWS * 8
+
+.const PLAYER_HAND_OFFSET = 10
+
+.const WIRE_SECTION_POINTS = $01
+.const JUNCTION_POINTS = $02
+.const FRIED_BUG_POINTS = $10
+
+.const SOUND_WIRE_TICK = 0
+.const SOUND_SOCKET = 1
+.const SOUND_BITE = 2
+.const SOUND_FRY = 3
+.const SOUND_DEATH = 4
+.const SOUND_ZAP = 5
+.const SOUND_POWER_ON = 6
+.const SOUND_START = 7
