@@ -27,7 +27,7 @@ Source of reference: Atari 800 "Electrician" running in Altirra 4.30.
 - Bug on a dead wire cell: stops, bites (short animation), the cell is removed, the circuit re-checked.
 - Bug on a live wire cell: electrocuted (spark frames, score).
 - `ZAP`: a 2-second sign where a bug was electrocuted (not a pickup).
-- Score: 1 per wire section, 2 per junction (┴/┬ to a socket), 10 per electrocuted bug.
+- Score: 1 per wire section, 2 per junction (┴/┬ to a socket), 10 per electrocuted bug, 100 when a wire row becomes complete (once per row per building), 100 when a room (apartment) lights up, 250 when the whole building is powered (also the last one).
 - Bug touches player: life lost. Battery drains while carrying wire; empty battery = life lost.
 - Level done when all sockets are live → next building with more floors and bugs.
 
@@ -36,7 +36,7 @@ Source of reference: Atari 800 "Electrician" running in Altirra 4.30.
 - Battery: 4 dials × 4 units, one unit lost every 225 frames (~72 s per life). Empty → life lost; refilled on respawn and on a new building. Needle right = full, up, left, down, gone = empty.
 - ZAP sign (hi-res sprite 7) appears at the electrocuted bug for 2 s, flashing yellow/white. It is only a message, not a pickup.
 - Sound (SID, 3 voices): wire tick, socket connect, bite, fry, death, ZAP, POWER ON, start.
-- Title screen with controls and rules; FIRE starts. Game over returns to the title (last score stays in the HUD).
+- Title screen with controls and rules; FIRE starts. Title music: "Warrior of Ras II – Kaiv" (Steven Baumrucker), PSID embedded with `LoadSid` at `$C000–$C348` (init `$C000`, play `$C010` once per frame from the title loop, zero page `$39–$3C`, `$FB–$FC`). Music runs only on the title screen; the SID is reset when FIRE starts the game. Game over returns to the title (last score stays in the HUD).
 
 ## Screen and memory map
 
@@ -144,7 +144,7 @@ Each bug (sprites 1–5, at most 3 at once): cell, heading, progress 0–7 px, s
 
 ### Future: harmful monsters
 
-Bugs do not hurt the electrician, but the killing code is kept for harmful monsters that will come later:
+Bugs do not hurt the electrician. Spiders are the first harmful monster; they call `killPlayer` from their own check. The bug check is still kept:
 - `checkBugTouchesPlayer` (bugs.asm): cell-based overlap of a crawler with the electrician's body → `killPlayer`. It is no longer called from `updateBugs`; a harmful monster's update loop should call it (or a copy generalised to that monster's tables).
 - `killPlayer` / `playerDyingTimer` / `playerSafeTimer` (player.asm) and `loseLife` (hud.asm) stay in use: the battery running out still kills the electrician.
 
@@ -163,9 +163,21 @@ Bugs do not hurt the electrician, but the killing code is kept for harmful monst
 | Level | Floors (slabs) | Ground row | Wire rows | Sockets | Rats |
 |---|---|---|---|---|---|
 | 1 | 4 | 28 | 5, 12, 19, 26 | 13 | – |
-| 2 | 5 | 35 | 5, 12, 19, 26, 33 | 16 | floor 1, floor 3, 2 on floor 4 |
+| 2 | 5 | 35 | 5, 12, 19, 26, 33 | 16 | rats: floor 1, floor 3, 2 on floor 4 (one per apartment) |
+| 3 | 4 | 28 | 5, 12, 19, 26 | 13 | spider: floor 3 |
+| 4 | 5 | 35 | 5, 12, 19, 26, 33 | 16 | spiders: floor 2, floor 4 |
 
-Floors are counted from the bottom: floor 1 = ground, floor 2 = top of the lowest slab, … The top slab is the roof. After the last level the game goes back to level 1. HUD `BLDG` shows the level.
+Floors are counted from the bottom: floor 1 = ground, floor 2 = top of the lowest slab, … The top slab is the roof. HUD `BLDG` shows the level.
+
+Two-apartment floors: a floor can be two slabs with a 2-column gap in the middle (columns 19–20). Each slab is its own apartment: own sockets, own lighting, own KWH dial. The gap is a hole the electrician (and bugs) can drop through; rats and spiders stay in their apartment.
+- Level 2: floor 4 (slab top row 14) = apartments 7–18 and 21–32.
+- Level 3: the slab right above the spider's corridor (slab top row 7) = apartments 7–18 and 21–32.
+
+Lives: the game starts with 12 (two-digit display).
+
+Top score: one value (no table), shown as `TOP` in the HUD top row, starts at 2027 and is raised whenever the score passes it (checked on every score redraw). Kept only while the program runs. "POWER ON!" is shown on the second HUD row.
+
+After the last building's "POWER ON!" the CONGRATULATIONS screen shows lives spared, the life bonus (750 per life left, BCD) and the final score (bonus already added); FIRE returns to the title screen.
 
 ## Rats
 
@@ -173,12 +185,20 @@ Floors are counted from the bottom: floor 1 = ground, floor 2 = top of the lowes
 - Rats never kill. When a rat touches the electrician standing on its floor, it shoves him 6 px in its walking direction. If his centre is then past the floor edge, he slides on (up to 16 px) until no foot is on the floor and drops straight down (no sideways drift, so he cannot catch a ladder).
 - Sprites 1..6 are shared: bugs get `6 − rats` sprites, at most 3 (level 2: 2 bugs at once).
 
+## Spiders
+
+- Level data `LEVEL_SPIDER, standing row, column, heading` (spiders.asm). Big: the sprite is X-expanded (48 px wide), 21 px tall.
+- Walks its floor like a rat; when it reaches the left or right end of the floor it stops for 5 s (250 frames), then turns.
+- Does not touch wires. Deadly: if the electrician's feet are on its row (or one row above) and the centres are less than 22 px apart → `killPlayer`. Jumping over it is possible.
+- Monster sprites are handed out from sprite 6 downwards: rats first, then spiders; bugs get the rest (max 3).
+- `findFloorEnds` (spiders.asm) is shared by rats and spiders.
+
 ## Cheats
 
 - During play (not on the title screen) typing `level` followed by a digit jumps to that building, if it exists (`level1`, `level2`). Score and lives are kept.
 - cheats.asm scans only L, E, V and 1–9 in the keyboard matrix (none of them is a game control); one new key per frame, progress resets on a wrong key (an `L` restarts the word).
 
-Code space: code ends at about `$2798`, sprites start at `$2800`. Little room left before the sprite data; next additions need the sprite block moved (e.g. to `$3000`).
+Memory: main code `$0810–$220B`, sprites `$2800–$303F`, charset `$3800`, maps `$4000–$55A0`, second code block `$5800` (level data, title, cheats, spiders), title music `$C000`.
 
 ## Sound (SID)
 

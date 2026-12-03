@@ -22,17 +22,26 @@ buildLevel:
     sta maxViewPixel
     jsr resetCircuitTables
     jsr resetRatTable
+    jsr resetSpiderTable
     jsr clearMap
     jsr drawBuildingFrame
     ldy #1
 !command:
     lda (zpSource),y
-    beq !done+
+    bne !notEnd+
+    jmp !done+
+!notEnd:
     cmp #LEVEL_SLAB
-    beq !slab+
+    bne !notSlab+
+    jmp !slab+
+!notSlab:
     cmp #LEVEL_RAT
-    bne !char+
+    bne !notRat+
     jmp !rat+
+!notRat:
+    cmp #LEVEL_SPIDER
+    bne !char+
+    jmp !spider+
 !char:
     iny
     lda (zpSource),y
@@ -85,6 +94,21 @@ buildLevel:
     iny
     sty levelReadIndex
     jsr recordRat
+    ldy levelReadIndex
+    jmp !command-
+!spider:
+    iny
+    lda (zpSource),y
+    sta spiderSpawnRow
+    iny
+    lda (zpSource),y
+    sta spiderSpawnColumn
+    iny
+    lda (zpSource),y
+    sta spiderSpawnDirection
+    iny
+    sty levelReadIndex
+    jsr recordSpider
     ldy levelReadIndex
     jmp !command-
 !done:
@@ -205,9 +229,9 @@ maxViewPixel:
     .byte 0
 
 levelTableLow:
-    .byte <level1, <level2
+    .byte <level1, <level2, <level3, <level4
 levelTableHigh:
-    .byte >level1, >level2
+    .byte >level1, >level2, >level3, >level4
 
 level1:
     .byte 28
@@ -234,7 +258,8 @@ level2:
     .byte 35
     .byte LEVEL_SLAB, 0, 7, 32, 4
     .byte LEVEL_SLAB, 7, 7, 32, 4
-    .byte LEVEL_SLAB, 14, 7, 32, 4
+    .byte LEVEL_SLAB, 14, 7, 18, 4
+    .byte LEVEL_SLAB, 14, 21, 32, 4
     .byte LEVEL_SLAB, 21, 7, 32, 4
     .byte LEVEL_SLAB, 28, 7, 32, 4
     .byte LEVEL_CHAR, 3, 13, CH_SOCKET_CEILING
@@ -244,8 +269,8 @@ level2:
     .byte LEVEL_CHAR, 10, 15, CH_SOCKET_CEILING
     .byte LEVEL_CHAR, 10, 24, CH_SOCKET_CEILING
     .byte LEVEL_CHAR, 14, 12, CH_SOCKET_FLOOR
-    .byte LEVEL_CHAR, 14, 21, CH_SOCKET_FLOOR
-    .byte LEVEL_CHAR, 17, 18, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 14, 24, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 17, 16, CH_SOCKET_CEILING
     .byte LEVEL_CHAR, 21, 16, CH_SOCKET_FLOOR
     .byte LEVEL_CHAR, 21, 27, CH_SOCKET_FLOOR
     .byte LEVEL_CHAR, 24, 11, CH_SOCKET_CEILING
@@ -257,4 +282,54 @@ level2:
     .byte LEVEL_RAT, 20, 25, RAT_HEADING_LEFT
     .byte LEVEL_RAT, 13, 9, RAT_HEADING_RIGHT
     .byte LEVEL_RAT, 13, 30, RAT_HEADING_LEFT
+    .byte LEVEL_END
+
+level3:
+    .byte 28
+    .byte LEVEL_SLAB, 0, 7, 32, 4
+    .byte LEVEL_SLAB, 7, 7, 18, 4
+    .byte LEVEL_SLAB, 7, 21, 32, 4
+    .byte LEVEL_SLAB, 14, 7, 32, 4
+    .byte LEVEL_SLAB, 21, 7, 32, 4
+    .byte LEVEL_CHAR, 3, 9, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 3, 20, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 7, 16, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 7, 27, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 10, 11, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 10, 29, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 14, 13, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 14, 24, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 17, 19, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 21, 10, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 21, 26, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 24, 14, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 24, 28, CH_SOCKET_CEILING
+    .byte LEVEL_SPIDER, 13, 20, SPIDER_HEADING_RIGHT
+    .byte LEVEL_END
+
+level4:
+    .byte 35
+    .byte LEVEL_SLAB, 0, 7, 32, 4
+    .byte LEVEL_SLAB, 7, 7, 32, 4
+    .byte LEVEL_SLAB, 14, 7, 32, 4
+    .byte LEVEL_SLAB, 21, 7, 32, 4
+    .byte LEVEL_SLAB, 28, 7, 32, 4
+    .byte LEVEL_CHAR, 3, 12, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 3, 26, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 7, 18, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 10, 10, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 10, 22, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 14, 15, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 14, 28, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 17, 12, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 17, 25, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 21, 20, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 24, 9, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 24, 17, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 24, 29, CH_SOCKET_CEILING
+    .byte LEVEL_CHAR, 28, 13, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 28, 24, CH_SOCKET_FLOOR
+    .byte LEVEL_CHAR, 31, 19, CH_SOCKET_CEILING
+    .byte LEVEL_SPIDER, 27, 12, SPIDER_HEADING_RIGHT
+    .byte LEVEL_SPIDER, 13, 26, SPIDER_HEADING_LEFT
     .byte LEVEL_END
