@@ -287,6 +287,52 @@
     "...b.b.b.b..",
     "....s.s.s.s.")).lock()
 
+.var spiderLegsSpread = List().add(
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "....bbbb....",
+    "...bbbbbb...",
+    "..bbhbbhbb..",
+    "..bbbbbbbb..",
+    "b.bbbssbbb.b",
+    ".b.bbssbb.b.",
+    "b.b.bbbb.b.b",
+    ".b.b.bb.b.b.",
+    "b..b.bb.b..b",
+    "b.b..bb..b.b",
+    "..b......b..",
+    ".b........b.",
+    "b..........b",
+    "b..........b").lock()
+
+.var spiderLegsTucked = List().add(
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "............",
+    "....bbbb....",
+    "...bbbbbb...",
+    "..bbhbbhbb..",
+    "..bbbbbbbb..",
+    ".bbbbssbbbb.",
+    "b.bbbssbbb.b",
+    ".b.bbbbbb.b.",
+    "b.b.bbbb.b.b",
+    ".b..b..b..b.",
+    ".b.b....b.b.",
+    "b..b....b..b",
+    "b.b......b.b",
+    "..b......b..",
+    ".b........b.").lock()
+
 * = SPRITE_DATA "Sprites"
     SpriteFrame(joinRows(electricianUpperBody, standingLegs), false)
     SpriteFrame(joinRows(electricianUpperBody, strideLegs), false)
@@ -319,3 +365,5 @@
     BugFrame(ratLegsForward, false, false)
     BugFrame(ratLegsBack, true, false)
     BugFrame(ratLegsForward, true, false)
+    SpriteFrame(spiderLegsSpread, false)
+    SpriteFrame(spiderLegsTucked, false)

@@ -58,6 +58,11 @@ BasicUpstart2(start)
 .const MUSIC_PLAYBACK_FRAMES = 79 * FRAMES_PER_SECOND
 .var nextProgramName = "ANNIVERSARY"
 .const NEXT_PROGRAM_FILE = "anniversary.prg"
+.var nextProgramMusic = LoadSid("Aspiration.sid")
+.const NEXT_PROGRAM_START = nextProgramMusic.location + nextProgramMusic.size
+.const NEXT_PROGRAM_MUSIC_PAGES = ceil(nextProgramMusic.size / 256)
+.var nextProgram = LoadBinary(NEXT_PROGRAM_FILE)
+.assert "anniversary.prg must load right above Aspiration", nextProgram.uget(0) + nextProgram.uget(1) * 256, NEXT_PROGRAM_START
 .const LOADER_START = $c000
 .const CIA2_INTERRUPT_CONTROL = $dd0d
 .const ALL_INTERRUPTS_OFF = $7f
@@ -66,20 +71,17 @@ BasicUpstart2(start)
 .const KERNAL_MESSAGES_MODE = $9d
 .const CURSOR_BLINK_DISABLED = $cc
 .const LOADING_DELAY_FRAMES = 5 * FRAMES_PER_SECOND
-.const FRAME_MARKER_RASTER_LINE = $ff
+.const LOADING_MUSIC_RASTER_LINE = $ff
+.const LOADING_RASTER_INTERRUPT_ON = $01
 .const DEFAULT_DISK_DEVICE = 8
 .const LOGICAL_FILE = 1
 .const LOAD_TO_FILE_ADDRESS = 1
 .const LOAD_NOT_VERIFY = 0
-.const BASIC_VARIABLES_START = $2d
 .const KERNAL_RESTORE_VECTORS = $fd15
 .const KERNAL_INIT_IO = $fda3
 .const KERNAL_SET_FILE_PARAMETERS = $ffba
 .const KERNAL_SET_FILE_NAME = $ffbd
 .const KERNAL_LOAD = $ffd5
-.const BASIC_RELINK_PROGRAM = $a533
-.const BASIC_PREPARE_RUN = $a659
-.const BASIC_RUN_NEXT_STATEMENT = $a7ae
 .const RESET_VECTOR = $fffc
 
 .const KOALA_SCREEN_SIZE = 1000
@@ -1175,6 +1177,14 @@ silenceSid:
     sta SID,x
     dex
     bpl silenceSid
+    ldx #0
+copyNextProgramMusic:
+    .for (var page = 0; page < NEXT_PROGRAM_MUSIC_PAGES; page++) {
+        lda nextProgramMusicData + page * 256,x
+        sta nextProgramMusic.location + page * 256,x
+    }
+    inx
+    bne copyNextProgramMusic
     jsr KERNAL_RESTORE_VECTORS
     jsr KERNAL_INIT_IO
     jsr showChampagne
@@ -1187,22 +1197,19 @@ silenceSid:
     sta BORDER
     lda #BITMAP_MODE
     sta SCREEN_CONTROL
+    jsr startLoadingMusic
     ldx #LOADING_DELAY_FRAMES
-waitForFrameMarker:
-    lda RASTER
-    cmp #FRAME_MARKER_RASTER_LINE
-    bne waitForFrameMarker
-leaveFrameMarker:
-    lda RASTER
-    cmp #FRAME_MARKER_RASTER_LINE
-    beq leaveFrameMarker
+waitForLoadingFrame:
+    lda loadingFramesShown
+sameLoadingFrame:
+    cmp loadingFramesShown
+    beq sameLoadingFrame
     dex
-    bne waitForFrameMarker
+    bne waitForLoadingFrame
     lda #0
     sta KERNAL_MESSAGES_MODE
     lda #1
     sta CURSOR_BLINK_DISABLED
-    cli
     lda #nextProgramName.size()
     ldx #<nextProgramNameText
     ldy #>nextProgramNameText
@@ -1219,15 +1226,42 @@ deviceKnown:
     bcc nextProgramLoaded
     jmp (RESET_VECTOR)
 nextProgramLoaded:
-    stx BASIC_VARIABLES_START
-    sty BASIC_VARIABLES_START + 1
-    jsr BASIC_RELINK_PROGRAM
-    jsr BASIC_PREPARE_RUN
-    jmp BASIC_RUN_NEXT_STATEMENT
+    jmp NEXT_PROGRAM_START
+
+startLoadingMusic:
+    lda #ALL_INTERRUPTS_OFF
+    sta CIA1_INTERRUPT_CONTROL
+    lda CIA1_INTERRUPT_CONTROL
+    lda #nextProgramMusic.startSong - 1
+    jsr nextProgramMusic.init
+    lda #<loadingMusicInterrupt
+    sta IRQ_VECTOR
+    lda #>loadingMusicInterrupt
+    sta IRQ_VECTOR + 1
+    lda #LOADING_MUSIC_RASTER_LINE
+    sta RASTER
+    lda #LOADING_RASTER_INTERRUPT_ON
+    sta INTERRUPT_ENABLE
+    lda #ALL_VIC_INTERRUPTS_ACKNOWLEDGED
+    sta INTERRUPT_STATUS
+    cli
+    rts
+
+loadingMusicInterrupt:
+    asl INTERRUPT_STATUS
+    inc loadingFramesShown
+    jsr nextProgramMusic.play
+    jmp IRQ_EXIT
+
+loadingFramesShown:
+    .byte 0
 nextProgramNameText:
     .encoding "petscii_upper"
     .text nextProgramName
 #import "loading_caption.asm"
+nextProgramMusicData:
+    .fill nextProgramMusic.size, nextProgramMusic.getData(i)
+.assert "Loader and Aspiration must end below the I/O area", * <= $d000, true
 
 .disk [filename="happynew27.d64", name="HAPPY NEW 2027", id="27"] {
     [name="HAPPYNEW27", type="prg", segments="Default"],

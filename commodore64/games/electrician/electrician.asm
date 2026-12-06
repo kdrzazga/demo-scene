@@ -1,5 +1,7 @@
 #import "consts.asm"
 
+.var titleMusic = LoadSid("Warrior_of_Ras_II-Kaiv.sid")
+
 * = $0801 "Basic upstart"
     BasicUpstart2(start)
 
@@ -32,13 +34,17 @@ showTitle:
     jsr drawScore
     jsr drawLives
     jsr drawTitle
+    jsr initSound
+    lda #titleMusic.startSong - 1
+    jsr titleMusic.init
 !waitForFire:
     jsr waitForFrame
+    jsr titleMusic.play
     jsr readInput
-    jsr updateSound
     lda inputPressed
     and #INPUT_FIRE
     beq !waitForFire-
+    jsr initSound
     lda #SOUND_START
     jsr playEffect
     jsr resetScoreAndLives
@@ -56,6 +62,7 @@ mainLoop:
     jsr updateWire
     jsr updateBugs
     jsr updateRats
+    jsr updateSpiders
     jsr updateZap
     jsr updateBattery
     jsr checkCircuits
@@ -67,10 +74,19 @@ mainLoop:
     sta levelJumpRequested
     jsr startLevel
 !noJump:
+    lda allBuildingsPowered
+    bne !gameWon+
     lda gameOverRequested
     bne !gameOver+
     jmp mainLoop
 !gameOver:
+    jmp showTitle
+!gameWon:
+    ldx #$ff
+    txs
+    lda #0
+    sta allBuildingsPowered
+    jsr showCongratulations
     jmp showTitle
 
 startLevel:
@@ -89,6 +105,7 @@ startLevel:
     jsr copyViewToScreen
     jsr resetBugs
     jsr initRats
+    jsr initSpiders
     jsr resetZap
     jsr resetBattery
     lda #BLACK
@@ -104,8 +121,9 @@ updateLevelComplete:
     lda levelIndex
     cmp #levelTableHigh - levelTableLow
     bcc !nextLevel+
-    lda #0
-    sta levelIndex
+    lda #1
+    sta allBuildingsPowered
+    rts
 !nextLevel:
     jmp startLevel
 !done:
@@ -139,10 +157,17 @@ setupVic:
 #import "bugs.asm"
 #import "zap.asm"
 #import "rats.asm"
-#import "cheats.asm"
-#import "level.asm"
 #import "screen.asm"
 #import "hud.asm"
+
+* = SECOND_CODE_BLOCK "Code 2"
+#import "level.asm"
 #import "title.asm"
+#import "cheats.asm"
+#import "spiders.asm"
+
 #import "charset.asm"
 #import "sprites.asm"
+
+* = titleMusic.location "Title music"
+    .fill titleMusic.size, titleMusic.getData(i)

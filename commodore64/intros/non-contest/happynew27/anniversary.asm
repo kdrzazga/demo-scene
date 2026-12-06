@@ -43,15 +43,20 @@
 .const BOTTOM_ROW = 24
 .const ROWS_TO_CLEAR_SCREEN = 25
 
-.const MESSAGE = @"YEAR 2027\nIS ALSO A\n45 TH\nJUBILEE\nOF OUR\nBELOVED\nCOMMODORE\n64\n\nLET US\nENJOY AND\nCELEBRATE"
+.const MESSAGE = @"YEAR 2027\nIS ALSO A\n45 TH\nJUBILEE\nOF OUR\nBELOVED\nCOMMODORE\n64\n\nLET US\nENJOY AND\nCELEBRATE\n\nKUDOZ TO\nCREATORS\n\nAL\nCHARPENTIER\nBOB\nYANNES\nCHUCK\nWINTERBLE"
 
 .var music = LoadSid("Aspiration.sid")
 
+#if STANDALONE
 BasicUpstart2(start)
+*=music.location "Music"
+    .fill music.size, music.getData(i)
+#endif
 
-*=music.location + music.size "Alphabet"
+*=music.location + music.size "Anniversary"
+entry:
+    jmp start
 #import "alphabet.asm"
-.assert "Alphabet must end below the first buffer screen", * <= ALPHABET_SCREEN, true
 
 .macro FillPages(firstAddress, pages, value) {
     lda #>firstAddress
@@ -101,7 +106,6 @@ BasicUpstart2(start)
     rts
 }
 
-*=$0810 "Code"
 start:
     sei
     lda #RAM_UNDER_BASIC_KERNAL_AND_IO
@@ -110,6 +114,23 @@ start:
     sta SCREEN_CONTROL
     lda #ALPHABET_PAPER
     sta BORDER
+#if STANDALONE
+    lda #music.startSong - 1
+    jsr music.init
+#endif
+    lda #CIA_INTERRUPTS_OFF
+    sta CIA1_INTERRUPT_CONTROL
+    lda CIA1_INTERRUPT_CONTROL
+    lda #<musicInterrupt
+    sta IRQ_VECTOR
+    lda #>musicInterrupt
+    sta IRQ_VECTOR + 1
+    lda #SCROLL_RASTER_LINE
+    sta RASTER
+    lda #RASTER_INTERRUPT_ON
+    sta INTERRUPT_ENABLE
+    asl INTERRUPT_STATUS
+    cli
     FillPages(ALPHABET_BITMAP, BITMAP_PAGES, 0)
     FillPages(SECOND_BITMAP, BITMAP_PAGES, 0)
     FillPages(ALPHABET_SCREEN, SCREEN_PAGES, ALPHABET_PAPER)
@@ -129,21 +150,11 @@ start:
     sta MEMORY_SETUP
 
     jsr startMessage
-    lda #music.startSong - 1
-    jsr music.init
-
-    lda #CIA_INTERRUPTS_OFF
-    sta CIA1_INTERRUPT_CONTROL
-    lda CIA1_INTERRUPT_CONTROL
+    sei
     lda #<scrollInterrupt
     sta IRQ_VECTOR
     lda #>scrollInterrupt
     sta IRQ_VECTOR + 1
-    lda #SCROLL_RASTER_LINE
-    sta RASTER
-    lda #RASTER_INTERRUPT_ON
-    sta INTERRUPT_ENABLE
-    asl INTERRUPT_STATUS
     cli
 
 prepareBackBuffer:
@@ -227,6 +238,11 @@ startMessage:
     sta messageGlyphSlice
     rts
 
+musicInterrupt:
+    asl INTERRUPT_STATUS
+    jsr music.play
+    jmp IRQ_EXIT
+
 scrollInterrupt:
     asl INTERRUPT_STATUS
     inc framesShown
@@ -285,7 +301,4 @@ messageLineStart:   .word 0
 message:
     AlphabetCaptionText(MESSAGE)
 
-.assert "Code must end below the music", * <= music.location, true
-
-*=music.location "Music"
-    .fill music.size, music.getData(i)
+.assert "Anniversary must end below the first buffer screen", * <= ALPHABET_SCREEN, true

@@ -2,7 +2,6 @@
 .const LAST_RAT_SPRITE = 6
 .const RAT_COLOR = LIGHT_GRAY
 .const RAT_CENTRE = 12
-.const RAT_LAST_COLUMN = LAST_SLOT_COLUMN - 1
 .const RAT_PUSH_PIXELS = 6
 .const RAT_SLIDE_OFF_LIMIT = 16
 
@@ -54,57 +53,22 @@ initRats:
     inx
     jmp !rat-
 !done:
-    lda #LAST_RAT_SPRITE
-    sec
-    sbc ratCount
-    cmp #BUG_LIMIT
-    bcc !limitKnown+
-    lda #BUG_LIMIT
-!limitKnown:
-    sta bugLimit
     rts
 
 findRatFloorEnds:
-    lda ratRow,x
-    clc
-    adc #1
-    sta ratSurfaceRow
     lda ratFirstColumn,x
-    sta ratProbeColumn
-!left:
-    lda ratProbeColumn
-    cmp #FIRST_SLOT_COLUMN
-    beq !leftFound+
-    sec
-    sbc #1
+    pha
+    lda ratRow,x
     tay
-    ldx ratSurfaceRow
-    jsr isSolidAt
-    bcc !leftFound+
-    dec ratProbeColumn
-    jmp !left-
-!leftFound:
+    pla
+    tax
+    tya
+    jsr findFloorEnds
     ldx ratIndex
-    lda ratProbeColumn
+    lda floorFirstColumn
     jsr columnToRatX
     sta ratMinX,x
-    lda ratFirstColumn,x
-    sta ratProbeColumn
-!right:
-    lda ratProbeColumn
-    cmp #RAT_LAST_COLUMN
-    beq !rightFound+
-    clc
-    adc #1
-    tay
-    ldx ratSurfaceRow
-    jsr isSolidAt
-    bcc !rightFound+
-    inc ratProbeColumn
-    jmp !right-
-!rightFound:
-    ldx ratIndex
-    lda ratProbeColumn
+    lda floorLastColumn
     jsr columnToRatX
     sta ratMaxX,x
     rts
@@ -221,6 +185,8 @@ pushPlayerAside:
     bne !noPush+
     lda ratX,x
     sta touchX
+    lda #TOUCH_DISTANCE
+    sta touchDistance
     jsr isPlayerNearX
     bcc !noPush+
     ldx ratIndex
@@ -286,10 +252,6 @@ ratSpawnColumn:
 ratSpawnDirection:
     .byte 0
 ratIndex:
-    .byte 0
-ratSurfaceRow:
-    .byte 0
-ratProbeColumn:
     .byte 0
 ratSpriteY:
     .byte 0
