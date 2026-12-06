@@ -1,4 +1,0 @@
-.const ALPHABET_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
-.const ALPHABET_GLYPH_CELL_ROWS = 6
-.const ALPHABET_PAPER = 1
-.const ALPHABET_GLYPH_CELL_WIDTHS = List().add(4, 3, 3, 3, 4, 3, 3, 3, 2, 3, 4, 4, 5, 5, 4, 5, 4, 4, 5, 4, 5, 5, 7, 6, 5, 7, 4, 5, 4, 4, 5, 4, 4, 4, 5, 4).lock()

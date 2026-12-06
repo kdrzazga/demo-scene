@@ -13,13 +13,18 @@
 .const LIVE_SOCKET_COLOR = MULTICOLOR + YELLOW
 .const DEAD_SOCKET_COLOR = MULTICOLOR + RED
 .const LEVEL_COMPLETE_FRAMES = 150
-.const LEVEL_COMPLETE_MESSAGE_COLUMN = 28
+.const LEVEL_COMPLETE_MESSAGE_COLUMN = SCREEN_COLUMNS + 28
 
 resetCircuitTables:
     lda #0
     sta slabCount
     sta socketCount
     sta levelCompleteTimer
+    ldx #MAX_MAP_ROWS - 1
+!row:
+    sta rowConnectionRewarded,x
+    dex
+    bpl !row-
     lda #1
     sta wiresDirty
     rts
@@ -115,6 +120,7 @@ checkCircuits:
     jsr isRowComplete
     lda #0
     bcc !rowDead+
+    jsr rewardConnectedRow
     lda #WIRE_LIVE
 !rowDead:
     sta rowSocketLiveBit
@@ -258,6 +264,17 @@ countPoweredSockets:
 !done:
     rts
 
+rewardConnectedRow:
+    ldx circuitRow
+    lda rowConnectionRewarded,x
+    bne !alreadyRewarded+
+    lda #1
+    sta rowConnectionRewarded,x
+    lda #CONNECTED_LINE_POINTS_HUNDREDS
+    jmp addScoreHundreds
+!alreadyRewarded:
+    rts
+
 updateLitSlabs:
     ldx #0
 !slab:
@@ -281,6 +298,9 @@ updateLitSlabs:
     lda #CH_SLAB_INSIDE
     cpy #0
     beq !fill+
+    lda #ROOM_LIT_POINTS_HUNDREDS
+    jsr addScoreHundreds
+    ldx slabIndex
     lda #CH_SLAB_LIT
 !fill:
     jsr fillSlabInterior
@@ -357,6 +377,10 @@ checkLevelComplete:
     jsr playEffect
     lda #LEVEL_COMPLETE_FRAMES
     sta levelCompleteTimer
+    lda #BUILDING_POWERED_POINTS_HUNDREDS
+    jsr addScoreHundreds
+    lda #BUILDING_POWERED_POINTS
+    jsr addScore
     ldx #levelCompleteMessageEnd - levelCompleteMessage - 1
 !letter:
     lda levelCompleteMessage,x
@@ -448,3 +472,5 @@ appliedLiveBit:
     .byte 0
 rowSocketLiveBit:
     .byte 0
+rowConnectionRewarded:
+    .fill MAX_MAP_ROWS, 0

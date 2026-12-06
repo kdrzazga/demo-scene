@@ -1,12 +1,16 @@
 .encoding "screencode_upper"
 
-.const START_LIVES = 6
+.const START_LIVES = 12
 .const SCORE_DIGITS = SCREEN + 7
 .const LIVES_DIGITS = SCREEN + 22
 .const BUILDING_DIGITS = SCREEN + 2 * SCREEN_COLUMNS + 34
+.const TOP_SCORE_COLUMN = 28
+.const TOP_SCORE_DIGITS = SCREEN + TOP_SCORE_COLUMN + 4
 
 hudText:
-    .text " SCORE 000000   LIVES 06"
+    .text " SCORE 000000   LIVES 12"
+    .fill hudText + TOP_SCORE_COLUMN - *, CH_SPACE
+    .text "TOP 002027"
     .fill hudText + SCREEN_COLUMNS - *, CH_SPACE
 hudSecondRow:
     .text " KWH     "
@@ -43,6 +47,17 @@ resetScoreAndLives:
     sta scoreBcd + 2
     rts
 
+addScoreHundreds:
+    sed
+    clc
+    adc scoreBcd + 1
+    sta scoreBcd + 1
+    lda scoreBcd
+    adc #0
+    sta scoreBcd
+    cld
+    jmp drawScore
+
 addScore:
     sed
     clc
@@ -57,26 +72,49 @@ addScore:
     cld
 
 drawScore:
+    lda #<scoreBcd
+    sta zpSource
+    lda #>scoreBcd
+    sta zpSource + 1
+    lda #<SCORE_DIGITS
+    sta zpScreenRow
+    lda #>SCORE_DIGITS
+    sta zpScreenRow + 1
+    jsr drawSixDigits
+    jsr updateTopScore
+    lda #<topScoreBcd
+    sta zpSource
+    lda #>topScoreBcd
+    sta zpSource + 1
+    lda #<TOP_SCORE_DIGITS
+    sta zpScreenRow
+    lda #>TOP_SCORE_DIGITS
+    sta zpScreenRow + 1
+    jmp drawSixDigits
+
+updateTopScore:
     ldx #0
-    ldy #0
-!byte:
+!compare:
     lda scoreBcd,x
-    lsr
-    lsr
-    lsr
-    lsr
-    ora #'0'
-    sta SCORE_DIGITS,y
-    iny
-    lda scoreBcd,x
-    and #$0f
-    ora #'0'
-    sta SCORE_DIGITS,y
-    iny
+    cmp topScoreBcd,x
+    bcc !notHigher+
+    bne !higher+
     inx
     cpx #3
-    bne !byte-
+    bne !compare-
+!notHigher:
     rts
+!higher:
+    ldx #2
+!copy:
+    lda scoreBcd,x
+    sta topScoreBcd,x
+    dex
+    bpl !copy-
+    rts
+
+topScoreBcd:
+    .byte $00, $20, $27
 
 drawBuildingNumber:
     lda #'0'
@@ -91,12 +129,29 @@ levelIndex:
     .byte 0
 
 drawLives:
-    lda #'0'
+    jsr livesAsDigits
     sta LIVES_DIGITS
-    lda lives
-    ora #'0'
-    sta LIVES_DIGITS + 1
+    stx LIVES_DIGITS + 1
     rts
+
+livesAsDigits:
+    lda lives
+    ldx #'0'
+!tens:
+    cmp #10
+    bcc !onesLeft+
+    sbc #10
+    inx
+    jmp !tens-
+!onesLeft:
+    ora #'0'
+    sta onesDigit
+    txa
+    ldx onesDigit
+    rts
+
+onesDigit:
+    .byte 0
 
 loseLife:
     dec lives
@@ -111,6 +166,8 @@ loseLife:
     rts
 
 gameOverRequested:
+    .byte 0
+allBuildingsPowered:
     .byte 0
 
 lives:

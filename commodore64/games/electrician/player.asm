@@ -272,6 +272,8 @@ isPlayerTouching:
     jsr rowAtOffset
     cmp touchRow
     bne !apart+
+    lda #TOUCH_DISTANCE
+    sta touchDistance
 
 isPlayerNearX:
     lda playerXHigh
@@ -283,14 +285,16 @@ isPlayerNearX:
     eor #$ff
     adc #1
 !distanceKnown:
-    cmp #TOUCH_DISTANCE
+    cmp touchDistance
     bcs !apart+
     sec
     rts
 !playerBeyond255:
-    lda playerXLow
+    lda #0
+    sec
+    sbc touchDistance
     clc
-    adc #256 - TOUCH_DISTANCE
+    adc playerXLow
     bcs !apart+
     cmp touchX
     bcs !apart+
@@ -727,6 +731,8 @@ touchRow:
     .byte 0
 touchX:
     .byte 0
+touchDistance:
+    .byte TOUCH_DISTANCE
 horizontalStep:
     .byte 0
 walkDistance:
