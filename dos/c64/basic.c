@@ -1399,18 +1399,34 @@ static void import_basic_from_memory(void)
     }
 }
 
-static void load_binary_file(unsigned content, int to_file_address)
+static unsigned binary_file_address(unsigned content)
+{
+    return disk_word(content + BINARY_HEADER_BYTES);
+}
+
+static int is_loadable_binary(unsigned content)
+{
+    return disk_read_byte(content) == DISK_BINARY_MARKER && disk_word(content + 1) >= LOAD_ADDRESS_BYTES;
+}
+
+static unsigned copy_binary_file(unsigned content, unsigned start_address)
 {
     unsigned size = disk_word(content + 1);
     unsigned data = content + BINARY_HEADER_BYTES;
-    unsigned address = to_file_address ? disk_word(data) : BASIC_START;
+    unsigned address = start_address;
     unsigned index;
-    if (size < LOAD_ADDRESS_BYTES)
-        return;
     for (index = LOAD_ADDRESS_BYTES; index < size && address <= MAX_ADDRESS; index++)
         machine_poke(address++, disk_read_byte(data + index));
-    if (!to_file_address || disk_word(data) == BASIC_START)
+    if (start_address == BASIC_START)
         import_basic_from_memory();
+    return address;
+}
+
+static void load_binary_file(unsigned content, int to_file_address)
+{
+    if (!is_loadable_binary(content))
+        return;
+    copy_binary_file(content, to_file_address ? binary_file_address(content) : BASIC_START);
 }
 
 static void load_program_file(unsigned file, int to_file_address)
@@ -1454,6 +1470,28 @@ static unsigned find_disk_file(const Value *pattern)
         file = next_file;
     }
     return NO_DISK_FILE;
+}
+
+int basic_load_file(const byte *name, int name_length, int to_file_address, unsigned load_address, unsigned *end_address)
+{
+    byte file_name[LINE_CAPACITY];
+    Value pattern;
+    unsigned file;
+    unsigned content;
+    if (name_length <= 0 || name_length > STRING_CAPACITY)
+        return 0;
+    pattern.is_string = 1;
+    pattern.number = 0;
+    pattern.length = name_length;
+    memcpy(pattern.text, name, name_length);
+    file = find_disk_file(&pattern);
+    if (file == NO_DISK_FILE)
+        return 0;
+    content = disk_read_text(file, file_name);
+    if (!is_loadable_binary(content))
+        return 0;
+    *end_address = copy_binary_file(content, to_file_address ? binary_file_address(content) : load_address);
+    return 1;
 }
 
 static int is_directory_name(const Value *name)
@@ -1622,6 +1660,7 @@ static void refresh_when_frame_due(void)
 
 static void report_machine_code_break(void)
 {
+    screen_restore_text_mode();
     if (program_running) {
         report_break();
     } else {

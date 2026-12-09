@@ -2,7 +2,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from make_iso import build_iso
+from make_iso import blocks_needed, build_iso, no_emulation_boot_block
 
 TOOLCHAIN = Path('C:/Dev-Cpp/bin')
 FOLDER = Path(__file__).parent
@@ -14,11 +14,12 @@ SECTOR_SIZE = 512
 FLOPPY_1440K = (18, 1474560)
 FLOPPY_360K = (9, 368640)
 GAME_SEGMENT = 0x1000
-C64_KERNEL_STAGING_SEGMENT = 0x4000
+C64_KERNEL_STAGING_SEGMENT = 0x7000
 C64_DISK_SEGMENT = 0x3000
 BOOT_DRIVE_ADDRESS = 0x0500
 MAX_GAME_SECTORS = 127
 MAX_SEGMENT_SECTORS = 128
+MAX_C64_DISK_SECTORS = (C64_KERNEL_STAGING_SEGMENT - C64_DISK_SEGMENT) * 16 // SECTOR_SIZE
 BOOT_SIGNATURE = b'\x55\xAA'
 
 C64_BOOT_KERNEL_LOAD = b'\xB8\x00\x10\xBF'
@@ -76,8 +77,10 @@ def load_c64():
     disk_end = load_end_sector(c64_boot, C64_BOOT_DISK_LOAD)
     kernel_sectors = kernel_end - 1
     disk_sectors = disk_end - kernel_end
-    if kernel_sectors > MAX_SEGMENT_SECTORS or disk_sectors > MAX_SEGMENT_SECTORS:
-        raise ValueError(f'C64 kernel {kernel_sectors} / disk {disk_sectors} sectors do not fit one segment each')
+    if kernel_sectors > MAX_SEGMENT_SECTORS:
+        raise ValueError(f'C64 kernel {kernel_sectors} sectors do not fit one segment')
+    if disk_sectors > MAX_C64_DISK_SECTORS:
+        raise ValueError(f'C64 disk {disk_sectors} sectors do not fit below the kernel staging area')
     print(f'c64: kernel {kernel_sectors} sectors, disk files {disk_sectors} sectors from {C64_IMAGE}')
     return image[SECTOR_SIZE:disk_end * SECTOR_SIZE], kernel_sectors, disk_sectors
 
@@ -127,7 +130,10 @@ def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors):
     iso = build_iso(floppy)
     (FOLDER / f'{variant}.iso').write_bytes(iso)
     print(f'{variant}.iso: {len(iso)} bytes, El Torito 1.44MB floppy emulation')
-    cd_boot = build_boot_sector('cd_boot.s', constants)
+    cd_constants = dict(constants,
+                        BOOT_IMAGE_BLOCK=no_emulation_boot_block(floppy_360k),
+                        IMAGE_BLOCKS=blocks_needed(bytes(SECTOR_SIZE) + payload))
+    cd_boot = build_boot_sector('cd_boot.s', cd_constants)
     iso_360k = build_iso(floppy_360k, b'APPS360.IMG;1', cd_boot + payload)
     (FOLDER / f'{variant}_360k.iso').write_bytes(iso_360k)
     print(f'{variant}_360k.iso: {len(iso_360k)} bytes, El Torito no-emulation boot')

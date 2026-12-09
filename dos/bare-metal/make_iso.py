@@ -15,6 +15,7 @@ BOOTABLE = 0x88
 FLOPPY_144_EMULATION = 2
 NO_EMULATION = 0
 VIRTUAL_SECTOR_SIZE = 512
+BIOS_LOADED_VIRTUAL_SECTORS = BLOCK_SIZE // VIRTUAL_SECTOR_SIZE
 
 
 def both16(value):
@@ -111,9 +112,8 @@ def floppy_boot_entry():
     return struct.pack('<BBHBBHI', BOOTABLE, FLOPPY_144_EMULATION, 0, 0, 0, 1, FLOPPY_BLOCK).ljust(32, b'\x00')
 
 
-def no_emulation_boot_entry(boot_image, boot_block):
-    virtual_sectors = len(boot_image) // VIRTUAL_SECTOR_SIZE
-    return struct.pack('<BBHBBHI', BOOTABLE, NO_EMULATION, 0, 0, 0, virtual_sectors, boot_block).ljust(32, b'\x00')
+def no_emulation_boot_entry(boot_block):
+    return struct.pack('<BBHBBHI', BOOTABLE, NO_EMULATION, 0, 0, 0, BIOS_LOADED_VIRTUAL_SECTORS, boot_block).ljust(32, b'\x00')
 
 
 def boot_catalog(boot_entry):
@@ -132,15 +132,19 @@ def blocks_needed(data):
     return (len(data) + BLOCK_SIZE - 1) // BLOCK_SIZE
 
 
+def no_emulation_boot_block(floppy):
+    return FLOPPY_BLOCK + blocks_needed(floppy)
+
+
 def build_iso(floppy, floppy_file_name=FLOPPY_FILE_NAME, no_emulation_boot_image=None):
     moment = datetime.now(timezone.utc)
     floppy_blocks = blocks_needed(floppy)
-    boot_block = FLOPPY_BLOCK + floppy_blocks
+    boot_block = no_emulation_boot_block(floppy)
     if no_emulation_boot_image is None:
         boot_entry = floppy_boot_entry()
         boot_image = b''
     else:
-        boot_entry = no_emulation_boot_entry(no_emulation_boot_image, boot_block)
+        boot_entry = no_emulation_boot_entry(boot_block)
         boot_image = no_emulation_boot_image
     total_blocks = boot_block + blocks_needed(boot_image)
     root_record = directory_record(ROOT_DIRECTORY_BLOCK, BLOCK_SIZE, b'\x00', True, moment)

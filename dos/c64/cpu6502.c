@@ -160,6 +160,20 @@ static const byte opcode_modes[256] = {
 #define KERNAL_CHROUT 0xFFD2
 #define KERNAL_GETIN 0xFFE4
 #define KERNAL_CLEAR_SCREEN 0xE544
+#define KERNAL_SETMSG 0xFF90
+#define KERNAL_SETLFS 0xFFBA
+#define KERNAL_SETNAM 0xFFBD
+#define KERNAL_LOAD 0xFFD5
+#define FILE_NAME_LENGTH 0xB7
+#define LOGICAL_FILE_NUMBER 0xB8
+#define SECONDARY_ADDRESS 0xB9
+#define DEVICE_NUMBER 0xBA
+#define FILE_NAME_POINTER 0xBB
+#define MAX_FILE_NAME_LENGTH 16
+#define FILE_NOT_FOUND_ERROR 4
+#define BIOS_TICKS_PER_10_SECONDS 182
+#define SIMULATED_DISK_LOAD_SECONDS 6
+#define SIMULATED_DISK_LOAD_TICKS (SIMULATED_DISK_LOAD_SECONDS * BIOS_TICKS_PER_10_SECONDS / 10)
 #define SYS_REGISTER_A 780
 #define SYS_REGISTER_X 781
 #define SYS_REGISTER_Y 782
@@ -172,6 +186,8 @@ static byte stack_pointer;
 static byte status_flags;
 static word program_counter;
 static byte raster_line;
+static int disk_loaded_before;
+static unsigned last_disk_load_tick;
 
 static byte read_byte(word address)
 {
@@ -311,16 +327,83 @@ static void return_from_subroutine(void)
     program_counter = pull_word() + 1;
 }
 
+static void kernal_set_file(void)
+{
+    ram_write(LOGICAL_FILE_NUMBER, register_a);
+    ram_write(DEVICE_NUMBER, register_x);
+    ram_write(SECONDARY_ADDRESS, register_y);
+}
+
+static void kernal_set_name(void)
+{
+    ram_write(FILE_NAME_LENGTH, register_a);
+    ram_write(FILE_NAME_POINTER, register_x);
+    ram_write(FILE_NAME_POINTER + 1, register_y);
+}
+
+static int disk_still_loading(void)
+{
+    unsigned now = timer_ticks();
+    return disk_loaded_before && now >= last_disk_load_tick && now - last_disk_load_tick < SIMULATED_DISK_LOAD_TICKS;
+}
+
+static int load_named_file(void)
+{
+    byte name[MAX_FILE_NAME_LENGTH];
+    int name_length = ram_read(FILE_NAME_LENGTH);
+    word name_address = ram_read(FILE_NAME_POINTER) | ram_read(FILE_NAME_POINTER + 1) << 8;
+    unsigned end_address;
+    int index;
+    if (name_length > MAX_FILE_NAME_LENGTH)
+        return 0;
+    for (index = 0; index < name_length; index++)
+        name[index] = read_byte(name_address + index);
+    if (!basic_load_file(name, name_length, ram_read(SECONDARY_ADDRESS) != 0,
+                         register_x | register_y << 8, &end_address))
+        return 0;
+    register_x = end_address & 0xFF;
+    register_y = end_address >> 8;
+    return 1;
+}
+
+static void kernal_load(void)
+{
+    int loaded = load_named_file();
+    set_flag(FLAG_CARRY, !loaded);
+    if (!loaded)
+        register_a = FILE_NOT_FOUND_ERROR;
+    disk_loaded_before = 1;
+    last_disk_load_tick = timer_ticks();
+}
+
 static int run_kernal_routine(void)
 {
-    if (program_counter == KERNAL_CHROUT)
+    switch (program_counter) {
+    case KERNAL_CHROUT:
         screen_put(register_a);
-    else if (program_counter == KERNAL_GETIN)
+        break;
+    case KERNAL_GETIN:
         register_a = set_zero_negative(editor_take_key());
-    else if (program_counter == KERNAL_CLEAR_SCREEN)
+        break;
+    case KERNAL_CLEAR_SCREEN:
         screen_put(PETSCII_CLEAR);
-    else
+        break;
+    case KERNAL_SETMSG:
+        break;
+    case KERNAL_SETLFS:
+        kernal_set_file();
+        break;
+    case KERNAL_SETNAM:
+        kernal_set_name();
+        break;
+    case KERNAL_LOAD:
+        if (disk_still_loading())
+            return 1;
+        kernal_load();
+        break;
+    default:
         return 0;
+    }
     return_from_subroutine();
     return 1;
 }
