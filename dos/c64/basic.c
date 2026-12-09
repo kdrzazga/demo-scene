@@ -15,6 +15,14 @@
 #define MAX_BYTE 255
 #define SPACE ' '
 #define QUOTE '"'
+#define TAPE_DEVICE 1
+#define DISK_DEVICE 8
+#define DISK_BLOCKS 664
+#define BLOCK_DATA_BYTES 254
+#define PROGRAM_LINK_BYTES 2
+#define LINE_OVERHEAD_BYTES 5
+#define DIRECTORY_NAME_WIDTH 16
+#define DIRECTORY_BLOCK_WIDTH 4
 
 #define RELATION_LESS 1
 #define RELATION_EQUAL 2
@@ -25,6 +33,7 @@ enum token {
     TOKEN_FOR = 0x81,
     TOKEN_NEXT = 0x82,
     TOKEN_INPUT = 0x85,
+    TOKEN_READ = 0x87,
     TOKEN_LET = 0x88,
     TOKEN_GOTO = 0x89,
     TOKEN_RUN = 0x8A,
@@ -36,6 +45,7 @@ enum token {
     TOKEN_SAVE = 0x94,
     TOKEN_POKE = 0x97,
     TOKEN_PRINT = 0x99,
+    TOKEN_SYS = 0x9E,
     TOKEN_LIST = 0x9B,
     TOKEN_CLR = 0x9C,
     TOKEN_NEW = 0xA2,
@@ -88,7 +98,8 @@ static const Keyword keywords[] = {
     {"GOSUB", TOKEN_GOSUB}, {"RETURN", TOKEN_RETURN}, {"REM", TOKEN_REM}, {"LOAD", TOKEN_LOAD},
     {"SAVE", TOKEN_SAVE}, {"POKE", TOKEN_POKE}, {"PRINT", TOKEN_PRINT}, {"LIST", TOKEN_LIST},
     {"CLR", TOKEN_CLR}, {"NEW", TOKEN_NEW}, {"TO", TOKEN_TO}, {"THEN", TOKEN_THEN},
-    {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}
+    {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}, {"SYS", TOKEN_SYS},
+    {"READ", TOKEN_READ}
 };
 
 #define KEYWORD_COUNT (sizeof keywords / sizeof keywords[0])
@@ -102,6 +113,9 @@ static const char ERROR_DIVISION_BY_ZERO[] = "DIVISION BY ZERO  ERROR";
 static const char ERROR_ILLEGAL_QUANTITY[] = "ILLEGAL QUANTITY  ERROR";
 static const char ERROR_OUT_OF_MEMORY[] = "OUT OF MEMORY  ERROR";
 static const char ERROR_STRING_TOO_LONG[] = "STRING TOO LONG  ERROR";
+static const char ERROR_FILE_NOT_FOUND[] = "FILE NOT FOUND  ERROR";
+static const char ERROR_DEVICE_NOT_PRESENT[] = "DEVICE NOT PRESENT  ERROR";
+static const char ERROR_MISSING_FILE_NAME[] = "MISSING FILE NAME  ERROR";
 
 static byte program[PROGRAM_CAPACITY];
 static unsigned program_size;
@@ -269,19 +283,9 @@ static void clear_variables(void)
     for_depth = 0;
 }
 
-static void store_line(unsigned number, const byte *text)
+static void write_line_record(unsigned offset, unsigned number, const byte *text, unsigned length)
 {
-    unsigned length = string_length((const char *)text);
-    unsigned offset = find_line_at_or_after(number);
     unsigned record_size = LINE_HEADER_SIZE + length + 1;
-    if (offset < program_size && line_number_at(offset) == number) {
-        unsigned old_size = line_record_size(offset);
-        memmove(program + offset, program + offset + old_size, program_size - offset - old_size);
-        program_size -= old_size;
-    }
-    clear_variables();
-    if (length == 0)
-        return;
     if (program_size + record_size > PROGRAM_CAPACITY)
         raise_error(ERROR_OUT_OF_MEMORY);
     memmove(program + offset + record_size, program + offset, program_size - offset);
@@ -290,6 +294,26 @@ static void store_line(unsigned number, const byte *text)
     program[offset + 2] = length;
     memcpy(program + offset + LINE_HEADER_SIZE, text, length + 1);
     program_size += record_size;
+}
+
+static void append_line(unsigned number, const byte *text)
+{
+    write_line_record(program_size, number, text, string_length((const char *)text));
+}
+
+static void store_line(unsigned number, const byte *text)
+{
+    unsigned length = string_length((const char *)text);
+    unsigned offset = find_line_at_or_after(number);
+    if (offset < program_size && line_number_at(offset) == number) {
+        unsigned old_size = line_record_size(offset);
+        memmove(program + offset, program + offset + old_size, program_size - offset - old_size);
+        program_size -= old_size;
+    }
+    clear_variables();
+    if (length == 0)
+        return;
+    write_line_record(offset, number, text, length);
 }
 
 static int match_keyword(const byte *source)
@@ -1023,10 +1047,152 @@ static void statement_assignment(void)
     store_variable(&reference, &value);
 }
 
-static void statement_new(void)
+static void store_numbered_line(const byte *source)
+{
+    unsigned number;
+    text_position = source;
+    number = parse_line_number();
+    skip_spaces();
+    tokenize(text_position, stored_text);
+    store_line(number, stored_text);
+}
+
+static void clear_program(void)
 {
     program_size = 0;
     clear_variables();
+}
+
+static unsigned file_blocks(const DiskFile *file)
+{
+    unsigned bytes = PROGRAM_LINK_BYTES;
+    const char *const *line;
+    for (line = file->lines; *line; line++)
+        bytes += string_length(*line) + LINE_OVERHEAD_BYTES;
+    return (bytes + BLOCK_DATA_BYTES - 1) / BLOCK_DATA_BYTES;
+}
+
+static int decimal_digits(unsigned number)
+{
+    int digits = 1;
+    while (number >= 10) {
+        number /= 10;
+        digits++;
+    }
+    return digits;
+}
+
+static void append_directory_entry(unsigned blocks, const char *name)
+{
+    byte text[LINE_CAPACITY];
+    int length = 0;
+    int padding = DIRECTORY_BLOCK_WIDTH - decimal_digits(blocks);
+    int name_length = string_length(name);
+    while (padding-- > 0)
+        text[length++] = SPACE;
+    text[length++] = QUOTE;
+    memcpy(text + length, name, name_length);
+    length += name_length;
+    text[length++] = QUOTE;
+    padding = DIRECTORY_NAME_WIDTH - name_length + 1;
+    while (padding-- > 0)
+        text[length++] = SPACE;
+    memcpy(text + length, "PRG", 3);
+    length += 3;
+    text[length] = 0;
+    append_line(blocks, text);
+}
+
+static void load_directory(void)
+{
+    unsigned used_blocks = 0;
+    int index;
+    clear_program();
+    append_line(0, (const byte *)disk_header);
+    for (index = 0; index < disk_file_count; index++) {
+        unsigned blocks = file_blocks(&disk_files[index]);
+        used_blocks += blocks;
+        append_directory_entry(blocks, disk_files[index].name);
+    }
+    append_line(DISK_BLOCKS - used_blocks, (const byte *)"BLOCKS FREE.");
+}
+
+static void load_program_file(const DiskFile *file)
+{
+    const char *const *line;
+    clear_program();
+    for (line = file->lines; *line; line++)
+        store_numbered_line((const byte *)*line);
+}
+
+static int file_name_matches(const Value *pattern, const char *name)
+{
+    int index;
+    for (index = 0; index < pattern->length; index++) {
+        if (pattern->text[index] == '*')
+            return 1;
+        if (!name[index] || (byte)name[index] != pattern->text[index])
+            return 0;
+    }
+    return !name[index];
+}
+
+static const DiskFile *find_disk_file(const Value *pattern)
+{
+    int index;
+    for (index = 0; index < disk_file_count; index++)
+        if (file_name_matches(pattern, disk_files[index].name))
+            return &disk_files[index];
+    return 0;
+}
+
+static int is_directory_name(const Value *name)
+{
+    return name->length == 1 && name->text[0] == '$';
+}
+
+static void statement_load(void)
+{
+    Value name;
+    long device = TAPE_DEVICE;
+    const DiskFile *file = 0;
+    if (at_statement_end())
+        raise_error(ERROR_NOT_IMPLEMENTED);
+    evaluate(&name);
+    if (!name.is_string)
+        raise_error(ERROR_TYPE_MISMATCH);
+    if (accept(',')) {
+        device = evaluate_number();
+        if (accept(','))
+            evaluate_number();
+    }
+    if (device == TAPE_DEVICE)
+        raise_error(ERROR_NOT_IMPLEMENTED);
+    if (device != DISK_DEVICE)
+        raise_error(ERROR_DEVICE_NOT_PRESENT);
+    if (name.length == 0)
+        raise_error(ERROR_MISSING_FILE_NAME);
+    screen_put(PETSCII_RETURN);
+    screen_print("SEARCHING FOR ");
+    print_value(&name);
+    screen_put(PETSCII_RETURN);
+    if (!is_directory_name(&name)) {
+        file = find_disk_file(&name);
+        if (!file)
+            raise_error(ERROR_FILE_NOT_FOUND);
+    }
+    screen_print("LOADING");
+    screen_put(PETSCII_RETURN);
+    if (file)
+        load_program_file(file);
+    else
+        load_directory();
+    end_requested = 1;
+}
+
+static void statement_new(void)
+{
+    clear_program();
     end_requested = 1;
 }
 
@@ -1084,7 +1250,11 @@ static void execute_statement(void)
         statement_new();
         return;
     case TOKEN_LOAD:
+        statement_load();
+        return;
     case TOKEN_SAVE:
+    case TOKEN_SYS:
+    case TOKEN_READ:
     case TOKEN_GOSUB:
     case TOKEN_RETURN:
     case TOKEN_PEEK:
@@ -1169,12 +1339,7 @@ static void process_entered_line(void)
     if (*cursor == 0)
         return;
     if (is_digit(*cursor)) {
-        unsigned number;
-        text_position = cursor;
-        number = parse_line_number();
-        skip_spaces();
-        tokenize(text_position, stored_text);
-        store_line(number, stored_text);
+        store_numbered_line(cursor);
         return;
     }
     tokenize(cursor, direct_line);

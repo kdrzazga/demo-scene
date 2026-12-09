@@ -19,7 +19,7 @@ STACK_TOP = 0xFFF0
 STACK_RESERVE = 0x2000
 BOOT_SIGNATURE = b'\x55\xAA'
 
-C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c']
+C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c', 'disk.c']
 ASSEMBLY_SOURCES = ['start.s', 'charset.s']
 COMPILER_FLAGS = [
     '-std=gnu99', '-Os', '-ffreestanding', '-fno-builtin', '-fomit-frame-pointer',

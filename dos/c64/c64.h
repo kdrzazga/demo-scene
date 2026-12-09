@@ -5,6 +5,11 @@ typedef unsigned char byte;
 typedef unsigned short word;
 typedef unsigned jmp_buf[6];
 
+typedef struct {
+    const char *name;
+    const char *const *lines;
+} DiskFile;
+
 #define SCREEN_COLUMNS 40
 #define SCREEN_ROWS 25
 #define SCREEN_CELLS 1000
@@ -70,6 +75,10 @@ void machine_poke(unsigned address, byte value);
 
 int editor_stop_pressed(void);
 void editor_read_line(byte *buffer, int from_cursor);
+
+extern const char disk_header[];
+extern const DiskFile disk_files[];
+extern const int disk_file_count;
 
 void basic_run(void);
 
