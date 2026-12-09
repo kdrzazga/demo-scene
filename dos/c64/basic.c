@@ -27,6 +27,19 @@
 #define PIT_CLOCKS_PER_SECOND 1193182u
 #define FOR_ITERATIONS_PER_SECOND 500u
 #define FOR_ITERATION_CLOCKS (PIT_CLOCKS_PER_SECOND / FOR_ITERATIONS_PER_SECOND)
+#define FRAMES_PER_SECOND 50u
+#define TICKS_PER_HOUR 65543u
+#define TICKS_PER_DAY 1573040u
+#define SECONDS_PER_HOUR 3600u
+#define SECONDS_PER_MINUTE 60u
+#define HOURS_PER_DAY 24u
+#define TIME_TEXT_LENGTH 6
+#define DATE_BCD_BYTES 4
+#define DATE_TEXT_LENGTH 8
+#define RANDOM_MULTIPLIER 1103515245ul
+#define RANDOM_INCREMENT 12345ul
+#define RANDOM_OUTPUT_SHIFT 8
+#define FRAME_CLOCKS (PIT_CLOCKS_PER_SECOND / FRAMES_PER_SECOND)
 
 #define RELATION_LESS 1
 #define RELATION_EQUAL 2
@@ -57,7 +70,12 @@ enum token {
     TOKEN_THEN = 0xA7,
     TOKEN_STEP = 0xA9,
     TOKEN_PEEK = 0xC2,
-    TOKEN_CHR = 0xC7
+    TOKEN_RND = 0xBB,
+    TOKEN_VAL = 0xC5,
+    TOKEN_CHR = 0xC7,
+    TOKEN_LEFT = 0xC8,
+    TOKEN_RIGHT = 0xC9,
+    TOKEN_MID = 0xCA
 };
 
 typedef struct {
@@ -102,7 +120,7 @@ static const Keyword keywords[] = {
     {"GOSUB", TOKEN_GOSUB}, {"RETURN", TOKEN_RETURN}, {"REM", TOKEN_REM}, {"LOAD", TOKEN_LOAD},
     {"SAVE", TOKEN_SAVE}, {"POKE", TOKEN_POKE}, {"PRINT", TOKEN_PRINT}, {"LIST", TOKEN_LIST},
     {"CLR", TOKEN_CLR}, {"NEW", TOKEN_NEW}, {"TO", TOKEN_TO}, {"THEN", TOKEN_THEN},
-    {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}, {"SYS", TOKEN_SYS},
+    {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}, {"VAL", TOKEN_VAL}, {"RND", TOKEN_RND}, {"LEFT$", TOKEN_LEFT}, {"RIGHT$", TOKEN_RIGHT}, {"MID$", TOKEN_MID}, {"SYS", TOKEN_SYS},
     {"READ", TOKEN_READ}
 };
 
@@ -130,6 +148,9 @@ static int string_variable_count;
 static ForFrame for_stack[FOR_STACK_CAPACITY];
 static int for_depth;
 static unsigned iteration_started;
+static unsigned frame_started;
+static unsigned clock_origin_ticks;
+static unsigned long random_state;
 static byte entered_line[LINE_CAPACITY];
 static byte direct_line[LINE_CAPACITY];
 static byte stored_text[LINE_CAPACITY];
@@ -444,9 +465,103 @@ static void set_string(Value *value, const byte *text, int length)
     memcpy(value->text, text, length);
 }
 
+static int is_time_variable(const VariableReference *reference)
+{
+    const byte *name;
+    if (!reference->is_string)
+        return 0;
+    name = string_variables[reference->index].name;
+    return name[0] == 'T' && name[1] == 'I';
+}
+
+static int is_date_variable(const VariableReference *reference)
+{
+    const byte *name;
+    if (!reference->is_string)
+        return 0;
+    name = string_variables[reference->index].name;
+    return name[0] == 'D' && name[1] == 'A';
+}
+
+static void load_date(Value *value)
+{
+    byte date_bcd[DATE_BCD_BYTES];
+    byte text[DATE_TEXT_LENGTH];
+    int index;
+    if (!bios_read_date(date_bcd)) {
+        set_string(value, text, 0);
+        return;
+    }
+    for (index = 0; index < DATE_BCD_BYTES; index++) {
+        text[index * 2] = '0' + (date_bcd[index] >> 4);
+        text[index * 2 + 1] = '0' + (date_bcd[index] & 0x0F);
+    }
+    set_string(value, text, DATE_TEXT_LENGTH);
+}
+
+static unsigned ticks_since_clock_origin(void)
+{
+    unsigned now = timer_ticks();
+    if (now < clock_origin_ticks)
+        now += TICKS_PER_DAY;
+    return now - clock_origin_ticks;
+}
+
+static unsigned seconds_since_clock_origin(void)
+{
+    unsigned ticks = ticks_since_clock_origin();
+    return ticks / TICKS_PER_HOUR * SECONDS_PER_HOUR + ticks % TICKS_PER_HOUR * SECONDS_PER_HOUR / TICKS_PER_HOUR;
+}
+
+static void put_two_digits(byte *text, unsigned number)
+{
+    text[0] = '0' + number / 10;
+    text[1] = '0' + number % 10;
+}
+
+static void load_time(Value *value)
+{
+    byte text[TIME_TEXT_LENGTH];
+    unsigned seconds = seconds_since_clock_origin();
+    put_two_digits(text, seconds / SECONDS_PER_HOUR % HOURS_PER_DAY);
+    put_two_digits(text + 2, seconds / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE);
+    put_two_digits(text + 4, seconds % SECONDS_PER_MINUTE);
+    set_string(value, text, TIME_TEXT_LENGTH);
+}
+
+static unsigned two_digits_at(const byte *text)
+{
+    return (text[0] - '0') * 10 + text[1] - '0';
+}
+
+static void store_time(const Value *value)
+{
+    unsigned seconds;
+    unsigned ticks;
+    unsigned now;
+    int index;
+    if (value->length != TIME_TEXT_LENGTH)
+        raise_error(ERROR_ILLEGAL_QUANTITY);
+    for (index = 0; index < TIME_TEXT_LENGTH; index++)
+        if (!is_digit(value->text[index]))
+            raise_error(ERROR_ILLEGAL_QUANTITY);
+    if (two_digits_at(value->text) >= HOURS_PER_DAY || two_digits_at(value->text + 2) >= SECONDS_PER_MINUTE
+        || two_digits_at(value->text + 4) >= SECONDS_PER_MINUTE)
+        raise_error(ERROR_ILLEGAL_QUANTITY);
+    seconds = two_digits_at(value->text) * SECONDS_PER_HOUR + two_digits_at(value->text + 2) * SECONDS_PER_MINUTE
+            + two_digits_at(value->text + 4);
+    ticks = seconds / SECONDS_PER_HOUR * TICKS_PER_HOUR + seconds % SECONDS_PER_HOUR * TICKS_PER_HOUR / SECONDS_PER_HOUR;
+    now = timer_ticks();
+    clock_origin_ticks = ticks > now ? now + TICKS_PER_DAY - ticks : now - ticks;
+}
+
 static void load_variable(const VariableReference *reference, Value *value)
 {
-    if (reference->is_string) {
+    if (is_time_variable(reference)) {
+        load_time(value);
+    } else if (is_date_variable(reference)) {
+        load_date(value);
+    } else if (reference->is_string) {
         StringVariable *variable = &string_variables[reference->index];
         set_string(value, variable->text, variable->length);
     } else {
@@ -458,7 +573,11 @@ static void store_variable(const VariableReference *reference, const Value *valu
 {
     if (reference->is_string != value->is_string)
         raise_error(ERROR_TYPE_MISMATCH);
-    if (reference->is_string) {
+    if (is_date_variable(reference))
+        raise_error(ERROR_SYNTAX);
+    if (is_time_variable(reference)) {
+        store_time(value);
+    } else if (reference->is_string) {
         StringVariable *variable = &string_variables[reference->index];
         variable->length = value->length;
         memcpy(variable->text, value->text, value->length);
@@ -530,6 +649,92 @@ static void evaluate_character_function(Value *result)
     set_string(result, &character, 1);
 }
 
+static void evaluate_string_argument(Value *result)
+{
+    evaluate(result);
+    if (!result->is_string)
+        raise_error(ERROR_TYPE_MISMATCH);
+}
+
+static long evaluate_count_argument(void)
+{
+    long count = evaluate_number();
+    if (count < 0 || count > MAX_BYTE)
+        raise_error(ERROR_ILLEGAL_QUANTITY);
+    return count;
+}
+
+static void keep_substring(Value *text, long start, long length)
+{
+    if (start > text->length)
+        start = text->length;
+    if (length > text->length - start)
+        length = text->length - start;
+    memmove(text->text, text->text + start, length);
+    text->length = length;
+}
+
+static void evaluate_substring_function(Value *result, byte token)
+{
+    long start = 0;
+    long length;
+    expect('(');
+    evaluate_string_argument(result);
+    expect(',');
+    if (token == TOKEN_MID) {
+        start = evaluate_count_argument() - 1;
+        if (start < 0)
+            raise_error(ERROR_ILLEGAL_QUANTITY);
+        length = accept(',') ? evaluate_count_argument() : MAX_BYTE;
+    } else {
+        length = evaluate_count_argument();
+        if (token == TOKEN_RIGHT && length < result->length)
+            start = result->length - length;
+    }
+    expect(')');
+    keep_substring(result, start, length);
+}
+
+static void evaluate_value_function(Value *result)
+{
+    Value text;
+    long number = 0;
+    int negative = 0;
+    int index = 0;
+    expect('(');
+    evaluate_string_argument(&text);
+    expect(')');
+    while (index < text.length && text.text[index] == SPACE)
+        index++;
+    if (index < text.length && (text.text[index] == '-' || text.text[index] == '+'))
+        negative = text.text[index++] == '-';
+    while (index < text.length && is_digit(text.text[index]))
+        number = number * 10 + text.text[index++] - '0';
+    set_number(result, negative ? -number : number);
+}
+
+static unsigned long next_random(void)
+{
+    random_state = random_state * RANDOM_MULTIPLIER + RANDOM_INCREMENT;
+    return random_state >> RANDOM_OUTPUT_SHIFT;
+}
+
+static void evaluate_random_function(Value *result)
+{
+    long limit;
+    expect('(');
+    limit = evaluate_number();
+    expect(')');
+    if (limit < 0) {
+        random_state = (unsigned long)-limit;
+        set_number(result, 0);
+        return;
+    }
+    if (limit == 0)
+        raise_error(ERROR_ILLEGAL_QUANTITY);
+    set_number(result, (long)(next_random() % (unsigned long)limit));
+}
+
 static void evaluate_factor(Value *result)
 {
     VariableReference reference;
@@ -551,6 +756,21 @@ static void evaluate_factor(Value *result)
     if (character == TOKEN_CHR) {
         text_position++;
         evaluate_character_function(result);
+        return;
+    }
+    if (character == TOKEN_LEFT || character == TOKEN_RIGHT || character == TOKEN_MID) {
+        text_position++;
+        evaluate_substring_function(result, character);
+        return;
+    }
+    if (character == TOKEN_RND) {
+        text_position++;
+        evaluate_random_function(result);
+        return;
+    }
+    if (character == TOKEN_VAL) {
+        text_position++;
+        evaluate_value_function(result);
         return;
     }
     if (character == TOKEN_PEEK)
@@ -1332,6 +1552,15 @@ static int advance_to_next_statement(void)
     return 1;
 }
 
+static void refresh_when_frame_due(void)
+{
+    unsigned now = timer_clock();
+    if (now - frame_started < FRAME_CLOCKS)
+        return;
+    frame_started = now;
+    screen_refresh();
+}
+
 static void execute(void)
 {
     end_requested = 0;
@@ -1345,7 +1574,7 @@ static void execute(void)
         else if (!advance_to_next_statement())
             break;
         if (program_running) {
-            screen_refresh();
+            refresh_when_frame_due();
             if (stop_requested()) {
                 report_break();
                 break;
@@ -1409,6 +1638,8 @@ static void print_banner(void)
 
 void basic_run(void)
 {
+    clock_origin_ticks = timer_ticks();
+    random_state = timer_clock();
     print_banner();
     if (setjmp(error_trap))
         report_error();

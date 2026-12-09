@@ -100,6 +100,21 @@ byte keyboard_shift_flags(void)
     return (byte)function;
 }
 
+int bios_read_date(byte *date_bcd)
+{
+    unsigned function = 0x0400;
+    unsigned century_year = 0;
+    unsigned month_day = 0;
+    byte failed;
+    __asm__ volatile ("clc\n\tint $0x1a\n\tsetc %2"
+                      : "+a"(function), "+c"(century_year), "=q"(failed), "+d"(month_day) : : "cc");
+    date_bcd[0] = century_year >> 8;
+    date_bcd[1] = century_year;
+    date_bcd[2] = month_day >> 8;
+    date_bcd[3] = month_day;
+    return !failed;
+}
+
 unsigned timer_ticks(void)
 {
     unsigned function = 0;

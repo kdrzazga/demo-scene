@@ -49,6 +49,7 @@ void bios_set_video_mode(byte mode);
 int keyboard_key_waiting(void);
 word keyboard_read_key(void);
 byte keyboard_shift_flags(void);
+int bios_read_date(byte *date_bcd);
 unsigned timer_ticks(void);
 void timer_init(void);
 unsigned timer_clock(void);
