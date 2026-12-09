@@ -10,10 +10,21 @@ boot:
     sti
     cld
     movb %dl, 0x0500
+    movw $1, %si
     movw $KERNEL_SEGMENT, %ax
+    movw $(KERNEL_SECTORS + 1), %di
+    call load_sectors
+    movw $DISK_SEGMENT, %ax
+    movw $(KERNEL_SECTORS + DISK_SECTORS + 1), %di
+    call load_sectors
+    movb 0x0500, %dl
+    ljmp $KERNEL_SEGMENT, $0
+
+load_sectors:
     movw %ax, %es
     xorw %bx, %bx
-    movw $1, %si
+    cmpw %di, %si
+    jae sectors_loaded
 read_sector:
     movw %si, %ax
     xorw %dx, %dx
@@ -34,11 +45,14 @@ read_sector:
     int $0x13
     jmp read_sector
 sector_loaded:
-    addw $512, %bx
+    movw %es, %ax
+    addw $0x20, %ax
+    movw %ax, %es
     incw %si
-    cmpw $(KERNEL_SECTORS + 1), %si
+    cmpw %di, %si
     jb read_sector
-    movb 0x0500, %dl
-    ljmp $KERNEL_SEGMENT, $0
+sectors_loaded:
+    ret
+
 .org 510
 .word 0xAA55

@@ -13,12 +13,23 @@
 #define SCAN_DOWN 0x50
 #define SCAN_INSERT 0x52
 #define SCAN_DELETE 0x53
+#define SCAN_DIGIT_1 0x02
+#define SCAN_ALT_DIGIT_1 0x78
+#define COLOR_DIGIT_KEYS 8
+#define KEYBOARD_DATA_PORT 0x60
+#define SHIFT_FLAG_CONTROL 0x04
 
 static byte typeahead[TYPEAHEAD_CAPACITY];
 static int typeahead_count;
+static byte last_scan_code;
+
+static const byte control_digit_colors[COLOR_DIGIT_KEYS] = {144, 5, 28, 159, 156, 30, 31, 158};
+static const byte commodore_digit_colors[COLOR_DIGIT_KEYS] = {129, 149, 150, 151, 152, 153, 154, 155};
 
 static byte translate_extended_key(byte scan_code)
 {
+    if (scan_code >= SCAN_ALT_DIGIT_1 && scan_code < SCAN_ALT_DIGIT_1 + COLOR_DIGIT_KEYS)
+        return commodore_digit_colors[scan_code - SCAN_ALT_DIGIT_1];
     switch (scan_code) {
     case SCAN_HOME:
         return PETSCII_HOME;
@@ -84,11 +95,27 @@ int editor_stop_pressed(void)
     return 0;
 }
 
+static byte control_digit_pressed(void)
+{
+    byte scan_code = port_read(KEYBOARD_DATA_PORT);
+    int is_new_press = scan_code != last_scan_code;
+    last_scan_code = scan_code;
+    if (!is_new_press || !(keyboard_shift_flags() & SHIFT_FLAG_CONTROL))
+        return 0;
+    if (scan_code >= SCAN_DIGIT_1 && scan_code < SCAN_DIGIT_1 + COLOR_DIGIT_KEYS)
+        return control_digit_colors[scan_code - SCAN_DIGIT_1];
+    return 0;
+}
+
 static byte wait_for_key(void)
 {
     for (;;) {
+        byte color_key;
         if (typeahead_count)
             return take_remembered_key();
+        color_key = control_digit_pressed();
+        if (color_key)
+            return color_key;
         if (keyboard_key_waiting()) {
             byte key = translate_key(keyboard_read_key());
             if (key)

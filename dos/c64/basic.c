@@ -23,6 +23,10 @@
 #define LINE_OVERHEAD_BYTES 5
 #define DIRECTORY_NAME_WIDTH 16
 #define DIRECTORY_BLOCK_WIDTH 4
+#define NO_DISK_FILE 0xFFFFFFFFu
+#define PIT_CLOCKS_PER_SECOND 1193182u
+#define FOR_ITERATIONS_PER_SECOND 500u
+#define FOR_ITERATION_CLOCKS (PIT_CLOCKS_PER_SECOND / FOR_ITERATIONS_PER_SECOND)
 
 #define RELATION_LESS 1
 #define RELATION_EQUAL 2
@@ -125,6 +129,7 @@ static StringVariable string_variables[STRING_VARIABLE_CAPACITY];
 static int string_variable_count;
 static ForFrame for_stack[FOR_STACK_CAPACITY];
 static int for_depth;
+static unsigned iteration_started;
 static byte entered_line[LINE_CAPACITY];
 static byte direct_line[LINE_CAPACITY];
 static byte stored_text[LINE_CAPACITY];
@@ -975,6 +980,16 @@ static void statement_for(void)
     frame->step = step;
     frame->line = current_line;
     frame->position = text_position;
+    iteration_started = timer_clock();
+}
+
+static void pace_loop_iteration(void)
+{
+    unsigned target = iteration_started + FOR_ITERATION_CLOCKS;
+    unsigned now = timer_clock();
+    while ((int)(now - target) < 0 && target - now <= FOR_ITERATION_CLOCKS)
+        now = timer_clock();
+    iteration_started = now - target < FOR_ITERATION_CLOCKS ? target : now;
 }
 
 static int loop_continues(const ForFrame *frame, long counter)
@@ -988,6 +1003,7 @@ static void statement_next(void)
         VariableReference reference;
         ForFrame *frame;
         long *counter;
+        pace_loop_iteration();
         if (parse_variable(&reference)) {
             int index = for_depth - 1;
             if (reference.is_string)
@@ -1063,13 +1079,19 @@ static void clear_program(void)
     clear_variables();
 }
 
-static unsigned file_blocks(const DiskFile *file)
+static unsigned scan_disk_file(unsigned file, byte *name, unsigned *blocks)
 {
+    byte line[LINE_CAPACITY];
     unsigned bytes = PROGRAM_LINK_BYTES;
-    const char *const *line;
-    for (line = file->lines; *line; line++)
-        bytes += string_length(*line) + LINE_OVERHEAD_BYTES;
-    return (bytes + BLOCK_DATA_BYTES - 1) / BLOCK_DATA_BYTES;
+    unsigned offset = disk_read_text(file, name);
+    for (;;) {
+        offset = disk_read_text(offset, line);
+        if (!line[0])
+            break;
+        bytes += string_length((const char *)line) + LINE_OVERHEAD_BYTES;
+    }
+    *blocks = (bytes + BLOCK_DATA_BYTES - 1) / BLOCK_DATA_BYTES;
+    return offset;
 }
 
 static int decimal_digits(unsigned number)
@@ -1106,23 +1128,30 @@ static void append_directory_entry(unsigned blocks, const char *name)
 static void load_directory(void)
 {
     unsigned used_blocks = 0;
-    int index;
+    unsigned file = 0;
     clear_program();
     append_line(0, (const byte *)disk_header);
-    for (index = 0; index < disk_file_count; index++) {
-        unsigned blocks = file_blocks(&disk_files[index]);
+    while (disk_has_file(file)) {
+        byte name[LINE_CAPACITY];
+        unsigned blocks;
+        file = scan_disk_file(file, name, &blocks);
         used_blocks += blocks;
-        append_directory_entry(blocks, disk_files[index].name);
+        append_directory_entry(blocks, (const char *)name);
     }
     append_line(DISK_BLOCKS - used_blocks, (const byte *)"BLOCKS FREE.");
 }
 
-static void load_program_file(const DiskFile *file)
+static void load_program_file(unsigned file)
 {
-    const char *const *line;
+    byte line[LINE_CAPACITY];
+    unsigned offset = disk_read_text(file, line);
     clear_program();
-    for (line = file->lines; *line; line++)
-        store_numbered_line((const byte *)*line);
+    for (;;) {
+        offset = disk_read_text(offset, line);
+        if (!line[0])
+            break;
+        store_numbered_line(line);
+    }
 }
 
 static int file_name_matches(const Value *pattern, const char *name)
@@ -1137,13 +1166,18 @@ static int file_name_matches(const Value *pattern, const char *name)
     return !name[index];
 }
 
-static const DiskFile *find_disk_file(const Value *pattern)
+static unsigned find_disk_file(const Value *pattern)
 {
-    int index;
-    for (index = 0; index < disk_file_count; index++)
-        if (file_name_matches(pattern, disk_files[index].name))
-            return &disk_files[index];
-    return 0;
+    unsigned file = 0;
+    while (disk_has_file(file)) {
+        byte name[LINE_CAPACITY];
+        unsigned blocks;
+        unsigned next_file = scan_disk_file(file, name, &blocks);
+        if (file_name_matches(pattern, (const char *)name))
+            return file;
+        file = next_file;
+    }
+    return NO_DISK_FILE;
 }
 
 static int is_directory_name(const Value *name)
@@ -1155,7 +1189,7 @@ static void statement_load(void)
 {
     Value name;
     long device = TAPE_DEVICE;
-    const DiskFile *file = 0;
+    unsigned file = NO_DISK_FILE;
     if (at_statement_end())
         raise_error(ERROR_NOT_IMPLEMENTED);
     evaluate(&name);
@@ -1178,12 +1212,12 @@ static void statement_load(void)
     screen_put(PETSCII_RETURN);
     if (!is_directory_name(&name)) {
         file = find_disk_file(&name);
-        if (!file)
+        if (file == NO_DISK_FILE)
             raise_error(ERROR_FILE_NOT_FOUND);
     }
     screen_print("LOADING");
     screen_put(PETSCII_RETURN);
-    if (file)
+    if (file != NO_DISK_FILE)
         load_program_file(file);
     else
         load_directory();

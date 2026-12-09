@@ -5,15 +5,11 @@ typedef unsigned char byte;
 typedef unsigned short word;
 typedef unsigned jmp_buf[6];
 
-typedef struct {
-    const char *name;
-    const char *const *lines;
-} DiskFile;
-
 #define SCREEN_COLUMNS 40
 #define SCREEN_ROWS 25
 #define SCREEN_CELLS 1000
 #define LINE_CAPACITY 88
+#define DISK_SEGMENT 0x3000
 
 #define VIDEO_BORDER_LEFT 20
 #define VIDEO_BORDER_TOP 20
@@ -52,7 +48,10 @@ void ram_write(unsigned address, byte value);
 void bios_set_video_mode(byte mode);
 int keyboard_key_waiting(void);
 word keyboard_read_key(void);
+byte keyboard_shift_flags(void);
 unsigned timer_ticks(void);
+void timer_init(void);
+unsigned timer_clock(void);
 void cpu_idle(void);
 
 void video_init(void);
@@ -77,8 +76,8 @@ int editor_stop_pressed(void);
 void editor_read_line(byte *buffer, int from_cursor);
 
 extern const char disk_header[];
-extern const DiskFile disk_files[];
-extern const int disk_file_count;
+int disk_has_file(unsigned offset);
+unsigned disk_read_text(unsigned offset, byte *buffer);
 
 void basic_run(void);
 

@@ -93,6 +93,13 @@ word keyboard_read_key(void)
     return (word)function;
 }
 
+byte keyboard_shift_flags(void)
+{
+    unsigned function = 0x0200;
+    __asm__ volatile ("int $0x16" : "+a"(function) : : "cc");
+    return (byte)function;
+}
+
 unsigned timer_ticks(void)
 {
     unsigned function = 0;
@@ -100,6 +107,52 @@ unsigned timer_ticks(void)
     unsigned low;
     __asm__ volatile ("int $0x1a" : "+a"(function), "=c"(high), "=d"(low) : : "cc");
     return (high & 0xFFFF) << 16 | (low & 0xFFFF);
+}
+
+#define PIT_CHANNEL0_PORT 0x40
+#define PIT_COMMAND_PORT 0x43
+#define PIT_CHANNEL0_RATE_GENERATOR 0x34
+#define PIT_CHANNEL0_LATCH 0x00
+#define TIMER_CLOCK_WRAP_GLITCH 0x20000
+
+static unsigned last_clock;
+
+void timer_init(void)
+{
+    __asm__ volatile ("cli");
+    port_write(PIT_COMMAND_PORT, PIT_CHANNEL0_RATE_GENERATOR);
+    port_write(PIT_CHANNEL0_PORT, 0);
+    port_write(PIT_CHANNEL0_PORT, 0);
+    __asm__ volatile ("sti");
+    last_clock = timer_clock();
+}
+
+static word pit_counter(void)
+{
+    byte low;
+    byte high;
+    port_write(PIT_COMMAND_PORT, PIT_CHANNEL0_LATCH);
+    low = port_read(PIT_CHANNEL0_PORT);
+    high = port_read(PIT_CHANNEL0_PORT);
+    return (word)(high << 8 | low);
+}
+
+unsigned timer_clock(void)
+{
+    unsigned ticks_before;
+    unsigned ticks_after;
+    word counter;
+    unsigned now;
+    do {
+        ticks_before = timer_ticks();
+        counter = pit_counter();
+        ticks_after = timer_ticks();
+    } while (ticks_before != ticks_after);
+    now = ticks_before << 16 | (word)(0xFFFF - counter);
+    if ((int)(now - last_clock) < 0 && (int)(last_clock - now) < TIMER_CLOCK_WRAP_GLITCH)
+        now = last_clock;
+    last_clock = now;
+    return now;
 }
 
 void cpu_idle(void)

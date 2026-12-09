@@ -14,6 +14,10 @@ SECTOR_SIZE = 512
 SECTORS_PER_TRACK = 18
 FLOPPY_SIZE = 1474560
 KERNEL_SEGMENT = 0x1000
+DISK_SEGMENT = 0x3000
+MAX_DISK_BYTES = 0x10000
+DISK_FOLDER = FOLDER / 'disk'
+DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS']
 MAX_KERNEL_SECTORS = 127
 STACK_TOP = 0xFFF0
 STACK_RESERVE = 0x2000
@@ -76,9 +80,29 @@ def build_kernel():
     return kernel, bss_end
 
 
-def build_boot_sector(kernel_sectors):
+def build_disk_files():
+    contents = bytearray()
+    for name in DISK_FILES:
+        lines = [line.rstrip() for line in (DISK_FOLDER / f'{name}.BAS').read_text(encoding='ascii').splitlines()]
+        contents += name.encode('ascii') + b'\x00'
+        contents += b''.join(line.encode('ascii') + b'\x00' for line in lines if line)
+        contents += b'\x00'
+    contents += b'\x00'
+    if len(contents) > MAX_DISK_BYTES:
+        raise ValueError(f'disk files take {len(contents)} bytes, more than {MAX_DISK_BYTES}')
+    return bytes(contents)
+
+
+def sector_padded(data):
+    sectors = (len(data) + SECTOR_SIZE - 1) // SECTOR_SIZE
+    return data.ljust(sectors * SECTOR_SIZE, b'\x00'), sectors
+
+
+def build_boot_sector(kernel_sectors, disk_sectors):
     constants = {
         'KERNEL_SECTORS': kernel_sectors,
+        'DISK_SECTORS': disk_sectors,
+        'DISK_SEGMENT': DISK_SEGMENT,
         'SECTORS_PER_TRACK': SECTORS_PER_TRACK,
         'KERNEL_SEGMENT': KERNEL_SEGMENT,
     }
@@ -94,16 +118,19 @@ def build_boot_sector(kernel_sectors):
 def main():
     BUILD.mkdir(exist_ok=True)
     kernel, bss_end = build_kernel()
-    kernel_sectors = (len(kernel) + SECTOR_SIZE - 1) // SECTOR_SIZE
+    kernel_image, kernel_sectors = sector_padded(kernel)
     if kernel_sectors > MAX_KERNEL_SECTORS:
         raise ValueError(f'kernel needs {kernel_sectors} sectors, the loader reads at most {MAX_KERNEL_SECTORS}')
-    boot = build_boot_sector(kernel_sectors)
-    image = boot + kernel.ljust(kernel_sectors * SECTOR_SIZE, b'\x00')
+    disk_files = build_disk_files()
+    disk_image, disk_sectors = sector_padded(disk_files)
+    boot = build_boot_sector(kernel_sectors, disk_sectors)
+    image = boot + kernel_image + disk_image
     floppy = image.ljust(FLOPPY_SIZE, b'\x00')
     IMAGE.write_bytes(floppy)
     iso = build_iso(floppy)
     ISO.write_bytes(iso)
     print(f'kernel: {len(kernel)} bytes in {kernel_sectors} sectors, memory used up to {bss_end:#06x}')
+    print(f'disk files: {len(disk_files)} bytes in {disk_sectors} sectors')
     print(f'{IMAGE.name}: {FLOPPY_SIZE} bytes, {len(image)} used ({len(image) * 100 / FLOPPY_SIZE:.1f}% of 1.44MB)')
     print(f'{ISO.name}: {len(iso)} bytes, El Torito 1.44MB floppy emulation')
 
