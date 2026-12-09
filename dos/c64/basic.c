@@ -24,6 +24,11 @@
 #define DIRECTORY_NAME_WIDTH 16
 #define DIRECTORY_BLOCK_WIDTH 4
 #define NO_DISK_FILE 0xFFFFFFFFu
+#define BASIC_START 0x0801
+#define BINARY_HEADER_BYTES 3
+#define LOAD_ADDRESS_BYTES 2
+#define MAX_ADDRESS 65535
+#define CPU_INSTRUCTIONS_PER_CHECK 2000
 #define PIT_CLOCKS_PER_SECOND 1193182u
 #define FOR_ITERATIONS_PER_SECOND 500u
 #define FOR_ITERATION_CLOCKS (PIT_CLOCKS_PER_SECOND / FOR_ITERATIONS_PER_SECOND)
@@ -166,6 +171,7 @@ static int statements_since_stop_check;
 
 static void evaluate(Value *result);
 static void execute_statement(void);
+static void statement_sys(void);
 
 static void raise_error(const char *message)
 {
@@ -1299,11 +1305,21 @@ static void clear_program(void)
     clear_variables();
 }
 
+static unsigned disk_word(unsigned offset)
+{
+    return disk_read_byte(offset) | disk_read_byte(offset + 1) << 8;
+}
+
 static unsigned scan_disk_file(unsigned file, byte *name, unsigned *blocks)
 {
     byte line[LINE_CAPACITY];
     unsigned bytes = PROGRAM_LINK_BYTES;
     unsigned offset = disk_read_text(file, name);
+    if (disk_read_byte(offset) == DISK_BINARY_MARKER) {
+        bytes = disk_word(offset + 1);
+        *blocks = (bytes + BLOCK_DATA_BYTES - 1) / BLOCK_DATA_BYTES;
+        return offset + BINARY_HEADER_BYTES + bytes;
+    }
     for (;;) {
         offset = disk_read_text(offset, line);
         if (!line[0])
@@ -1361,10 +1377,50 @@ static void load_directory(void)
     append_line(DISK_BLOCKS - used_blocks, (const byte *)"BLOCKS FREE.");
 }
 
-static void load_program_file(unsigned file)
+static void import_basic_from_memory(void)
+{
+    byte text[LINE_CAPACITY];
+    unsigned address = BASIC_START;
+    clear_program();
+    for (;;) {
+        unsigned link = ram_read(address) | ram_read(address + 1) << 8;
+        unsigned number = ram_read(address + 2) | ram_read(address + 3) << 8;
+        unsigned source = address + 4;
+        int length = 0;
+        byte character;
+        if (link <= address)
+            return;
+        while ((character = ram_read(source++)) != 0)
+            if (length < LINE_CAPACITY - 1)
+                text[length++] = character;
+        text[length] = 0;
+        store_line(number, text);
+        address = link;
+    }
+}
+
+static void load_binary_file(unsigned content, int to_file_address)
+{
+    unsigned size = disk_word(content + 1);
+    unsigned data = content + BINARY_HEADER_BYTES;
+    unsigned address = to_file_address ? disk_word(data) : BASIC_START;
+    unsigned index;
+    if (size < LOAD_ADDRESS_BYTES)
+        return;
+    for (index = LOAD_ADDRESS_BYTES; index < size && address <= MAX_ADDRESS; index++)
+        machine_poke(address++, disk_read_byte(data + index));
+    if (!to_file_address || disk_word(data) == BASIC_START)
+        import_basic_from_memory();
+}
+
+static void load_program_file(unsigned file, int to_file_address)
 {
     byte line[LINE_CAPACITY];
     unsigned offset = disk_read_text(file, line);
+    if (disk_read_byte(offset) == DISK_BINARY_MARKER) {
+        load_binary_file(offset, to_file_address);
+        return;
+    }
     clear_program();
     for (;;) {
         offset = disk_read_text(offset, line);
@@ -1409,6 +1465,7 @@ static void statement_load(void)
 {
     Value name;
     long device = TAPE_DEVICE;
+    long secondary_address = 0;
     unsigned file = NO_DISK_FILE;
     if (at_statement_end())
         raise_error(ERROR_NOT_IMPLEMENTED);
@@ -1418,7 +1475,7 @@ static void statement_load(void)
     if (accept(',')) {
         device = evaluate_number();
         if (accept(','))
-            evaluate_number();
+            secondary_address = evaluate_number();
     }
     if (device == TAPE_DEVICE)
         raise_error(ERROR_NOT_IMPLEMENTED);
@@ -1438,7 +1495,7 @@ static void statement_load(void)
     screen_print("LOADING");
     screen_put(PETSCII_RETURN);
     if (file != NO_DISK_FILE)
-        load_program_file(file);
+        load_program_file(file, secondary_address != 0);
     else
         load_directory();
     end_requested = 1;
@@ -1506,8 +1563,10 @@ static void execute_statement(void)
     case TOKEN_LOAD:
         statement_load();
         return;
-    case TOKEN_SAVE:
     case TOKEN_SYS:
+        statement_sys();
+        return;
+    case TOKEN_SAVE:
     case TOKEN_READ:
     case TOKEN_GOSUB:
     case TOKEN_RETURN:
@@ -1559,6 +1618,35 @@ static void refresh_when_frame_due(void)
         return;
     frame_started = now;
     screen_refresh();
+}
+
+static void report_machine_code_break(void)
+{
+    if (program_running) {
+        report_break();
+    } else {
+        if (screen_column() != 0)
+            screen_put(PETSCII_RETURN);
+        screen_print("BREAK");
+        screen_put(PETSCII_RETURN);
+    }
+    program_running = 0;
+    end_requested = 1;
+}
+
+static void statement_sys(void)
+{
+    long address = evaluate_number();
+    if (address < 0 || address > MAX_ADDRESS)
+        raise_error(ERROR_ILLEGAL_QUANTITY);
+    cpu_call((unsigned)address);
+    while (!cpu_run(CPU_INSTRUCTIONS_PER_CHECK)) {
+        refresh_when_frame_due();
+        if (editor_stop_pressed()) {
+            report_machine_code_break();
+            return;
+        }
+    }
 }
 
 static void execute(void)

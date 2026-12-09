@@ -10,6 +10,7 @@ typedef unsigned jmp_buf[6];
 #define SCREEN_CELLS 1000
 #define LINE_CAPACITY 88
 #define DISK_SEGMENT 0x3000
+#define DISK_BINARY_MARKER 0x01
 
 #define VIDEO_BORDER_LEFT 20
 #define VIDEO_BORDER_TOP 20
@@ -74,12 +75,17 @@ void screen_take_line(byte *buffer, int start_cell);
 void machine_poke(unsigned address, byte value);
 
 int editor_stop_pressed(void);
+byte editor_take_key(void);
 void editor_read_line(byte *buffer, int from_cursor);
 
 extern const char disk_header[];
+byte disk_read_byte(unsigned offset);
 int disk_has_file(unsigned offset);
 unsigned disk_read_text(unsigned offset, byte *buffer);
 
 void basic_run(void);
+
+void cpu_call(unsigned address);
+int cpu_run(unsigned instruction_budget);
 
 #endif

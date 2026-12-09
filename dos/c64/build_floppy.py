@@ -16,14 +16,15 @@ FLOPPY_SIZE = 1474560
 KERNEL_SEGMENT = 0x1000
 DISK_SEGMENT = 0x3000
 MAX_DISK_BYTES = 0x10000
+DISK_BINARY_MARKER = 0x01
 DISK_FOLDER = FOLDER / 'disk'
-DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS', 'SPRITES2', 'PERSINFO', 'ONELINERS']
+DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS', 'SPRITES2', 'PERSINFO', 'ONELINERS', 'K&A+']
 MAX_KERNEL_SECTORS = 127
 STACK_TOP = 0xFFF0
 STACK_RESERVE = 0x2000
 BOOT_SIGNATURE = b'\x55\xAA'
 
-C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c', 'disk.c']
+C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c', 'disk.c', 'cpu6502.c']
 ASSEMBLY_SOURCES = ['start.s', 'charset.s']
 COMPILER_FLAGS = [
     '-std=gnu99', '-Os', '-ffreestanding', '-fno-builtin', '-fomit-frame-pointer',
@@ -83,8 +84,13 @@ def build_kernel():
 def build_disk_files():
     contents = bytearray()
     for name in DISK_FILES:
-        lines = [line.rstrip() for line in (DISK_FOLDER / f'{name}.BAS').read_text(encoding='ascii').splitlines()]
         contents += name.encode('ascii') + b'\x00'
+        binary = DISK_FOLDER / f'{name}.PRG'
+        if binary.exists():
+            data = binary.read_bytes()
+            contents += bytes([DISK_BINARY_MARKER]) + len(data).to_bytes(2, 'little') + data
+            continue
+        lines = [line.rstrip() for line in (DISK_FOLDER / f'{name}.BAS').read_text(encoding='ascii').splitlines()]
         contents += b''.join(line.encode('ascii') + b'\x00' for line in lines if line)
         contents += b'\x00'
     contents += b'\x00'

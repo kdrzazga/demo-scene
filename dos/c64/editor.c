@@ -14,6 +14,8 @@
 #define SCAN_INSERT 0x52
 #define SCAN_DELETE 0x53
 #define SCAN_DIGIT_1 0x02
+#define SCAN_DIGIT_9 0x0A
+#define SCAN_DIGIT_0 0x0B
 #define SCAN_ALT_DIGIT_1 0x78
 #define COLOR_DIGIT_KEYS 8
 #define KEYBOARD_DATA_PORT 0x60
@@ -104,6 +106,22 @@ static byte control_digit_pressed(void)
         return 0;
     if (scan_code >= SCAN_DIGIT_1 && scan_code < SCAN_DIGIT_1 + COLOR_DIGIT_KEYS)
         return control_digit_colors[scan_code - SCAN_DIGIT_1];
+    if (scan_code == SCAN_DIGIT_9)
+        return PETSCII_REVERSE_ON;
+    if (scan_code == SCAN_DIGIT_0)
+        return PETSCII_REVERSE_OFF;
+    return 0;
+}
+
+byte editor_take_key(void)
+{
+    if (typeahead_count)
+        return take_remembered_key();
+    while (keyboard_key_waiting()) {
+        byte key = translate_key(keyboard_read_key());
+        if (key)
+            return key;
+    }
     return 0;
 }
 
