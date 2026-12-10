@@ -3,13 +3,15 @@
 
 .include "constants.s"
 
-.equ MENU_ROWS, 5
+.equ MENU_ROWS, 7
 .equ MENU_COLUMNS, 2
 .equ MENU_C64_ROW, 4
+.equ MENU_MUNCHER_ROW, 5
+.equ MENU_CRATER_ROW, 6
 .equ MENU_CGA_COLUMN, 0
 .equ MENU_VGA_COLUMN, 1
-.equ MENU_TOP, 76
-.equ MENU_ROW_SPACING, 18
+.equ MENU_TOP, 66
+.equ MENU_ROW_SPACING, 14
 .equ MENU_NAME_X, 24
 .equ MENU_CGA_X, 168
 .equ MENU_VGA_X, 240
@@ -93,7 +95,9 @@ menu_draw_choice:
     cmpb $SCAN_LEFT, %al
     je menu_column_cga
     cmpb $SCAN_A, %al
-    je menu_column_cga
+    je menu_crater_cga
+    cmpb $SCAN_B, %al
+    je menu_crater_vga
     cmpb $SCAN_RIGHT, %al
     je menu_column_vga
     cmpb $SCAN_D, %al
@@ -104,8 +108,11 @@ menu_draw_choice:
     je menu_launch
     cmpb $SCAN_1, %al
     jb menu_loop
-    cmpb $SCAN_9, %al
+    cmpb $SCAN_0, %al
     ja menu_loop
+    jne menu_digit_known
+    incb %al
+menu_digit_known:
     subb $SCAN_1, %al
     xorb %ah, %ah
     xorw %dx, %dx
@@ -114,6 +121,14 @@ menu_draw_choice:
     movw %ax, menu_row
     movw %dx, menu_column
     call menu_fit_column
+    jmp menu_launch
+menu_crater_cga:
+    movw $MENU_CRATER_ROW, menu_row
+    movw $MENU_CGA_COLUMN, menu_column
+    jmp menu_launch
+menu_crater_vga:
+    movw $MENU_CRATER_ROW, menu_row
+    movw $MENU_VGA_COLUMN, menu_column
     jmp menu_launch
 menu_row_up:
     movw menu_row, %ax
@@ -149,7 +164,9 @@ menu_launch:
 
 menu_fit_column:
     cmpw $MENU_C64_ROW, menu_row
-    jne menu_column_fits
+    jb menu_column_fits
+    cmpw $MENU_MUNCHER_ROW, menu_row
+    ja menu_column_fits
     movw $MENU_VGA_COLUMN, menu_column
 menu_column_fits:
     ret
@@ -237,6 +254,7 @@ menu_tictactoe_name:    .asciz "TIC TAC TOE"
 menu_snake_name:        .asciz "SNAKE"
 menu_eggs_name:         .asciz "RUSSIAN EGGS"
 menu_c64_name:          .asciz "C64 EMULATOR"
+menu_muncher_name:      .asciz "PACMAN"
 menu_choice_1_text:     .asciz "1 - CGA"
 menu_choice_2_text:     .asciz "2 - VGA"
 menu_choice_3_text:     .asciz "3 - CGA"
@@ -246,23 +264,29 @@ menu_choice_6_text:     .asciz "6 - VGA"
 menu_choice_7_text:     .asciz "7 - CGA"
 menu_choice_8_text:     .asciz "8 - VGA"
 menu_choice_9_text:     .asciz "9 - VGA"
-menu_help_text:         .asciz "1-9 OR ARROWS + ENTER"
+menu_choice_0_text:     .asciz "0 - VGA"
+menu_choice_a_text:     .asciz "A - CGA"
+menu_choice_b_text:     .asciz "B - VGA"
+menu_crater_name:       .asciz "MOON PATROL"
+menu_help_text:         .asciz "0-9 A B OR ARROWS + ENTER"
 menu_escape_text:       .asciz "ESC RETURNS HERE - C64 NEEDS REBOOT"
-menu_choice_is_cga:     .byte 1, 0, 1, 0, 1, 0, 1, 0, 0, 0
+menu_choice_is_cga:     .byte 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0
 
 .p2align 1
 menu_row:               .word 0
 menu_column:            .word 0
-menu_names:             .word menu_pong_name, menu_tictactoe_name, menu_snake_name, menu_eggs_name, menu_c64_name
+menu_names:             .word menu_pong_name, menu_tictactoe_name, menu_snake_name, menu_eggs_name, menu_c64_name, menu_muncher_name, menu_crater_name
 menu_choice_labels:     .word menu_choice_1_text, menu_choice_2_text, menu_choice_3_text, menu_choice_4_text
                         .word menu_choice_5_text, menu_choice_6_text, menu_choice_7_text, menu_choice_8_text
-                        .word 0, menu_choice_9_text
+                        .word 0, menu_choice_9_text, 0, menu_choice_0_text, menu_choice_a_text, menu_choice_b_text
 menu_choice_programs:   .word pong_game, pong_game, tictactoe_game, tictactoe_game
                         .word snake_game, snake_game, eggs_game, eggs_game
-                        .word launch_c64, launch_c64
+                        .word launch_c64, launch_c64, muncher_game, muncher_game, crater_game, crater_game
 
 .include "lib.s"
 .include "pong.s"
 .include "tictactoe.s"
 .include "snake.s"
 .include "eggs.s"
+.include "muncher.s"
+.include "crater.s"

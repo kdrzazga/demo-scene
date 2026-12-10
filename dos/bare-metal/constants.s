@@ -37,8 +37,10 @@
 .equ SCAN_ESC, 0x01
 .equ SCAN_1, 0x02
 .equ SCAN_9, 0x0A
+.equ SCAN_0, 0x0B
 .equ SCAN_W, 0x11
 .equ SCAN_A, 0x1E
+.equ SCAN_B, 0x30
 .equ SCAN_S, 0x1F
 .equ SCAN_D, 0x20
 .equ SCAN_UP, 0x48
