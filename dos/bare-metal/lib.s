@@ -111,7 +111,58 @@ frame_copied:
     movw $BACK_SEGMENT, %ax
     movw %ax, %es
     incw frame_count
+    call sound_update
     ret
+
+sound_play:
+    movw %si, sound_effect
+    call sound_next_note
+    ret
+
+sound_update:
+    cmpw $0, sound_effect
+    je sound_idle
+    decw sound_frames_left
+    jnz sound_idle
+    call sound_next_note
+sound_idle:
+    ret
+
+sound_next_note:
+    pusha
+    movw sound_effect, %si
+    movw SOUND_NOTE_FRAMES(%si), %cx
+    jcxz sound_finished
+    movw %cx, sound_frames_left
+    movw SOUND_NOTE_DIVISOR(%si), %bx
+    addw $SOUND_NOTE_BYTES, %si
+    movw %si, sound_effect
+    testw %bx, %bx
+    jz sound_rest
+    movb $SOUND_PIT_SQUARE_WAVE, %al
+    outb %al, $SOUND_PIT_COMMAND_PORT
+    movb %bl, %al
+    outb %al, $SOUND_PIT_SPEAKER_PORT
+    movb %bh, %al
+    outb %al, $SOUND_PIT_SPEAKER_PORT
+    inb $SOUND_SPEAKER_PORT, %al
+    orb $SOUND_SPEAKER_ENABLE_BITS, %al
+    outb %al, $SOUND_SPEAKER_PORT
+    popa
+    ret
+sound_finished:
+    movw $0, sound_effect
+sound_rest:
+    inb $SOUND_SPEAKER_PORT, %al
+    andb $~SOUND_SPEAKER_ENABLE_BITS, %al
+    outb %al, $SOUND_SPEAKER_PORT
+    popa
+    ret
+
+sound_stop:
+    pusha
+    movw $0, sound_effect
+    jmp sound_rest
 
 draw_clock:
     call read_clock
@@ -427,6 +478,8 @@ time_text:          .asciz "00:00:00"
 
 .p2align 1
 frame_count:        .word 0
+sound_effect:       .word 0
+sound_frames_left:  .word 0
 text_x:             .word 0
 text_y:             .word 0
 text_scale:         .word 1

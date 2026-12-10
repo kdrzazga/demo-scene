@@ -432,6 +432,10 @@ crater_fire:
     cmpw $0, crater_forward_active
     jne crater_forward_busy
     movw $1, crater_forward_active
+    pushw %si
+    movw $crater_shot_sound, %si
+    call sound_play
+    popw %si
     movw $CR_BUGGY_X + CR_BUGGY_WIDTH, crater_forward_x
     leaw CR_FORWARD_GUN_Y(%bx), %ax
     movw %ax, crater_forward_y
@@ -439,6 +443,10 @@ crater_forward_busy:
     cmpw $0, crater_up_active
     jne crater_fire_done
     movw $1, crater_up_active
+    pushw %si
+    movw $crater_shot_sound, %si
+    call sound_play
+    popw %si
     movw $CR_BUGGY_X + CR_UP_GUN_X, crater_up_x
     leaw CR_UP_GUN_Y(%bx), %ax
     movw %ax, crater_up_y
@@ -598,6 +606,10 @@ crater_spawn_done:
     ret
 
 crater_start_blast:
+    pushw %si
+    movw $crater_explosion_sound, %si
+    call sound_play
+    popw %si
     pusha
     xorw %si, %si
 crater_find_blast:
@@ -1571,6 +1583,8 @@ crater_ridge_dithered:      .byte 0
 crater_outline_dx:          .word -1, 0, 1, -1, 1, -1, 0, 1
 crater_outline_dy:          .word -1, -1, -1, 0, 0, 1, 1, 1
 crater_score:               .word 0
+crater_shot_sound:          .word 597, 1, 746, 1, 918, 1, 1193, 1, 1491, 1, 0, 0
+crater_explosion_sound:     .word 10847, 2, 16345, 2, 12175, 2, 19245, 2, 13714, 2, 21694, 2, 14915, 2, 23864, 3, 17045, 3, 26515, 4, 0, 0
 crater_lives:               .word 0
 crater_stage:               .word 0
 crater_distance:            .word 0

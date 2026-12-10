@@ -26,6 +26,9 @@ C64_KERNEL_STAGING_SEGMENT = 0x7000
 C64_DISK_SEGMENT = 0x3000
 BOOT_DRIVE_ADDRESS = 0x0500
 BOOT_SECTORS_PER_TRACK_ADDRESS = 0x0501
+BOOT_ALL_LOADED_ADDRESS = 0x0502
+STAGE_LABELS = {'STAGE1_SECTORS': 'stage_intro_begin', 'INTRO_STAGE_SECTORS': 'stage_rest_begin'}
+LAYOUT_PASSES = 4
 MAX_GAME_SECTORS = 127
 MAX_SEGMENT_SECTORS = 128
 MAX_C64_DISK_SECTORS = (C64_KERNEL_STAGING_SEGMENT - C64_DISK_SEGMENT) * 16 // SECTOR_SIZE
@@ -72,11 +75,36 @@ def extract_text(executable, output):
     return output.read_bytes()
 
 
-def build_game(variant, options):
+def symbol_options(symbols):
+    return tuple(option for name, value in symbols.items() for option in ('--defsym', f'{name}={value}'))
+
+
+def label_addresses(obj):
+    environment = dict(os.environ, PATH=str(TOOLCHAIN) + os.pathsep + os.environ.get('PATH', ''))
+    listing = subprocess.run([tool('nm'), str(obj)], cwd=FOLDER, env=environment, check=True, capture_output=True, text=True).stdout
+    return {parts[2]: int(parts[0], 16) for parts in (line.split() for line in listing.splitlines()) if len(parts) == 3}
+
+
+def sectors_for(size):
+    return (size + SECTOR_SIZE - 1) // SECTOR_SIZE
+
+
+def build_game(variant, options, kernel_sectors, disk_sectors):
     executable = BUILD / f'{variant}.pe'
-    run(tool('ld'), '-s', '-nostdlib', '--section-alignment', '16', '--file-alignment', '16',
-        '-T', 'games.ld', '-e', 'start', '-o', executable, assemble('main.s', variant, (*options, *GAME_SYMBOL_OPTIONS)))
-    return extract_text(executable, BUILD / f'{variant}.bin')
+    layout = {'STAGE1_SECTORS': 1, 'INTRO_STAGE_SECTORS': 1, 'GAME_SECTORS': 1}
+    for _ in range(LAYOUT_PASSES):
+        symbols = dict(layout, C64_KERNEL_SECTORS=kernel_sectors, C64_DISK_SECTORS=disk_sectors)
+        obj = assemble('main.s', variant, (*options, *GAME_SYMBOL_OPTIONS, *symbol_options(symbols)))
+        run(tool('ld'), '-s', '-nostdlib', '--section-alignment', '16', '--file-alignment', '16',
+            '-T', 'games.ld', '-e', 'start', '-o', executable, obj)
+        game = extract_text(executable, BUILD / f'{variant}.bin')
+        addresses = label_addresses(obj)
+        measured = {name: sectors_for(addresses[label]) for name, label in STAGE_LABELS.items()}
+        measured['GAME_SECTORS'] = sectors_for(len(game))
+        if measured == layout:
+            return game, layout
+        layout = measured
+    raise ValueError(f'{variant} stage layout did not settle: {layout}')
 
 
 def sector_padded(data):
@@ -117,9 +145,11 @@ def build_boot_sector(source_name, constants):
     return boot
 
 
-def loader_constants(game_sectors, kernel_sectors, disk_sectors, sectors_per_track):
+def loader_constants(layout, kernel_sectors, disk_sectors, sectors_per_track):
     return {
-        'GAME_SECTORS': game_sectors,
+        'STAGE1_SECTORS': layout['STAGE1_SECTORS'],
+        'BOOT_ALL_LOADED_ADDRESS': BOOT_ALL_LOADED_ADDRESS,
+        'GAME_SECTORS': layout['GAME_SECTORS'],
         'GAME_SEGMENT': GAME_SEGMENT,
         'C64_KERNEL_SECTORS': kernel_sectors,
         'C64_KERNEL_STAGING_SEGMENT': C64_KERNEL_STAGING_SEGMENT,
@@ -156,13 +186,14 @@ def write_floppy(image, payload, constants, floppy_format, pictures):
 
 
 def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors, pictures):
-    game = build_game(variant, options)
+    game, layout = build_game(variant, options, kernel_sectors, disk_sectors)
     game_image, game_sectors = sector_padded(game)
     if game_sectors > MAX_GAME_SECTORS:
         raise ValueError(f'{variant} needs {game_sectors} sectors, the loader reads at most {MAX_GAME_SECTORS}')
-    print(f'{variant}: {len(game)} bytes in {game_sectors} sectors')
+    print(f'{variant}: {len(game)} bytes in {game_sectors} sectors; boot loads {layout["STAGE1_SECTORS"]}, '
+          f'intro ends at {layout["INTRO_STAGE_SECTORS"]}')
     payload = game_image + c64_payload
-    constants = loader_constants(game_sectors, kernel_sectors, disk_sectors, CD_SECTORS_PER_TRACK)
+    constants = loader_constants(layout, kernel_sectors, disk_sectors, CD_SECTORS_PER_TRACK)
     floppy = write_floppy(FOLDER / f'{variant}.img', payload, constants, FLOPPY_1440K, pictures)
     floppy_360k = write_floppy(FOLDER / f'{variant}_360k.img', payload, constants, FLOPPY_360K, pictures)
     iso = build_iso(floppy)

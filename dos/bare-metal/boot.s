@@ -1,5 +1,11 @@
 .code16
 .text
+.equ TELETYPE, 0x0E
+.equ TEXT_COLOR, 0x07
+.equ DISK_READ, 0x02
+.equ DISK_RESET, 0x00
+.equ SECTOR_PARAGRAPHS_SHIFT, 5
+
 .globl boot
 boot:
     cli
@@ -11,52 +17,66 @@ boot:
     cld
     movb %dl, BOOT_DRIVE_ADDRESS
     movb $SECTORS_PER_TRACK, BOOT_SECTORS_PER_TRACK_ADDRESS
-    movw $1, %si
+    movb $0, BOOT_ALL_LOADED_ADDRESS
+    movw $0x7C00 + welcome_text - boot, %si
+print_welcome:
+    lodsb
+    testb %al, %al
+    jz welcome_printed
+    movb $TELETYPE, %ah
+    movw $TEXT_COLOR, %bx
+    int $0x10
+    jmp print_welcome
+welcome_printed:
     movw $GAME_SEGMENT, %ax
-    movw $(GAME_SECTORS + 1), %di
-    call load_sectors
-    movw $C64_KERNEL_STAGING_SEGMENT, %ax
-    movw $(GAME_SECTORS + C64_KERNEL_SECTORS + 1), %di
-    call load_sectors
-    movw $C64_DISK_SEGMENT, %ax
-    movw $(GAME_SECTORS + C64_KERNEL_SECTORS + C64_DISK_SECTORS + 1), %di
-    call load_sectors
-    movb BOOT_DRIVE_ADDRESS, %dl
-    ljmp $GAME_SEGMENT, $0
-
-load_sectors:
     movw %ax, %es
-    xorw %bx, %bx
-    cmpw %di, %si
-    jae sectors_loaded
-read_sector:
+    movw $1, %si
+read_track_part:
+    cmpw $STAGE1_SECTORS + 1, %si
+    jae stage_loaded
     movw %si, %ax
     xorw %dx, %dx
     movw $SECTORS_PER_TRACK, %cx
     divw %cx
+    movw $SECTORS_PER_TRACK, %di
+    subw %dx, %di
+    movw $STAGE1_SECTORS + 1, %bx
+    subw %si, %bx
+    cmpw %bx, %di
+    jbe count_known
+    movw %bx, %di
+count_known:
     movb %dl, %cl
     incb %cl
     movb %al, %dh
     andb $1, %dh
     shrw $1, %ax
     movb %al, %ch
+    xorw %bx, %bx
     movb BOOT_DRIVE_ADDRESS, %dl
-    movw $0x0201, %ax
+    movw %di, %ax
+    movb $DISK_READ, %ah
+    pushw %cx
+    pushw %dx
     int $0x13
-    jnc sector_loaded
+    popw %dx
+    popw %cx
+    jnc track_part_read
     xorb %ah, %ah
-    movb BOOT_DRIVE_ADDRESS, %dl
     int $0x13
-    jmp read_sector
-sector_loaded:
+    jmp read_track_part
+track_part_read:
+    addw %di, %si
+    shlw $SECTOR_PARAGRAPHS_SHIFT, %di
     movw %es, %ax
-    addw $0x20, %ax
+    addw %di, %ax
     movw %ax, %es
-    incw %si
-    cmpw %di, %si
-    jb read_sector
-sectors_loaded:
-    ret
+    jmp read_track_part
+stage_loaded:
+    movb BOOT_DRIVE_ADDRESS, %dl
+    ljmp $GAME_SEGMENT, $0
+
+welcome_text: .asciz "Hello, welcome to our BARE-METAL-FLOPPY\r\n"
 
 .org 510
 .word 0xAA55

@@ -28,15 +28,6 @@
 .equ INTRO_ART_BLINK_FRAMES, 12
 .equ INTRO_ART_COLOR_COUNT, 3
 .equ INTRO_ART_LEFT_BIT, 0x80
-.equ INTRO_TUNNEL_SLOTS, 16
-.equ INTRO_TUNNEL_SPAWN_FRAMES, 175
-.equ INTRO_TUNNEL_SPAWN_MASK, 7
-.equ INTRO_TUNNEL_GROWTH_SHIFT, 4
-.equ INTRO_TUNNEL_THICKNESS_SHIFT, 6
-.equ INTRO_TUNNEL_HEIGHT_NUMERATOR, 5
-.equ INTRO_TUNNEL_HEIGHT_SHIFT, 3
-.equ INTRO_CENTER_X, SCREEN_WIDTH / 2
-.equ INTRO_CENTER_Y, SCREEN_HEIGHT / 2
 .equ INTRO_PACMAN_COUNT, 5
 .equ INTRO_PACMAN_SIZE, 14
 .equ INTRO_PACMAN_RECORD_BYTES, 8
@@ -84,9 +75,6 @@ intro_show:
     movb $0x0B, %ah
     movw $CGA_BACKGROUND_SELECT | INTRO_CGA_INTENSE_BACKGROUND | BLACK, %bx
     int $0x10
-    call intro_tunnel
-    cmpb $0, intro_skipped
-    jne intro_finished
     movw $intro_scroll_text, %si
     call string_length
     movw %cx, intro_scroll_text_length
@@ -110,7 +98,8 @@ intro_frame:
     call intro_play_music
     call present_frame_without_clock
     incw intro_frame_number
-    call read_key_press
+    call loader_poll
+    call intro_read_skip_key
     jnz intro_finished
     movw intro_scroll_position, %ax
     cmpw intro_scroll_length, %ax
@@ -122,7 +111,8 @@ intro_scroll_done:
     call intro_draw_art
     call intro_play_music
     call present_frame_without_clock
-    call read_key_press
+    call loader_poll
+    call intro_read_skip_key
     jnz intro_finished
     incw intro_end_frames
     cmpw $INTRO_END_FRAMES, intro_end_frames
@@ -133,111 +123,16 @@ intro_finished:
     popa
     ret
 
-intro_tunnel:
-    pusha
-    movb $0, intro_skipped
-    movw $0, intro_frame_number
-    movw $intro_tunnel_half_widths, %di
-    movw $INTRO_TUNNEL_SLOTS, %cx
-    pushw %es
-    pushw %ds
-    popw %es
-    xorw %ax, %ax
-    rep stosw
-    popw %es
-    call flush_key_presses
-intro_tunnel_frame:
-    call clear_back_buffer
-    cmpw $INTRO_TUNNEL_SPAWN_FRAMES, intro_frame_number
-    jae intro_tunnel_spawned
-    testw $INTRO_TUNNEL_SPAWN_MASK, intro_frame_number
-    jnz intro_tunnel_spawned
-    xorw %bx, %bx
-intro_tunnel_find_slot:
-    cmpw $0, intro_tunnel_half_widths(%bx)
-    je intro_tunnel_slot_found
-    addw $2, %bx
-    cmpw $INTRO_TUNNEL_SLOTS * 2, %bx
-    jb intro_tunnel_find_slot
-    jmp intro_tunnel_spawned
-intro_tunnel_slot_found:
-    movw $1, intro_tunnel_half_widths(%bx)
-intro_tunnel_spawned:
-    xorw %bp, %bp
-    xorw %bx, %bx
-intro_tunnel_slot:
-    movw intro_tunnel_half_widths(%bx), %ax
-    testw %ax, %ax
-    jz intro_tunnel_slot_done
-    movw %ax, %dx
-    shrw $INTRO_TUNNEL_GROWTH_SHIFT, %dx
-    incw %dx
-    addw %dx, %ax
-    cmpw $INTRO_CENTER_X, %ax
-    jbe intro_tunnel_visible
-    xorw %ax, %ax
-    movw %ax, intro_tunnel_half_widths(%bx)
-    jmp intro_tunnel_slot_done
-intro_tunnel_visible:
-    movw %ax, intro_tunnel_half_widths(%bx)
-    call intro_draw_tunnel_rectangle
-    incw %bp
-intro_tunnel_slot_done:
-    addw $2, %bx
-    cmpw $INTRO_TUNNEL_SLOTS * 2, %bx
-    jb intro_tunnel_slot
-    call present_frame_without_clock
+intro_read_skip_key:
     call read_key_press
-    jnz intro_tunnel_skipped
-    incw intro_frame_number
-    cmpw $INTRO_TUNNEL_SPAWN_FRAMES, intro_frame_number
-    jb intro_tunnel_frame
-    testw %bp, %bp
-    jnz intro_tunnel_frame
-    popa
+    jz intro_no_skip
+    cmpb $LOADER_FINISHED, loader_state
+    je intro_skip_allowed
+    xorb %al, %al
+intro_no_skip:
     ret
-intro_tunnel_skipped:
-    movb $1, intro_skipped
-    popa
-    ret
-
-intro_draw_tunnel_rectangle:
-    pusha
-    movw %ax, %si
-    movw $INTRO_TUNNEL_HEIGHT_NUMERATOR, %cx
-    mulw %cx
-    shrw $INTRO_TUNNEL_HEIGHT_SHIFT, %ax
-    jnz intro_tunnel_height_known
-    incw %ax
-intro_tunnel_height_known:
-    movw %ax, %di
-    movw %si, %bp
-    shrw $INTRO_TUNNEL_THICKNESS_SHIFT, %bp
-    incw %bp
-    movb $WHITE, draw_color
-    movw $INTRO_CENTER_X, %ax
-    subw %si, %ax
-    movw $INTRO_CENTER_Y, %bx
-    subw %di, %bx
-    movw %si, %cx
-    shlw $1, %cx
-    movw %bp, %dx
-    call fill_rect
-    movw $INTRO_CENTER_Y, %bx
-    addw %di, %bx
-    subw %bp, %bx
-    call fill_rect
-    movw $INTRO_CENTER_Y, %bx
-    subw %di, %bx
-    movw %bp, %cx
-    movw %di, %dx
-    shlw $1, %dx
-    call fill_rect
-    movw $INTRO_CENTER_X, %ax
-    addw %si, %ax
-    subw %bp, %ax
-    call fill_rect
-    popa
+intro_skip_allowed:
+    testb %al, %al
     ret
 
 intro_update_layout:
@@ -586,7 +481,6 @@ intro_bob_offsets:
     .byte 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1
     .byte 0, -1, -1, -2, -2, -3, -3, -4, -4, -5, -5, -5, -6, -6, -6, -6, -6, -6, -6, -6, -6, -5, -5, -5, -4, -4, -3, -3, -2, -2, -1, -1
 intro_pacman_color:         .byte 0
-intro_skipped:              .byte 0
 intro_art_colors:           .byte INTRO_CYAN, INTRO_MAGENTA, INTRO_WHITE
 
 .p2align 1
@@ -604,7 +498,6 @@ intro_pacmen:
     .word SCREEN_WIDTH + 160, 184, -1, INTRO_WHITE
     .word -200, 100, 1, INTRO_CYAN
 intro_frame_number:         .word 0
-intro_tunnel_half_widths:   .space INTRO_TUNNEL_SLOTS * 2
 intro_logo_y:               .word INTRO_LOGO_TOP_Y
 intro_scroll_y:             .word INTRO_SCROLL_NORMAL_Y
 intro_scroll_row_offset:    .word 0

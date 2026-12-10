@@ -1,12 +1,11 @@
 .equ KDP_DISK_READ, 0x02
 .equ KDP_DISK_WRITE, 0x03
 .equ KDP_DISK_RESET, 0x00
-.equ KDP_DISK_SECTORS_PER_CALL, 1
+.equ KDP_SECTOR_SHIFT, 9
 .equ KDP_DISK_RETRIES, 3
 .equ KDP_FIRST_HARD_DISK, 0x80
 .equ KDP_HEAD_MASK, 1
 .equ KDP_HEAD_SHIFT, 1
-.equ KDP_SECTOR_BYTES, 512
 .equ KDP_DISK_DONE, 0
 .equ KDP_DISK_UNAVAILABLE, 1
 .equ KDP_DISK_FAILED, 2
@@ -62,6 +61,12 @@ kdp_transfer_attempt:
     movb kdp_sectors_per_track, %cl
     xorb %ch, %ch
     divw %cx
+    subw %dx, %cx
+    cmpw %di, %cx
+    jbe kdp_run_known
+    movw %di, %cx
+kdp_run_known:
+    movw %cx, kdp_run_sectors
     movb %dl, %cl
     incb %cl
     movb %al, %dh
@@ -70,7 +75,7 @@ kdp_transfer_attempt:
     movb %al, %ch
     movb kdp_drive, %dl
     movb kdp_disk_command, %ah
-    movb $KDP_DISK_SECTORS_PER_CALL, %al
+    movb kdp_run_sectors, %al
     int $0x13
     jnc kdp_sector_transferred
     decw %bp
@@ -80,9 +85,12 @@ kdp_transfer_attempt:
     int $0x13
     jmp kdp_transfer_attempt
 kdp_sector_transferred:
-    addw $KDP_SECTOR_BYTES, %bx
-    incw %si
-    decw %di
+    movw kdp_run_sectors, %ax
+    addw %ax, %si
+    subw %ax, %di
+    shlw $KDP_SECTOR_SHIFT, %ax
+    addw %ax, %bx
+    testw %di, %di
     jnz kdp_transfer_sector
     movb $KDP_DISK_DONE, kdp_disk_status
 kdp_transfer_finished:
@@ -98,3 +106,6 @@ kdp_drive:                  .byte 0
 kdp_sectors_per_track:      .byte 0
 kdp_disk_command:           .byte 0
 kdp_disk_status:            .byte 0
+
+.p2align 1
+kdp_run_sectors:            .word 0
