@@ -3,21 +3,10 @@
 .equ MUSIC_PIT_CHANNEL0_SQUARE_WAVE, 0x36
 .equ MUSIC_FAST_TIMER_DIVISOR, 16384
 .equ MUSIC_BIOS_TICK_MASK, 3
-.equ MUSIC_EIGHTH_TICKS, 8
+.equ MUSIC_SIXTEENTH_TICKS, 8
 .equ MUSIC_GAP_TICKS, 1
 .equ MUSIC_INTERRUPT_CONTROLLER_PORT, 0x20
 .equ MUSIC_END_OF_INTERRUPT, 0x20
-
-.equ NOCTURNE_BB4, 2560
-.equ NOCTURNE_C5, 2280
-.equ NOCTURNE_D5, 2032
-.equ NOCTURNE_EB5, 1918
-.equ NOCTURNE_F5, 1708
-.equ NOCTURNE_G5, 1522
-.equ NOCTURNE_AB5, 1437
-.equ NOCTURNE_BB5, 1280
-.equ NOCTURNE_C6, 1140
-.equ NOCTURNE_REST, 0
 
 music_start:
     pusha
@@ -86,7 +75,7 @@ music_next_note:
     movw $nocturne_notes, %si
     movw %cs:SOUND_NOTE_FRAMES(%si), %ax
 music_note_known:
-    imulw $MUSIC_EIGHTH_TICKS, %ax, %ax
+    imulw $MUSIC_SIXTEENTH_TICKS, %ax, %ax
     movw %ax, %cs:music_ticks_left
     movw %cs:SOUND_NOTE_DIVISOR(%si), %bx
     addw $SOUND_NOTE_BYTES, %si
@@ -133,14 +122,5 @@ music_timer_divider:        .byte 0
 music_old_timer_vector:     .word 0, 0
 music_position:             .word 0
 music_ticks_left:           .word 0
-nocturne_notes:
-    .word NOCTURNE_BB4, 1
-    .word NOCTURNE_G5, 4, NOCTURNE_F5, 1, NOCTURNE_G5, 1, NOCTURNE_F5, 3, NOCTURNE_EB5, 2, NOCTURNE_BB4, 1
-    .word NOCTURNE_G5, 2, NOCTURNE_C5, 1, NOCTURNE_C6, 2, NOCTURNE_G5, 1, NOCTURNE_BB5, 3, NOCTURNE_AB5, 2, NOCTURNE_G5, 1
-    .word NOCTURNE_F5, 3, NOCTURNE_G5, 1, NOCTURNE_D5, 2, NOCTURNE_EB5, 3, NOCTURNE_C5, 2, NOCTURNE_BB4, 1
-    .word NOCTURNE_BB4, 2, NOCTURNE_BB5, 1, NOCTURNE_AB5, 2, NOCTURNE_G5, 1, NOCTURNE_F5, 1, NOCTURNE_G5, 1, NOCTURNE_C5, 1, NOCTURNE_D5, 1, NOCTURNE_EB5, 1, NOCTURNE_BB4, 1
-    .word NOCTURNE_G5, 4, NOCTURNE_F5, 1, NOCTURNE_G5, 1, NOCTURNE_F5, 3, NOCTURNE_EB5, 2, NOCTURNE_BB4, 1
-    .word NOCTURNE_G5, 2, NOCTURNE_C5, 1, NOCTURNE_C6, 2, NOCTURNE_G5, 1, NOCTURNE_BB5, 3, NOCTURNE_AB5, 2, NOCTURNE_G5, 1
-    .word NOCTURNE_F5, 3, NOCTURNE_G5, 1, NOCTURNE_D5, 2, NOCTURNE_EB5, 3, NOCTURNE_C5, 2, NOCTURNE_BB4, 1
-    .word NOCTURNE_D5, 1, NOCTURNE_EB5, 1, NOCTURNE_F5, 1, NOCTURNE_EB5, 6, NOCTURNE_REST, 3
-    .word 0, 0
+
+.include "picview/nocturne.s"
