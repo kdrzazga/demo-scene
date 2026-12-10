@@ -129,6 +129,7 @@ static byte wait_for_key(void)
 {
     for (;;) {
         byte color_key;
+        sid_update(timer_clock());
         if (typeahead_count)
             return take_remembered_key();
         color_key = control_digit_pressed();

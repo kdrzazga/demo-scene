@@ -193,7 +193,7 @@ static byte read_byte(word address)
 {
     if (address == RASTER_REGISTER)
         return raster_line++;
-    return ram_read(address);
+    return machine_peek(address);
 }
 
 static void write_byte(word address, byte value)

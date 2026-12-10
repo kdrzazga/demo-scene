@@ -11,6 +11,8 @@ typedef unsigned jmp_buf[6];
 #define LINE_CAPACITY 88
 #define DISK_SEGMENT 0x3000
 #define DISK_BINARY_MARKER 0x01
+#define SID_BASE 0xD400
+#define SID_REGISTER_COUNT 0x1D
 
 #define VIDEO_BORDER_LEFT 20
 #define VIDEO_BORDER_TOP 20
@@ -73,6 +75,7 @@ int screen_cursor_cell(void);
 int screen_column(void);
 void screen_take_line(byte *buffer, int start_cell);
 void machine_poke(unsigned address, byte value);
+byte machine_peek(unsigned address);
 void screen_restore_text_mode(void);
 
 int editor_stop_pressed(void);
@@ -86,6 +89,11 @@ unsigned disk_read_text(unsigned offset, byte *buffer);
 
 void basic_run(void);
 int basic_load_file(const byte *name, int name_length, int to_file_address, unsigned load_address, unsigned *end_address);
+
+void sid_write(unsigned register_index, byte value);
+byte sid_read(unsigned register_index);
+void sid_update(unsigned now);
+void sid_silence(void);
 
 void cpu_call(unsigned address);
 int cpu_run(unsigned instruction_budget);
