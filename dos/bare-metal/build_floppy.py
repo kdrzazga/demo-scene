@@ -2,12 +2,14 @@ import os
 import subprocess
 from pathlib import Path
 
-from make_iso import blocks_needed, build_iso, no_emulation_boot_block
+from make_iso import FLOPPY_BLOCK, blocks_needed, build_iso, no_emulation_boot_block
+from pictures import PICTURE_PALETTE_SECTORS, PICTURE_PIXEL_SECTORS, load_pictures, place_pictures
 
 TOOLCHAIN = Path('C:/Dev-Cpp/bin')
 FOLDER = Path(__file__).parent
 BUILD = FOLDER / 'build'
 C64_IMAGE = FOLDER.parent / 'c64' / 'c64.img'
+PHOTOS = FOLDER / 'photos'
 CD_SECTORS_PER_TRACK = 0
 
 SECTOR_SIZE = 512
@@ -25,7 +27,16 @@ BOOT_SIGNATURE = b'\x55\xAA'
 PAINT_CANVAS_BYTES = 320 * 180
 PAINT_SLOT_SECTORS = (PAINT_CANVAS_BYTES + SECTOR_SIZE - 1) // SECTOR_SIZE
 PAINT_SLOT_LBA = FLOPPY_360K[1] // SECTOR_SIZE - PAINT_SLOT_SECTORS
-PAINT_SLOT_SYMBOLS = ('--defsym', f'PAINT_SLOT_LBA={PAINT_SLOT_LBA}', '--defsym', f'PAINT_SLOT_SECTORS={PAINT_SLOT_SECTORS}')
+PICTURE_CATALOG_LBA = PAINT_SLOT_LBA - 1
+GAME_SYMBOLS = {
+    'PAINT_SLOT_LBA': PAINT_SLOT_LBA,
+    'PAINT_SLOT_SECTORS': PAINT_SLOT_SECTORS,
+    'PICTURE_CATALOG_LBA': PICTURE_CATALOG_LBA,
+    'PICTURE_CD_IMAGE_BLOCK': FLOPPY_BLOCK,
+    'PICTURE_PALETTE_SECTORS': PICTURE_PALETTE_SECTORS,
+    'PICTURE_PIXEL_SECTORS': PICTURE_PIXEL_SECTORS,
+}
+GAME_SYMBOL_OPTIONS = tuple(option for name, value in GAME_SYMBOLS.items() for option in ('--defsym', f'{name}={value}'))
 
 C64_BOOT_KERNEL_LOAD = b'\xB8\x00\x10\xBF'
 C64_BOOT_DISK_LOAD = b'\xB8\x00\x30\xBF'
@@ -58,7 +69,7 @@ def extract_text(executable, output):
 def build_game(variant, options):
     executable = BUILD / f'{variant}.pe'
     run(tool('ld'), '-s', '-nostdlib', '--section-alignment', '16', '--file-alignment', '16',
-        '-T', 'games.ld', '-e', 'start', '-o', executable, assemble('main.s', variant, (*options, *PAINT_SLOT_SYMBOLS)))
+        '-T', 'games.ld', '-e', 'start', '-o', executable, assemble('main.s', variant, (*options, *GAME_SYMBOL_OPTIONS)))
     return extract_text(executable, BUILD / f'{variant}.bin')
 
 
@@ -122,13 +133,15 @@ def preserve_paint_slot(image, floppy):
     floppy[start:end] = image.read_bytes()[start:end]
 
 
-def write_floppy(image, payload, constants, floppy_format):
+def write_floppy(image, payload, constants, floppy_format, pictures):
     sectors_per_track, floppy_size = floppy_format
     boot = build_boot_sector('boot.s', dict(constants, SECTORS_PER_TRACK=sectors_per_track))
     used_sectors = len(boot + payload) // SECTOR_SIZE
-    if used_sectors > PAINT_SLOT_LBA:
-        raise ValueError(f'{image.name} needs {used_sectors} sectors, the paint slot starts at {PAINT_SLOT_LBA}')
+    if used_sectors > PICTURE_CATALOG_LBA:
+        raise ValueError(f'{image.name} needs {used_sectors} sectors, the picture catalog is at {PICTURE_CATALOG_LBA}')
     floppy = bytearray((boot + payload).ljust(floppy_size, b'\x00'))
+    free_ranges = ((used_sectors, PICTURE_CATALOG_LBA), (PAINT_SLOT_LBA + PAINT_SLOT_SECTORS, floppy_size // SECTOR_SIZE))
+    place_pictures(floppy, pictures, free_ranges, PICTURE_CATALOG_LBA, image.name)
     preserve_paint_slot(image, floppy)
     floppy = bytes(floppy)
     image.write_bytes(floppy)
@@ -136,7 +149,7 @@ def write_floppy(image, payload, constants, floppy_format):
     return floppy
 
 
-def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors):
+def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors, pictures):
     game = build_game(variant, options)
     game_image, game_sectors = sector_padded(game)
     if game_sectors > MAX_GAME_SECTORS:
@@ -144,8 +157,8 @@ def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors):
     print(f'{variant}: {len(game)} bytes in {game_sectors} sectors')
     payload = game_image + c64_payload
     constants = loader_constants(game_sectors, kernel_sectors, disk_sectors, CD_SECTORS_PER_TRACK)
-    floppy = write_floppy(FOLDER / f'{variant}.img', payload, constants, FLOPPY_1440K)
-    floppy_360k = write_floppy(FOLDER / f'{variant}_360k.img', payload, constants, FLOPPY_360K)
+    floppy = write_floppy(FOLDER / f'{variant}.img', payload, constants, FLOPPY_1440K, pictures)
+    floppy_360k = write_floppy(FOLDER / f'{variant}_360k.img', payload, constants, FLOPPY_360K, pictures)
     iso = build_iso(floppy)
     (FOLDER / f'{variant}.iso').write_bytes(iso)
     print(f'{variant}.iso: {len(iso)} bytes, El Torito 1.44MB floppy emulation')
@@ -161,8 +174,9 @@ def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors):
 def main():
     BUILD.mkdir(exist_ok=True)
     c64_payload, kernel_sectors, disk_sectors = load_c64()
+    pictures = load_pictures(PHOTOS)
     for variant, options in VARIANTS.items():
-        build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors)
+        build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors, pictures)
 
 
 if __name__ == '__main__':
