@@ -14,6 +14,32 @@
 #define VIC_BORDER_COLOR 0x20
 #define VIC_BACKGROUND_COLOR 0x21
 #define VIC_SPRITE_COLORS 0x27
+#define VIC_CONTROL_1 0x11
+#define VIC_CONTROL_2 0x16
+#define VIC_MEMORY_POINTERS 0x18
+#define BITMAP_MODE_BIT 0x20
+#define MULTICOLOR_MODE_BIT 0x10
+#define BITMAP_UPPER_HALF_BIT 0x08
+#define SCREEN_MATRIX_SHIFT 4
+#define DEFAULT_CONTROL_1 0x1B
+#define DEFAULT_CONTROL_2 0xC8
+#define DEFAULT_MEMORY_POINTERS 0x15
+#define CIA2_PORT_A 0xDD00
+#define VIC_BANK_BITS 0x03
+#define VIC_BANK_SIZE 0x4000
+#define SCREEN_MATRIX_SIZE 0x0400
+#define BITMAP_HALF_SIZE 0x2000
+#define BITMAP_SIZE 8000
+#define VIDEO_PLANES 4
+#define MULTICOLOR_PAIR_BITS 0x06
+#define MULTICOLOR_FIRST_PAIR_SHIFT 6
+#define MULTICOLOR_PAIR_MASK 0x03
+#define HIRES_FIRST_BIT_SHIFT 7
+#define CELL_BACKGROUND 0
+#define CELL_SCREEN_HIGH_NIBBLE 1
+#define CELL_SCREEN_LOW_NIBBLE 2
+#define CELL_COLOR_RAM 3
+#define CELL_COLOR_COUNT 4
 #define SPRITE_COUNT 8
 #define SPRITE_WIDTH 24
 #define SPRITE_HEIGHT 21
@@ -63,6 +89,8 @@ static unsigned blink_started;
 static int display_dirty;
 static int border_dirty;
 static int sprites_dirty;
+static int editor_screen_shown = 1;
+static int custom_display_dirty;
 
 static byte petscii_to_screen(byte code)
 {
@@ -474,6 +502,128 @@ static void draw_sprites(void)
     }
 }
 
+static unsigned vic_bank_base(void)
+{
+    return (VIC_BANK_BITS - (ram_read(CIA2_PORT_A) & VIC_BANK_BITS)) * VIC_BANK_SIZE;
+}
+
+static unsigned visible_screen_base(void)
+{
+    return vic_bank_base() + (vic_registers[VIC_MEMORY_POINTERS] >> SCREEN_MATRIX_SHIFT) * SCREEN_MATRIX_SIZE;
+}
+
+static unsigned visible_bitmap_base(void)
+{
+    return vic_bank_base() + (vic_registers[VIC_MEMORY_POINTERS] & BITMAP_UPPER_HALF_BIT ? BITMAP_HALF_SIZE : 0);
+}
+
+static int bitmap_mode(void)
+{
+    return vic_registers[VIC_CONTROL_1] & BITMAP_MODE_BIT;
+}
+
+static int multicolor_mode(void)
+{
+    return vic_registers[VIC_CONTROL_2] & MULTICOLOR_MODE_BIT;
+}
+
+static int shows_editor_screen(void)
+{
+    return !bitmap_mode() && visible_screen_base() == SCREEN_RAM;
+}
+
+static int touches_custom_display(unsigned address)
+{
+    unsigned screen = visible_screen_base();
+    unsigned bitmap;
+    if (address >= screen && address < screen + SCREEN_CELLS)
+        return 1;
+    if (!bitmap_mode())
+        return 0;
+    bitmap = visible_bitmap_base();
+    return address >= bitmap && address < bitmap + BITMAP_SIZE;
+}
+
+static byte bitmap_pixel_color(byte bits, int pixel, const byte *cell_colors, int multicolor)
+{
+    if (multicolor)
+        return cell_colors[bits >> (MULTICOLOR_FIRST_PAIR_SHIFT - (pixel & MULTICOLOR_PAIR_BITS)) & MULTICOLOR_PAIR_MASK];
+    return bits >> (HIRES_FIRST_BIT_SHIFT - pixel) & 1 ? cell_colors[CELL_SCREEN_HIGH_NIBBLE] : cell_colors[CELL_SCREEN_LOW_NIBBLE];
+}
+
+static void draw_bitmap_cell(unsigned bitmap, int cell, byte screen_colors, int plane, int multicolor)
+{
+    byte cell_colors[CELL_COLOR_COUNT];
+    int left = cell % SCREEN_COLUMNS * CELL_PIXELS;
+    int top = cell / SCREEN_COLUMNS * CELL_PIXELS;
+    int first_pixel = (plane - video_inner_plane(left)) & (VIDEO_PLANES - 1);
+    int line;
+    int pixel;
+    cell_colors[CELL_BACKGROUND] = background_color;
+    cell_colors[CELL_SCREEN_HIGH_NIBBLE] = screen_colors >> 4;
+    cell_colors[CELL_SCREEN_LOW_NIBBLE] = screen_colors & COLOR_MASK;
+    cell_colors[CELL_COLOR_RAM] = color_ram[cell];
+    for (line = 0; line < CELL_PIXELS; line++) {
+        byte bits = ram_read(bitmap + cell * CELL_PIXELS + line);
+        for (pixel = first_pixel; pixel < CELL_PIXELS; pixel += VIDEO_PLANES)
+            video_put_inner_pixel(left + pixel, top + line, bitmap_pixel_color(bits, pixel, cell_colors, multicolor));
+    }
+}
+
+static void draw_bitmap_screen(void)
+{
+    unsigned bitmap = visible_bitmap_base();
+    unsigned screen = visible_screen_base();
+    int multicolor = multicolor_mode();
+    int plane;
+    int cell;
+    for (plane = 0; plane < VIDEO_PLANES; plane++) {
+        video_select_plane(plane);
+        for (cell = 0; cell < SCREEN_CELLS; cell++)
+            draw_bitmap_cell(bitmap, cell, ram_read(screen + cell), plane, multicolor);
+    }
+}
+
+static void draw_text_screen_from_memory(void)
+{
+    unsigned screen = visible_screen_base();
+    int cell;
+    for (cell = 0; cell < SCREEN_CELLS; cell++) {
+        byte code = ram_read(screen + cell);
+        video_draw_cell(cell % SCREEN_COLUMNS, cell / SCREEN_COLUMNS, charset + (code & ~REVERSE_BIT) * CELL_PIXELS,
+                        code & REVERSE_BIT ? 1 : 0, color_ram[cell], background_color);
+    }
+}
+
+static void refresh_custom_display(void)
+{
+    if (border_dirty) {
+        border_dirty = 0;
+        video_fill(border_color);
+        custom_display_dirty = 1;
+    }
+    display_dirty = 0;
+    if (!custom_display_dirty)
+        return;
+    custom_display_dirty = 0;
+    if (bitmap_mode())
+        draw_bitmap_screen();
+    else
+        draw_text_screen_from_memory();
+}
+
+static void follow_display_mode(void)
+{
+    int editor_screen = shows_editor_screen();
+    if (editor_screen == editor_screen_shown)
+        return;
+    editor_screen_shown = editor_screen;
+    border_dirty = 1;
+    custom_display_dirty = 1;
+    sprites_dirty = 1;
+    display_dirty = 1;
+}
+
 static void draw_cell(int cell)
 {
     byte code = screen_codes[cell];
@@ -491,6 +641,11 @@ void screen_refresh(void)
 {
     int sprites_need_drawing;
     int cell;
+    follow_display_mode();
+    if (!editor_screen_shown) {
+        refresh_custom_display();
+        return;
+    }
     if (!display_dirty)
         return;
     display_dirty = 0;
@@ -515,6 +670,7 @@ void screen_refresh(void)
 static void poke_vic_register(unsigned index, byte value)
 {
     vic_registers[index] = value;
+    custom_display_dirty = 1;
     if (index == VIC_BORDER_COLOR) {
         border_color = value & COLOR_MASK;
         border_dirty = 1;
@@ -530,12 +686,17 @@ static void poke_vic_register(unsigned index, byte value)
 void machine_poke(unsigned address, byte value)
 {
     ram_write(address, value);
+    if (!editor_screen_shown && touches_custom_display(address))
+        custom_display_dirty = 1;
     if (address >= SCREEN_RAM && address < SCREEN_RAM + SCREEN_CELLS) {
         screen_codes[address - SCREEN_RAM] = value;
         mark_cell(address - SCREEN_RAM);
     } else if (address >= COLOR_RAM && address < COLOR_RAM + SCREEN_CELLS) {
         color_ram[address - COLOR_RAM] = value & COLOR_MASK;
         mark_cell(address - COLOR_RAM);
+        custom_display_dirty = 1;
+    } else if (address == CIA2_PORT_A) {
+        custom_display_dirty = 1;
     } else if (address == TEXT_COLOR_ADDRESS) {
         text_color = value & COLOR_MASK;
     } else if (address >= VIC_BASE && address < VIC_BASE + VIC_REGISTER_COUNT) {
@@ -547,15 +708,36 @@ void machine_poke(unsigned address, byte value)
     }
 }
 
+static void set_vic_register(unsigned index, byte value)
+{
+    poke_vic_register(index, value);
+    ram_write(VIC_BASE + index, value);
+}
+
+static void select_text_screen_setup(void)
+{
+    set_vic_register(VIC_CONTROL_1, DEFAULT_CONTROL_1);
+    set_vic_register(VIC_CONTROL_2, DEFAULT_CONTROL_2);
+    set_vic_register(VIC_MEMORY_POINTERS, DEFAULT_MEMORY_POINTERS);
+    ram_write(CIA2_PORT_A, (ram_read(CIA2_PORT_A) & ~VIC_BANK_BITS) | VIC_BANK_BITS);
+}
+
+void screen_restore_text_mode(void)
+{
+    if (shows_editor_screen())
+        return;
+    select_text_screen_setup();
+    clear_screen();
+}
+
 void screen_init(void)
 {
     unsigned address;
     for (address = 0; address < RAM_SIZE; address++)
         ram_write(address, 0);
-    poke_vic_register(VIC_BORDER_COLOR, LIGHT_BLUE);
-    poke_vic_register(VIC_BACKGROUND_COLOR, BLUE);
-    ram_write(VIC_BASE + VIC_BORDER_COLOR, LIGHT_BLUE);
-    ram_write(VIC_BASE + VIC_BACKGROUND_COLOR, BLUE);
+    set_vic_register(VIC_BORDER_COLOR, LIGHT_BLUE);
+    set_vic_register(VIC_BACKGROUND_COLOR, BLUE);
+    select_text_screen_setup();
     set_text_color(LIGHT_BLUE);
     clear_screen();
     screen_refresh();

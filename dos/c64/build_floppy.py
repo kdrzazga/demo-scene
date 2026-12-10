@@ -15,10 +15,15 @@ SECTORS_PER_TRACK = 18
 FLOPPY_SIZE = 1474560
 KERNEL_SEGMENT = 0x1000
 DISK_SEGMENT = 0x3000
-MAX_DISK_BYTES = 0x10000
+MAX_DISK_BYTES = 0x40000
+MAX_DISK_FILE_BYTES = 0xFFFF
 DISK_BINARY_MARKER = 0x01
 DISK_FOLDER = FOLDER / 'disk'
 DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS', 'SPRITES2', 'PERSINFO', 'ONELINERS', 'K&A+']
+PICTURE_VIEWER_FOLDER = FOLDER.parent.parent / 'commodore64' / 'pics' / 'kdpics'
+PICTURE_VIEWER_PROGRAM = 'KdPicsSD.prg'
+PICTURE_VIEWER_DISK_NAME = 'KDPICSSD'
+PICTURE_PATTERN = '*.kla'
 MAX_KERNEL_SECTORS = 127
 STACK_TOP = 0xFFF0
 STACK_RESERVE = 0x2000
@@ -81,18 +86,31 @@ def build_kernel():
     return kernel, bss_end
 
 
+def binary_disk_entry(name, data):
+    if len(data) > MAX_DISK_FILE_BYTES:
+        raise ValueError(f'{name} has {len(data)} bytes, more than {MAX_DISK_FILE_BYTES}')
+    return name.encode('ascii') + b'\x00' + bytes([DISK_BINARY_MARKER]) + len(data).to_bytes(2, 'little') + data
+
+
+def picture_viewer_files():
+    pictures = sorted(PICTURE_VIEWER_FOLDER.glob(PICTURE_PATTERN))
+    files = [(PICTURE_VIEWER_DISK_NAME, PICTURE_VIEWER_FOLDER / PICTURE_VIEWER_PROGRAM)]
+    return files + [(picture.stem.upper(), picture) for picture in pictures]
+
+
 def build_disk_files():
     contents = bytearray()
     for name in DISK_FILES:
-        contents += name.encode('ascii') + b'\x00'
         binary = DISK_FOLDER / f'{name}.PRG'
         if binary.exists():
-            data = binary.read_bytes()
-            contents += bytes([DISK_BINARY_MARKER]) + len(data).to_bytes(2, 'little') + data
+            contents += binary_disk_entry(name, binary.read_bytes())
             continue
+        contents += name.encode('ascii') + b'\x00'
         lines = [line.rstrip() for line in (DISK_FOLDER / f'{name}.BAS').read_text(encoding='ascii').splitlines()]
         contents += b''.join(line.encode('ascii') + b'\x00' for line in lines if line)
         contents += b'\x00'
+    for name, path in picture_viewer_files():
+        contents += binary_disk_entry(name, path.read_bytes())
     contents += b'\x00'
     if len(contents) > MAX_DISK_BYTES:
         raise ValueError(f'disk files take {len(contents)} bytes, more than {MAX_DISK_BYTES}')

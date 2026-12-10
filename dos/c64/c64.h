@@ -73,6 +73,7 @@ int screen_cursor_cell(void);
 int screen_column(void);
 void screen_take_line(byte *buffer, int start_cell);
 void machine_poke(unsigned address, byte value);
+void screen_restore_text_mode(void);
 
 int editor_stop_pressed(void);
 byte editor_take_key(void);
@@ -84,6 +85,7 @@ int disk_has_file(unsigned offset);
 unsigned disk_read_text(unsigned offset, byte *buffer);
 
 void basic_run(void);
+int basic_load_file(const byte *name, int name_length, int to_file_address, unsigned load_address, unsigned *end_address);
 
 void cpu_call(unsigned address);
 int cpu_run(unsigned instruction_budget);
