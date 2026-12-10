@@ -10,6 +10,7 @@ boot:
     sti
     cld
     movb %dl, BOOT_DRIVE_ADDRESS
+    movb $SECTORS_PER_TRACK, BOOT_SECTORS_PER_TRACK_ADDRESS
     movw $1, %si
     movw $GAME_SEGMENT, %ax
     movw $(GAME_SECTORS + 1), %di

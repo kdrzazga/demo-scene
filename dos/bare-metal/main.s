@@ -3,15 +3,16 @@
 
 .include "constants.s"
 
-.equ MENU_ROWS, 7
+.equ MENU_ROWS, 8
 .equ MENU_COLUMNS, 2
 .equ MENU_C64_ROW, 4
 .equ MENU_MUNCHER_ROW, 5
 .equ MENU_CRATER_ROW, 6
+.equ MENU_KDPAINT_ROW, 7
 .equ MENU_CGA_COLUMN, 0
 .equ MENU_VGA_COLUMN, 1
-.equ MENU_TOP, 66
-.equ MENU_ROW_SPACING, 14
+.equ MENU_TOP, 62
+.equ MENU_ROW_SPACING, 13
 .equ MENU_NAME_X, 24
 .equ MENU_CGA_X, 168
 .equ MENU_VGA_X, 240
@@ -98,6 +99,8 @@ menu_draw_choice:
     je menu_crater_cga
     cmpb $SCAN_B, %al
     je menu_crater_vga
+    cmpb $SCAN_C, %al
+    je menu_kdpaint_vga
     cmpb $SCAN_RIGHT, %al
     je menu_column_vga
     cmpb $SCAN_D, %al
@@ -125,6 +128,10 @@ menu_digit_known:
 menu_crater_cga:
     movw $MENU_CRATER_ROW, menu_row
     movw $MENU_CGA_COLUMN, menu_column
+    jmp menu_launch
+menu_kdpaint_vga:
+    movw $MENU_KDPAINT_ROW, menu_row
+    movw $MENU_VGA_COLUMN, menu_column
     jmp menu_launch
 menu_crater_vga:
     movw $MENU_CRATER_ROW, menu_row
@@ -163,10 +170,13 @@ menu_launch:
     jmp main_menu
 
 menu_fit_column:
+    cmpw $MENU_KDPAINT_ROW, menu_row
+    je menu_force_vga
     cmpw $MENU_C64_ROW, menu_row
     jb menu_column_fits
     cmpw $MENU_MUNCHER_ROW, menu_row
     ja menu_column_fits
+menu_force_vga:
     movw $MENU_VGA_COLUMN, menu_column
 menu_column_fits:
     ret
@@ -267,21 +277,23 @@ menu_choice_9_text:     .asciz "9 - VGA"
 menu_choice_0_text:     .asciz "0 - VGA"
 menu_choice_a_text:     .asciz "A - CGA"
 menu_choice_b_text:     .asciz "B - VGA"
+menu_choice_c_text:     .asciz "C - VGA"
+menu_kdpaint_name:      .asciz "KDPAINT"
 menu_crater_name:       .asciz "MOON PATROL"
-menu_help_text:         .asciz "0-9 A B OR ARROWS + ENTER"
+menu_help_text:         .asciz "0-9 A-C OR ARROWS + ENTER"
 menu_escape_text:       .asciz "ESC RETURNS HERE - C64 NEEDS REBOOT"
-menu_choice_is_cga:     .byte 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0
+menu_choice_is_cga:     .byte 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0
 
 .p2align 1
 menu_row:               .word 0
 menu_column:            .word 0
-menu_names:             .word menu_pong_name, menu_tictactoe_name, menu_snake_name, menu_eggs_name, menu_c64_name, menu_muncher_name, menu_crater_name
+menu_names:             .word menu_pong_name, menu_tictactoe_name, menu_snake_name, menu_eggs_name, menu_c64_name, menu_muncher_name, menu_crater_name, menu_kdpaint_name
 menu_choice_labels:     .word menu_choice_1_text, menu_choice_2_text, menu_choice_3_text, menu_choice_4_text
                         .word menu_choice_5_text, menu_choice_6_text, menu_choice_7_text, menu_choice_8_text
-                        .word 0, menu_choice_9_text, 0, menu_choice_0_text, menu_choice_a_text, menu_choice_b_text
+                        .word 0, menu_choice_9_text, 0, menu_choice_0_text, menu_choice_a_text, menu_choice_b_text, 0, menu_choice_c_text
 menu_choice_programs:   .word pong_game, pong_game, tictactoe_game, tictactoe_game
                         .word snake_game, snake_game, eggs_game, eggs_game
-                        .word launch_c64, launch_c64, muncher_game, muncher_game, crater_game, crater_game
+                        .word launch_c64, launch_c64, muncher_game, muncher_game, crater_game, crater_game, kdpaint_game, kdpaint_game
 
 .include "lib.s"
 .include "pong.s"
@@ -290,3 +302,4 @@ menu_choice_programs:   .word pong_game, pong_game, tictactoe_game, tictactoe_ga
 .include "eggs.s"
 .include "muncher.s"
 .include "crater.s"
+.include "kdpaint/kdpaint.s"

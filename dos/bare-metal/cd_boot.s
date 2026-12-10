@@ -20,6 +20,7 @@ cd_boot:
     sti
     cld
     movb %dl, BOOT_DRIVE_ADDRESS
+    movb $0, BOOT_SECTORS_PER_TRACK_ADDRESS
     call read_image_blocks
     movw $(LOADED_SEGMENT + (GAME_SECTORS + C64_KERNEL_SECTORS + C64_DISK_SECTORS - 1) * SECTOR_PARAGRAPHS), %ax
     movw $(C64_DISK_SEGMENT + (C64_DISK_SECTORS - 1) * SECTOR_PARAGRAPHS), %bx

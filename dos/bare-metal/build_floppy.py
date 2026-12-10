@@ -17,10 +17,15 @@ GAME_SEGMENT = 0x1000
 C64_KERNEL_STAGING_SEGMENT = 0x7000
 C64_DISK_SEGMENT = 0x3000
 BOOT_DRIVE_ADDRESS = 0x0500
+BOOT_SECTORS_PER_TRACK_ADDRESS = 0x0501
 MAX_GAME_SECTORS = 127
 MAX_SEGMENT_SECTORS = 128
 MAX_C64_DISK_SECTORS = (C64_KERNEL_STAGING_SEGMENT - C64_DISK_SEGMENT) * 16 // SECTOR_SIZE
 BOOT_SIGNATURE = b'\x55\xAA'
+PAINT_CANVAS_BYTES = 320 * 180
+PAINT_SLOT_SECTORS = (PAINT_CANVAS_BYTES + SECTOR_SIZE - 1) // SECTOR_SIZE
+PAINT_SLOT_LBA = FLOPPY_360K[1] // SECTOR_SIZE - PAINT_SLOT_SECTORS
+PAINT_SLOT_SYMBOLS = ('--defsym', f'PAINT_SLOT_LBA={PAINT_SLOT_LBA}', '--defsym', f'PAINT_SLOT_SECTORS={PAINT_SLOT_SECTORS}')
 
 C64_BOOT_KERNEL_LOAD = b'\xB8\x00\x10\xBF'
 C64_BOOT_DISK_LOAD = b'\xB8\x00\x30\xBF'
@@ -53,7 +58,7 @@ def extract_text(executable, output):
 def build_game(variant, options):
     executable = BUILD / f'{variant}.pe'
     run(tool('ld'), '-s', '-nostdlib', '--section-alignment', '16', '--file-alignment', '16',
-        '-T', 'games.ld', '-e', 'start', '-o', executable, assemble('main.s', variant, options))
+        '-T', 'games.ld', '-e', 'start', '-o', executable, assemble('main.s', variant, (*options, *PAINT_SLOT_SYMBOLS)))
     return extract_text(executable, BUILD / f'{variant}.bin')
 
 
@@ -104,14 +109,28 @@ def loader_constants(game_sectors, kernel_sectors, disk_sectors, sectors_per_tra
         'C64_DISK_SECTORS': disk_sectors,
         'C64_DISK_SEGMENT': C64_DISK_SEGMENT,
         'BOOT_DRIVE_ADDRESS': BOOT_DRIVE_ADDRESS,
+        'BOOT_SECTORS_PER_TRACK_ADDRESS': BOOT_SECTORS_PER_TRACK_ADDRESS,
         'SECTORS_PER_TRACK': sectors_per_track,
     }
+
+
+def preserve_paint_slot(image, floppy):
+    if not image.exists() or image.stat().st_size != len(floppy):
+        return
+    start = PAINT_SLOT_LBA * SECTOR_SIZE
+    end = start + PAINT_SLOT_SECTORS * SECTOR_SIZE
+    floppy[start:end] = image.read_bytes()[start:end]
 
 
 def write_floppy(image, payload, constants, floppy_format):
     sectors_per_track, floppy_size = floppy_format
     boot = build_boot_sector('boot.s', dict(constants, SECTORS_PER_TRACK=sectors_per_track))
-    floppy = (boot + payload).ljust(floppy_size, b'\x00')
+    used_sectors = len(boot + payload) // SECTOR_SIZE
+    if used_sectors > PAINT_SLOT_LBA:
+        raise ValueError(f'{image.name} needs {used_sectors} sectors, the paint slot starts at {PAINT_SLOT_LBA}')
+    floppy = bytearray((boot + payload).ljust(floppy_size, b'\x00'))
+    preserve_paint_slot(image, floppy)
+    floppy = bytes(floppy)
     image.write_bytes(floppy)
     print(f'{image.name}: {floppy_size} bytes, {len(boot + payload) // SECTOR_SIZE} sectors used')
     return floppy
