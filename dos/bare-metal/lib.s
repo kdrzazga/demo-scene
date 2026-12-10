@@ -51,6 +51,7 @@ clear_back_buffer:
 
 present_frame:
     call draw_clock
+present_frame_without_clock:
     movw $VGA_STATUS_PORT, %dx
 wait_retrace_end:
     inb %dx, %al

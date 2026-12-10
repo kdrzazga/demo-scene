@@ -52,6 +52,7 @@ start:
     call seed_random
     movw $BACK_SEGMENT, %ax
     movw %ax, %es
+    call intro_show
 
 section_menu:
     call flush_key_presses
@@ -426,3 +427,4 @@ apps_programs:          .word kdpaint_game, kdpaint_game, launch_c64, launch_c64
 .include "crater.s"
 .include "kdpaint/kdpaint.s"
 .include "picview/picview.s"
+.include "intro/intro.s"

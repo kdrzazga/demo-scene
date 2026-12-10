@@ -3,6 +3,8 @@ import subprocess
 from pathlib import Path
 
 from make_iso import FLOPPY_BLOCK, blocks_needed, build_iso, no_emulation_boot_block
+from intro_art import write_art_source
+from intro_logo import write_logo_source
 from pictures import PICTURE_PALETTE_SECTORS, PICTURE_PIXEL_SECTORS, load_pictures, place_pictures
 
 TOOLCHAIN = Path('C:/Dev-Cpp/bin')
@@ -10,6 +12,10 @@ FOLDER = Path(__file__).parent
 BUILD = FOLDER / 'build'
 C64_IMAGE = FOLDER.parent / 'c64' / 'c64.img'
 PHOTOS = FOLDER / 'photos'
+INTRO_LOGO_IMAGE = FOLDER / 'intro' / 'kaplus.png'
+INTRO_LOGO_SOURCE = FOLDER / 'build' / 'intro_logo.s'
+INTRO_ART_TEXT = FOLDER / 'intro' / 'komoda_amiga.txt'
+INTRO_ART_SOURCE = FOLDER / 'build' / 'intro_art.s'
 CD_SECTORS_PER_TRACK = 0
 
 SECTOR_SIZE = 512
@@ -173,6 +179,8 @@ def build_variant(variant, options, c64_payload, kernel_sectors, disk_sectors, p
 
 def main():
     BUILD.mkdir(exist_ok=True)
+    write_logo_source(INTRO_LOGO_IMAGE, INTRO_LOGO_SOURCE)
+    write_art_source(INTRO_ART_TEXT, INTRO_ART_SOURCE)
     c64_payload, kernel_sectors, disk_sectors = load_c64()
     pictures = load_pictures(PHOTOS)
     for variant, options in VARIANTS.items():
