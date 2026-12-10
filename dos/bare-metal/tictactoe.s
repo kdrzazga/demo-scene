@@ -289,6 +289,14 @@ ttt_place_mark:
     call ttt_has_three
     jnc ttt_check_full_board
     movw %cx, ttt_result
+    pushw %si
+    movw $ttt_player_win_sound, %si
+    cmpw $TTT_PLAYER_WON, %cx
+    je ttt_result_sound_known
+    movw $ttt_computer_win_sound, %si
+ttt_result_sound_known:
+    call sound_play
+    popw %si
     call flush_key_presses
     ret
 ttt_check_full_board:
@@ -536,6 +544,8 @@ ttt_cursor_row:         .word 0
 ttt_cursor_column:      .word 0
 ttt_moves_made:         .word 0
 ttt_result:             .word 0
+ttt_player_win_sound:   .word 2280, 8, 1810, 8, 1522, 8, 1140, 18, 0, 0
+ttt_computer_win_sound: .word 3044, 10, 3620, 10, 4560, 10, 9121, 26, 0, 0
 ttt_computer_wait:      .word 0
 ttt_computer_corners:   .word 0
 ttt_scan_row:           .word 0

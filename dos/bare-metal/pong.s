@@ -186,6 +186,10 @@ sync_ball_pixels:
     ret
 
 count_deflection:
+    pushw %si
+    movw $pong_deflection_sound, %si
+    call sound_play
+    popw %si
     incw deflections
     movw deflections, %ax
     xorw %dx, %dx
@@ -288,6 +292,7 @@ pong_speedup_text:   .asciz "SPEED UP EVERY 10 DEFLECTIONS"
 pong_life_text:      .asciz "ONLY 1 LIFE"
 
 .p2align 1
+pong_deflection_sound:  .word 1356, 3, 0, 0
 player_y:       .word 0
 computer_y:     .word 0
 ball_x:         .word 0

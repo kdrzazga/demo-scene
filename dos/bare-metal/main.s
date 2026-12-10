@@ -46,14 +46,27 @@ start:
     movw $0xFFF0, %sp
     sti
     cld
-    call set_video_mode
     call copy_bios_font
     call install_keyboard_handler
     call seed_random
+    call loader_start
+    call welcome_hold
+    call set_video_mode
     movw $BACK_SEGMENT, %ax
     movw %ax, %es
+    call tunnel_show
     call intro_show
+    call loader_wait_until_finished
+    jmp section_menu
 
+.include "lib.s"
+.include "loader.s"
+.include "intro/tunnel.s"
+
+stage_intro_begin:
+.include "intro/intro.s"
+
+stage_rest_begin:
 section_menu:
     call flush_key_presses
 section_loop:
@@ -245,6 +258,7 @@ menu_launch:
     movw MENU_PROGRAMS_FIELD(%si), %si
     shlw $1, %bx
     call *(%bx,%si)
+    call sound_stop
     movb $1, cga_active
     call set_video_mode
     jmp main_menu
@@ -418,7 +432,6 @@ apps_names:             .word menu_kdpaint_name, menu_c64_name, menu_picview_nam
 apps_labels:            .word 0, menu_choice_1_vga_text, 0, menu_choice_2_vga_text, 0, menu_choice_3_vga_text
 apps_programs:          .word kdpaint_game, kdpaint_game, launch_c64, launch_c64, picview_game, picview_game
 
-.include "lib.s"
 .include "pong.s"
 .include "tictactoe.s"
 .include "snake.s"
@@ -427,4 +440,6 @@ apps_programs:          .word kdpaint_game, kdpaint_game, launch_c64, launch_c64
 .include "crater.s"
 .include "kdpaint/kdpaint.s"
 .include "picview/picview.s"
-.include "intro/intro.s"
+.include "picview/music.s"
+
+program_end:

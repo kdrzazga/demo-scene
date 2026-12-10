@@ -526,6 +526,8 @@ muncher_nothing_eaten:
 
 muncher_frighten_ghosts:
     pusha
+    movw $muncher_big_pill_sound, %si
+    call sound_play
     movw $MUN_FRIGHT_FRAMES, muncher_fright_timer
     xorw %bp, %bp
 muncher_frighten_ghost:
@@ -751,6 +753,10 @@ muncher_check_ghost:
     movw $MUN_EATEN_WAIT_FRAMES, %ax
     call muncher_put_ghost_in_house
     addw $MUN_GHOST_POINTS, muncher_score
+    pushw %si
+    movw $muncher_ghost_kill_sound, %si
+    call sound_play
+    popw %si
 muncher_ghost_missed:
     addw $2, %bp
     cmpw $MUN_GHOST_COUNT * 2, %bp
@@ -1143,6 +1149,8 @@ muncher_ghost_second_lines: .word muncher_rush_second_line, muncher_scout_second
 muncher_ghost_start_waits:  .word 1, 140, 350, 560
 muncher_ghost_house_x:      .word 17 * MUN_TILE_SIZE, 18 * MUN_TILE_SIZE, 21 * MUN_TILE_SIZE, 22 * MUN_TILE_SIZE
 muncher_score:              .word 0
+muncher_big_pill_sound:     .word 2983, 3, 2386, 3, 1894, 3, 1491, 3, 1193, 5, 0, 0
+muncher_ghost_kill_sound:   .word 746, 2, 994, 2, 1326, 2, 1705, 2, 2386, 2, 3409, 2, 4773, 3, 0, 0
 muncher_lives:              .word 0
 muncher_dots_left:          .word 0
 muncher_fright_timer:       .word 0

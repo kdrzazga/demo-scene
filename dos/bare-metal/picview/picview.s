@@ -7,7 +7,8 @@
 .equ PV_SECTORS_PER_BLOCK_SHIFT, 2
 .equ PV_SECTOR_IN_BLOCK_MASK, 3
 .equ PV_SECTOR_IN_BLOCK_SHIFT, 9
-.equ PV_SHOW_TICKS, 182
+.equ PV_SHOW_TICKS, 27
+.equ PV_SCREEN_DWORDS, 16000
 .equ PV_MESSAGE_TICKS, 55
 .equ PV_MESSAGE_Y, 96
 .equ PV_RETRIES, 3
@@ -24,6 +25,7 @@
 
 picview_game:
     pushw %es
+    call music_start
     movw $PV_NO_CACHED_BLOCK, pv_cached_block
     movw $PICTURE_CATALOG_LBA, %ax
     call pv_read_sector
@@ -72,13 +74,15 @@ pv_show_message:
     movw $PV_MESSAGE_TICKS, pv_wait_ticks
     call pv_wait_ticks_or_key
 pv_finished:
+    call music_stop
     popw %es
     ret
 
 pv_show_picture:
     pusha
     movw %ax, pv_picture_lba
-    call pv_black_palette
+    cmpb $0, pv_sectors_per_track
+    jne pv_load_from_floppy
     movw $PICTURE_PALETTE_SECTORS, %bp
     xorw %di, %di
 pv_load_pixel_sector:
@@ -87,7 +91,7 @@ pv_load_pixel_sector:
     call pv_read_sector
     jc pv_picture_loaded
     pushw %es
-    movw $VGA_SEGMENT, %ax
+    movw $BACK_SEGMENT, %ax
     movw %ax, %es
     movw $PV_SECTOR_WORDS, %cx
     rep movsw
@@ -111,22 +115,131 @@ pv_load_palette_sector:
     incw %bp
     cmpw $PICTURE_PALETTE_SECTORS, %bp
     jb pv_load_palette_sector
-    movw $pv_palette, %si
-    call pv_set_palette
+    call pv_present_picture
 pv_picture_loaded:
     popa
     ret
 
-pv_black_palette:
+pv_load_from_floppy:
+    pushw %es
+    movw $BACK_SEGMENT, %ax
+    movw %ax, %es
+    xorw %di, %di
+    movw pv_picture_lba, %ax
+    addw $PICTURE_PALETTE_SECTORS, %ax
+    movw $PICTURE_PIXEL_SECTORS, %cx
+    call pv_read_run
+    jc pv_floppy_picture_done
+    pushw %ds
+    popw %es
+    movw $pv_palette, %di
+    movw pv_picture_lba, %ax
+    movw $PICTURE_PALETTE_SECTORS, %cx
+    call pv_read_run
+    jc pv_floppy_picture_done
+    call pv_present_picture
+pv_floppy_picture_done:
+    popw %es
+    popa
+    ret
+
+pv_read_run:
     pusha
-    movw $PV_DAC_INDEX_PORT, %dx
-    xorb %al, %al
-    outb %al, %dx
-    movw $PV_DAC_DATA_PORT, %dx
-    movw $PV_PALETTE_BYTES, %cx
-pv_black_entry:
-    outb %al, %dx
-    loop pv_black_entry
+pv_run_next_part:
+    testw %cx, %cx
+    jz pv_run_done
+    pushw %cx
+    xorw %dx, %dx
+    movb pv_sectors_per_track, %bl
+    xorb %bh, %bh
+    divw %bx
+    movw %bx, %bp
+    subw %dx, %bp
+    popw %cx
+    cmpw %cx, %bp
+    jbe pv_run_part_known
+    movw %cx, %bp
+pv_run_part_known:
+    movw %dx, pv_run_sector_index
+    movw %ax, pv_run_track
+    movw $PV_RETRIES, pv_run_attempts
+pv_run_attempt:
+    pushw %es
+    pushw %cx
+    movw $LOADER_BOUNCE_SEGMENT, %bx
+    movw %bx, %es
+    xorw %bx, %bx
+    movw pv_run_track, %ax
+    movb pv_run_sector_index, %cl
+    incb %cl
+    movb %al, %dh
+    andb $PV_HEAD_MASK, %dh
+    shrw $PV_HEAD_SHIFT, %ax
+    movb %al, %ch
+    movb pv_drive, %dl
+    movw %bp, %ax
+    movb $PV_DISK_READ, %ah
+    int $0x13
+    popw %cx
+    popw %es
+    jnc pv_run_part_read
+    movb $PV_DISK_RESET, %ah
+    movb pv_drive, %dl
+    int $0x13
+    decw pv_run_attempts
+    jnz pv_run_attempt
+    popa
+    stc
+    ret
+pv_run_part_read:
+    pushw %ds
+    pushw %cx
+    movw $LOADER_BOUNCE_SEGMENT, %si
+    movw %si, %ds
+    xorw %si, %si
+    movw %bp, %cx
+    shlw $8, %cx
+    rep movsw
+    popw %cx
+    popw %ds
+    subw %bp, %cx
+    movw pv_run_track, %ax
+    movb pv_sectors_per_track, %bl
+    xorb %bh, %bh
+    mulw %bx
+    addw pv_run_sector_index, %ax
+    addw %bp, %ax
+    jmp pv_run_next_part
+pv_run_done:
+    popa
+    clc
+    ret
+
+pv_present_picture:
+    pusha
+    pushw %ds
+    pushw %es
+    movw $VGA_STATUS_PORT, %dx
+pv_wait_retrace_end:
+    inb %dx, %al
+    testb $VERTICAL_RETRACE_BIT, %al
+    jnz pv_wait_retrace_end
+pv_wait_retrace_start:
+    inb %dx, %al
+    testb $VERTICAL_RETRACE_BIT, %al
+    jz pv_wait_retrace_start
+    movw $pv_palette, %si
+    call pv_set_palette
+    movw $BACK_SEGMENT, %ax
+    movw %ax, %ds
+    movw $VGA_SEGMENT, %ax
+    movw %ax, %es
+    xorw %si, %si
+    xorw %di, %di
+    movw $PV_SCREEN_DWORDS, %cx
+    rep movsl
+    popw %es
+    popw %ds
     popa
     ret
 
@@ -265,6 +378,9 @@ pv_packet_segment:      .word 0
 pv_packet_block:        .word 0, 0, 0, 0
 pv_cached_block:        .word PV_NO_CACHED_BLOCK
 pv_wait_ticks:          .word 0
+pv_run_track:           .word 0
+pv_run_sector_index:    .word 0
+pv_run_attempts:        .word 0
 pv_picture_lba:         .word 0
 pv_picture_index:       .word 0
 pv_picture_count:       .word 0
