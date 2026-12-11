@@ -1,0 +1,17 @@
+[package]
+name = "bare-metal-ff"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[[bin]]
+name = "bare-metal-ff"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+uefi = { version = "0.42", features = ["global_allocator", "panic_handler"] }
+
+[build-dependencies]
+png = "0.18"

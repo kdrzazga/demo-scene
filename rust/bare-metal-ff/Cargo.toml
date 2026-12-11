@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["game", "xtask"]
+default-members = ["xtask"]
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"
+opt-level = 1
