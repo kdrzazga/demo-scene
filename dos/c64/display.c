@@ -705,7 +705,16 @@ void machine_poke(unsigned address, byte value)
         sprites_changed();
     } else if (touches_sprite_shape(address)) {
         sprites_changed();
+    } else if (address >= SID_BASE && address < SID_BASE + SID_REGISTER_COUNT) {
+        sid_write(address - SID_BASE, value);
     }
+}
+
+byte machine_peek(unsigned address)
+{
+    if (address >= SID_BASE && address < SID_BASE + SID_REGISTER_COUNT)
+        return sid_read(address - SID_BASE);
+    return ram_read(address);
 }
 
 static void set_vic_register(unsigned index, byte value)

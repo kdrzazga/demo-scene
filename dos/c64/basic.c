@@ -1,6 +1,6 @@
 #include "c64.h"
 
-#define PROGRAM_CAPACITY 24576
+#define PROGRAM_CAPACITY 22528
 #define LINE_HEADER_SIZE 3
 #define NO_LINE 0xFFFFFFFFu
 #define MAX_LINE_NUMBER 63999
@@ -54,12 +54,14 @@ enum token {
     TOKEN_END = 0x80,
     TOKEN_FOR = 0x81,
     TOKEN_NEXT = 0x82,
+    TOKEN_DATA = 0x83,
     TOKEN_INPUT = 0x85,
     TOKEN_READ = 0x87,
     TOKEN_LET = 0x88,
     TOKEN_GOTO = 0x89,
     TOKEN_RUN = 0x8A,
     TOKEN_IF = 0x8B,
+    TOKEN_RESTORE = 0x8C,
     TOKEN_GOSUB = 0x8D,
     TOKEN_RETURN = 0x8E,
     TOKEN_REM = 0x8F,
@@ -126,7 +128,7 @@ static const Keyword keywords[] = {
     {"SAVE", TOKEN_SAVE}, {"POKE", TOKEN_POKE}, {"PRINT", TOKEN_PRINT}, {"LIST", TOKEN_LIST},
     {"CLR", TOKEN_CLR}, {"NEW", TOKEN_NEW}, {"TO", TOKEN_TO}, {"THEN", TOKEN_THEN},
     {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}, {"VAL", TOKEN_VAL}, {"RND", TOKEN_RND}, {"LEFT$", TOKEN_LEFT}, {"RIGHT$", TOKEN_RIGHT}, {"MID$", TOKEN_MID}, {"SYS", TOKEN_SYS},
-    {"READ", TOKEN_READ}
+    {"READ", TOKEN_READ}, {"DATA", TOKEN_DATA}, {"RESTORE", TOKEN_RESTORE}
 };
 
 #define KEYWORD_COUNT (sizeof keywords / sizeof keywords[0])
@@ -138,6 +140,7 @@ static const char ERROR_NEXT_WITHOUT_FOR[] = "NEXT WITHOUT FOR  ERROR";
 static const char ERROR_TYPE_MISMATCH[] = "TYPE MISMATCH  ERROR";
 static const char ERROR_DIVISION_BY_ZERO[] = "DIVISION BY ZERO  ERROR";
 static const char ERROR_ILLEGAL_QUANTITY[] = "ILLEGAL QUANTITY  ERROR";
+static const char ERROR_OUT_OF_DATA[] = "OUT OF DATA  ERROR";
 static const char ERROR_OUT_OF_MEMORY[] = "OUT OF MEMORY  ERROR";
 static const char ERROR_STRING_TOO_LONG[] = "STRING TOO LONG  ERROR";
 static const char ERROR_FILE_NOT_FOUND[] = "FILE NOT FOUND  ERROR";
@@ -168,6 +171,9 @@ static int program_running;
 static int jump_pending;
 static int end_requested;
 static int statements_since_stop_check;
+static unsigned data_line;
+static const byte *data_item;
+static const byte *data_search;
 
 static void evaluate(Value *result);
 static void execute_statement(void);
@@ -308,11 +314,19 @@ static unsigned find_line(unsigned number)
     return NO_LINE;
 }
 
+static void restore_data(void)
+{
+    data_line = 0;
+    data_item = 0;
+    data_search = 0;
+}
+
 static void clear_variables(void)
 {
     numeric_variable_count = 0;
     string_variable_count = 0;
     for_depth = 0;
+    restore_data();
 }
 
 static void write_line_record(unsigned offset, unsigned number, const byte *text, unsigned length)
@@ -375,6 +389,7 @@ static void tokenize(const byte *source, byte *destination)
 {
     int in_quotes = 0;
     int in_remark = 0;
+    int in_data = 0;
     while (*source) {
         byte character = *source;
         int keyword;
@@ -382,9 +397,11 @@ static void tokenize(const byte *source, byte *destination)
             *destination++ = *source++;
             continue;
         }
+        if (in_data && !in_quotes && character == ':')
+            in_data = 0;
         if (character == QUOTE)
             in_quotes = !in_quotes;
-        if (in_quotes || character == QUOTE) {
+        if (in_quotes || character == QUOTE || in_data) {
             *destination++ = *source++;
             continue;
         }
@@ -402,6 +419,8 @@ static void tokenize(const byte *source, byte *destination)
         source += string_length(keywords[keyword].text);
         if (keywords[keyword].token == TOKEN_REM)
             in_remark = 1;
+        if (keywords[keyword].token == TOKEN_DATA)
+            in_data = 1;
     }
     *destination = 0;
 }
@@ -779,8 +798,17 @@ static void evaluate_factor(Value *result)
         evaluate_value_function(result);
         return;
     }
-    if (character == TOKEN_PEEK)
-        raise_error(ERROR_NOT_IMPLEMENTED);
+    if (character == TOKEN_PEEK) {
+        long address;
+        text_position++;
+        expect('(');
+        address = evaluate_number();
+        expect(')');
+        if (address < 0 || address > MAX_POKE_ADDRESS)
+            raise_error(ERROR_ILLEGAL_QUANTITY);
+        set_number(result, machine_peek((unsigned)address));
+        return;
+    }
     if (parse_variable(&reference)) {
         load_variable(&reference, result);
         return;
@@ -1054,6 +1082,88 @@ static int read_input_values(VariableReference *targets, int count)
     return 1;
 }
 
+static void skip_data_statement(void)
+{
+    int in_quotes = 0;
+    while (*text_position && (in_quotes || *text_position != ':')) {
+        if (*text_position == QUOTE)
+            in_quotes = !in_quotes;
+        text_position++;
+    }
+}
+
+static void locate_data_item(void)
+{
+    const byte *cursor;
+    int in_quotes = 0;
+    if (data_item)
+        return;
+    if (data_line >= program_size)
+        raise_error(ERROR_OUT_OF_DATA);
+    cursor = data_search ? data_search : line_text(data_line);
+    for (;;) {
+        if (*cursor == 0) {
+            data_line = next_line(data_line);
+            if (data_line >= program_size)
+                raise_error(ERROR_OUT_OF_DATA);
+            cursor = line_text(data_line);
+            in_quotes = 0;
+            continue;
+        }
+        if (*cursor == QUOTE)
+            in_quotes = !in_quotes;
+        else if (*cursor == TOKEN_DATA && !in_quotes) {
+            data_item = cursor + 1;
+            return;
+        }
+        cursor++;
+    }
+}
+
+static void read_data_value(VariableReference *target)
+{
+    byte item[LINE_CAPACITY];
+    const byte *cursor;
+    const byte *field = item;
+    int length = 0;
+    int in_quotes = 0;
+    Value zero;
+    locate_data_item();
+    cursor = data_item;
+    while (*cursor && (in_quotes || (*cursor != ',' && *cursor != ':'))) {
+        if (*cursor == QUOTE)
+            in_quotes = !in_quotes;
+        if (length < LINE_CAPACITY - 1)
+            item[length++] = *cursor;
+        cursor++;
+    }
+    item[length] = 0;
+    if (*cursor == ',') {
+        data_item = cursor + 1;
+    } else {
+        data_item = 0;
+        data_search = cursor;
+    }
+    if (target->is_string) {
+        read_string_field(&field, target);
+        return;
+    }
+    set_number(&zero, 0);
+    store_variable(target, &zero);
+    if (!read_numeric_field(&field, target))
+        raise_error(ERROR_SYNTAX);
+}
+
+static void statement_read(void)
+{
+    do {
+        VariableReference target;
+        if (!parse_variable(&target))
+            raise_error(ERROR_SYNTAX);
+        read_data_value(&target);
+    } while (accept(','));
+}
+
 static void statement_input(void)
 {
     VariableReference targets[INPUT_VARIABLE_CAPACITY];
@@ -1213,8 +1323,10 @@ static void pace_loop_iteration(void)
 {
     unsigned target = iteration_started + FOR_ITERATION_CLOCKS;
     unsigned now = timer_clock();
-    while ((int)(now - target) < 0 && target - now <= FOR_ITERATION_CLOCKS)
+    while ((int)(now - target) < 0 && target - now <= FOR_ITERATION_CLOCKS) {
+        sid_update(now);
         now = timer_clock();
+    }
     iteration_started = now - target < FOR_ITERATION_CLOCKS ? target : now;
 }
 
@@ -1541,6 +1653,7 @@ static void statement_load(void)
 
 static void statement_new(void)
 {
+    sid_silence();
     clear_program();
     end_requested = 1;
 }
@@ -1595,6 +1708,15 @@ static void execute_statement(void)
     case TOKEN_CLR:
         clear_variables();
         return;
+    case TOKEN_DATA:
+        skip_data_statement();
+        return;
+    case TOKEN_READ:
+        statement_read();
+        return;
+    case TOKEN_RESTORE:
+        restore_data();
+        return;
     case TOKEN_NEW:
         statement_new();
         return;
@@ -1605,7 +1727,6 @@ static void execute_statement(void)
         statement_sys();
         return;
     case TOKEN_SAVE:
-    case TOKEN_READ:
     case TOKEN_GOSUB:
     case TOKEN_RETURN:
     case TOKEN_PEEK:
@@ -1652,6 +1773,7 @@ static int advance_to_next_statement(void)
 static void refresh_when_frame_due(void)
 {
     unsigned now = timer_clock();
+    sid_update(now);
     if (now - frame_started < FRAME_CLOCKS)
         return;
     frame_started = now;
@@ -1660,6 +1782,7 @@ static void refresh_when_frame_due(void)
 
 static void report_machine_code_break(void)
 {
+    sid_silence();
     screen_restore_text_mode();
     if (program_running) {
         report_break();
@@ -1708,6 +1831,8 @@ static void execute(void)
             }
         }
     }
+    if (program_running)
+        sid_silence();
     program_running = 0;
 }
 
@@ -1738,6 +1863,7 @@ static void process_entered_line(void)
 
 static void report_error(void)
 {
+    sid_silence();
     if (screen_column() != 0)
         screen_put(PETSCII_RETURN);
     screen_put('?');

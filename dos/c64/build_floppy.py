@@ -19,7 +19,7 @@ MAX_DISK_BYTES = 0x40000
 MAX_DISK_FILE_BYTES = 0xFFFF
 DISK_BINARY_MARKER = 0x01
 DISK_FOLDER = FOLDER / 'disk'
-DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS', 'SPRITES2', 'PERSINFO', 'ONELINERS', 'K&A+']
+DISK_FILES = ['SPRITES', 'INFO', 'BALLS', 'FLAGS', 'SPRITES2', 'PERSINFO', 'ONELINERS', 'ROWBOAT', 'K&A+']
 PICTURE_VIEWER_FOLDER = FOLDER.parent.parent / 'commodore64' / 'pics' / 'kdpics'
 PICTURE_VIEWER_PROGRAM = 'KdPicsSD.prg'
 PICTURE_VIEWER_DISK_NAME = 'KDPICSSD'
@@ -29,7 +29,7 @@ STACK_TOP = 0xFFF0
 STACK_RESERVE = 0x2000
 BOOT_SIGNATURE = b'\x55\xAA'
 
-C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c', 'disk.c', 'cpu6502.c']
+C_SOURCES = ['main.c', 'hardware.c', 'video.c', 'display.c', 'editor.c', 'basic.c', 'disk.c', 'cpu6502.c', 'sid.c']
 ASSEMBLY_SOURCES = ['start.s', 'charset.s']
 COMPILER_FLAGS = [
     '-std=gnu99', '-Os', '-ffreestanding', '-fno-builtin', '-fomit-frame-pointer',
