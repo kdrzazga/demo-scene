@@ -1,6 +1,6 @@
 #include "c64.h"
 
-#define PROGRAM_CAPACITY 22528
+#define PROGRAM_CAPACITY 20480
 #define LINE_HEADER_SIZE 3
 #define NO_LINE 0xFFFFFFFFu
 #define MAX_LINE_NUMBER 63999
@@ -8,6 +8,16 @@
 #define NUMERIC_VARIABLE_CAPACITY 64
 #define STRING_VARIABLE_CAPACITY 32
 #define FOR_STACK_CAPACITY 10
+#define ARRAY_CAPACITY 16
+#define ARRAY_DIMENSION_CAPACITY 3
+#define DEFAULT_ARRAY_BOUND 10
+#define NUMBER_ELEMENT_BYTES 4
+#define INTEGER_ELEMENT_BYTES 2
+#define ARRAY_AREA_END 0xA000
+#define PROGRAM_END_MARKER_BYTES 2
+#define INTEGER_NAME_FLAG 0x80
+#define SMALLEST_INTEGER -32768L
+#define LARGEST_INTEGER 32767L
 #define INPUT_VARIABLE_CAPACITY 8
 #define PRINT_ZONE_WIDTH 10
 #define STOP_CHECK_INTERVAL 8
@@ -56,6 +66,7 @@ enum token {
     TOKEN_NEXT = 0x82,
     TOKEN_DATA = 0x83,
     TOKEN_INPUT = 0x85,
+    TOKEN_DIM = 0x86,
     TOKEN_READ = 0x87,
     TOKEN_LET = 0x88,
     TOKEN_GOTO = 0x89,
@@ -72,6 +83,7 @@ enum token {
     TOKEN_SYS = 0x9E,
     TOKEN_LIST = 0x9B,
     TOKEN_CLR = 0x9C,
+    TOKEN_GET = 0xA1,
     TOKEN_NEW = 0xA2,
     TOKEN_TO = 0xA4,
     TOKEN_THEN = 0xA7,
@@ -110,8 +122,18 @@ typedef struct {
 
 typedef struct {
     int is_string;
+    int is_integer;
+    int is_element;
     int index;
+    unsigned address;
 } VariableReference;
+
+typedef struct {
+    byte name[2];
+    byte dimension_count;
+    word bounds[ARRAY_DIMENSION_CAPACITY];
+    unsigned address;
+} Array;
 
 typedef struct {
     int variable;
@@ -128,7 +150,8 @@ static const Keyword keywords[] = {
     {"SAVE", TOKEN_SAVE}, {"POKE", TOKEN_POKE}, {"PRINT", TOKEN_PRINT}, {"LIST", TOKEN_LIST},
     {"CLR", TOKEN_CLR}, {"NEW", TOKEN_NEW}, {"TO", TOKEN_TO}, {"THEN", TOKEN_THEN},
     {"STEP", TOKEN_STEP}, {"PEEK", TOKEN_PEEK}, {"CHR$", TOKEN_CHR}, {"VAL", TOKEN_VAL}, {"RND", TOKEN_RND}, {"LEFT$", TOKEN_LEFT}, {"RIGHT$", TOKEN_RIGHT}, {"MID$", TOKEN_MID}, {"SYS", TOKEN_SYS},
-    {"READ", TOKEN_READ}, {"DATA", TOKEN_DATA}, {"RESTORE", TOKEN_RESTORE}
+    {"READ", TOKEN_READ}, {"DATA", TOKEN_DATA}, {"RESTORE", TOKEN_RESTORE},
+    {"DIM", TOKEN_DIM}, {"GET", TOKEN_GET}
 };
 
 #define KEYWORD_COUNT (sizeof keywords / sizeof keywords[0])
@@ -142,6 +165,8 @@ static const char ERROR_DIVISION_BY_ZERO[] = "DIVISION BY ZERO  ERROR";
 static const char ERROR_ILLEGAL_QUANTITY[] = "ILLEGAL QUANTITY  ERROR";
 static const char ERROR_OUT_OF_DATA[] = "OUT OF DATA  ERROR";
 static const char ERROR_OUT_OF_MEMORY[] = "OUT OF MEMORY  ERROR";
+static const char ERROR_BAD_SUBSCRIPT[] = "BAD SUBSCRIPT  ERROR";
+static const char ERROR_REDIMENSIONED_ARRAY[] = "REDIM'D ARRAY  ERROR";
 static const char ERROR_STRING_TOO_LONG[] = "STRING TOO LONG  ERROR";
 static const char ERROR_FILE_NOT_FOUND[] = "FILE NOT FOUND  ERROR";
 static const char ERROR_DEVICE_NOT_PRESENT[] = "DEVICE NOT PRESENT  ERROR";
@@ -150,6 +175,10 @@ static const char ERROR_MISSING_FILE_NAME[] = "MISSING FILE NAME  ERROR";
 static byte program[PROGRAM_CAPACITY];
 static unsigned program_size;
 static NumericVariable numeric_variables[NUMERIC_VARIABLE_CAPACITY];
+static Array arrays[ARRAY_CAPACITY];
+static int array_count;
+static unsigned array_top;
+static unsigned loaded_program_end;
 static int numeric_variable_count;
 static StringVariable string_variables[STRING_VARIABLE_CAPACITY];
 static int string_variable_count;
@@ -171,11 +200,13 @@ static int program_running;
 static int jump_pending;
 static int end_requested;
 static int statements_since_stop_check;
+static int stop_key_taken;
 static unsigned data_line;
 static const byte *data_item;
 static const byte *data_search;
 
 static void evaluate(Value *result);
+static long evaluate_number(void);
 static void execute_statement(void);
 static void statement_sys(void);
 
@@ -326,6 +357,7 @@ static void clear_variables(void)
     numeric_variable_count = 0;
     string_variable_count = 0;
     for_depth = 0;
+    array_count = 0;
     restore_data();
 }
 
@@ -453,26 +485,161 @@ static int find_string_variable(const byte *name)
     return string_variable_count++;
 }
 
-static int parse_variable(VariableReference *reference)
+static void parse_variable_name(byte *name)
 {
-    byte name[2];
-    if (!is_letter(peek_character()))
-        return 0;
     name[0] = *text_position++;
     name[1] = 0;
     if (is_name_character(*text_position))
         name[1] = *text_position++;
     while (is_name_character(*text_position))
         text_position++;
+}
+
+static int parse_subscripts(long *subscripts)
+{
+    int count = 0;
+    do {
+        if (count == ARRAY_DIMENSION_CAPACITY)
+            raise_error(ERROR_BAD_SUBSCRIPT);
+        subscripts[count++] = evaluate_number();
+    } while (accept(','));
+    expect(')');
+    return count;
+}
+
+static int find_array(const byte *name)
+{
+    int index;
+    for (index = 0; index < array_count; index++)
+        if (arrays[index].name[0] == name[0] && arrays[index].name[1] == name[1])
+            return index;
+    return -1;
+}
+
+static unsigned element_bytes(const byte *name)
+{
+    return name[0] & INTEGER_NAME_FLAG ? INTEGER_ELEMENT_BYTES : NUMBER_ELEMENT_BYTES;
+}
+
+static unsigned array_area_start(void)
+{
+    unsigned after_program = BASIC_START + program_size + PROGRAM_END_MARKER_BYTES;
+    return loaded_program_end > after_program ? loaded_program_end : after_program;
+}
+
+static int create_array(const byte *name, int dimension_count, const word *bounds)
+{
+    Array *array;
+    unsigned long bytes = element_bytes(name);
+    unsigned address;
+    int dimension;
+    if (array_count == ARRAY_CAPACITY)
+        raise_error(ERROR_OUT_OF_MEMORY);
+    if (array_count == 0)
+        array_top = array_area_start();
+    for (dimension = 0; dimension < dimension_count; dimension++)
+        bytes *= bounds[dimension] + 1ul;
+    if (bytes > ARRAY_AREA_END - array_top)
+        raise_error(ERROR_OUT_OF_MEMORY);
+    array = &arrays[array_count];
+    array->name[0] = name[0];
+    array->name[1] = name[1];
+    array->dimension_count = dimension_count;
+    for (dimension = 0; dimension < dimension_count; dimension++)
+        array->bounds[dimension] = bounds[dimension];
+    array->address = array_top;
+    for (address = array_top; address < array_top + bytes; address++)
+        ram_write(address, 0);
+    array_top += bytes;
+    return array_count++;
+}
+
+static void locate_array_element(byte *name, VariableReference *reference)
+{
+    long subscripts[ARRAY_DIMENSION_CAPACITY];
+    word default_bounds[ARRAY_DIMENSION_CAPACITY];
+    int count = parse_subscripts(subscripts);
+    int index = find_array(name);
+    unsigned long offset = 0;
+    Array *array;
+    int dimension;
+    if (reference->is_string)
+        raise_error(ERROR_NOT_IMPLEMENTED);
+    if (index < 0) {
+        for (dimension = 0; dimension < count; dimension++)
+            default_bounds[dimension] = DEFAULT_ARRAY_BOUND;
+        index = create_array(name, count, default_bounds);
+    }
+    array = &arrays[index];
+    if (count != array->dimension_count)
+        raise_error(ERROR_BAD_SUBSCRIPT);
+    for (dimension = count - 1; dimension >= 0; dimension--) {
+        if (subscripts[dimension] < 0 || subscripts[dimension] > array->bounds[dimension])
+            raise_error(ERROR_BAD_SUBSCRIPT);
+        offset = offset * (array->bounds[dimension] + 1ul) + subscripts[dimension];
+    }
+    reference->is_element = 1;
+    reference->address = array->address + offset * element_bytes(name);
+}
+
+static int parse_variable(VariableReference *reference)
+{
+    byte name[2];
+    if (!is_letter(peek_character()))
+        return 0;
+    parse_variable_name(name);
+    reference->is_string = 0;
+    reference->is_integer = 0;
+    reference->is_element = 0;
     if (*text_position == '$') {
         text_position++;
         reference->is_string = 1;
+    } else if (*text_position == '%') {
+        text_position++;
+        reference->is_integer = 1;
+        name[0] |= INTEGER_NAME_FLAG;
+    }
+    if (*text_position == '(') {
+        text_position++;
+        locate_array_element(name, reference);
+    } else if (reference->is_string) {
         reference->index = find_string_variable(name);
     } else {
-        reference->is_string = 0;
         reference->index = find_numeric_variable(name);
     }
     return 1;
+}
+
+static void statement_dim(void)
+{
+    do {
+        byte name[2];
+        long subscripts[ARRAY_DIMENSION_CAPACITY];
+        word bounds[ARRAY_DIMENSION_CAPACITY];
+        int count;
+        int dimension;
+        if (!is_letter(peek_character()))
+            raise_error(ERROR_SYNTAX);
+        parse_variable_name(name);
+        if (*text_position == '$')
+            raise_error(ERROR_NOT_IMPLEMENTED);
+        if (*text_position == '%') {
+            text_position++;
+            name[0] |= INTEGER_NAME_FLAG;
+        }
+        if (*text_position != '(')
+            raise_error(ERROR_SYNTAX);
+        text_position++;
+        count = parse_subscripts(subscripts);
+        if (find_array(name) >= 0)
+            raise_error(ERROR_REDIMENSIONED_ARRAY);
+        for (dimension = 0; dimension < count; dimension++) {
+            if (subscripts[dimension] < 0 || subscripts[dimension] > LARGEST_INTEGER)
+                raise_error(ERROR_ILLEGAL_QUANTITY);
+            bounds[dimension] = (word)subscripts[dimension];
+        }
+        create_array(name, count, bounds);
+    } while (accept(','));
 }
 
 static void set_number(Value *value, long number)
@@ -580,6 +747,23 @@ static void store_time(const Value *value)
     clock_origin_ticks = ticks > now ? now + TICKS_PER_DAY - ticks : now - ticks;
 }
 
+static long load_element(const VariableReference *reference)
+{
+    unsigned address = reference->address;
+    if (reference->is_integer)
+        return (short)(ram_read(address) | ram_read(address + 1) << 8);
+    return (long)((unsigned long)ram_read(address) | (unsigned long)ram_read(address + 1) << 8
+                  | (unsigned long)ram_read(address + 2) << 16 | (unsigned long)ram_read(address + 3) << 24);
+}
+
+static void store_element(const VariableReference *reference, long number)
+{
+    unsigned bytes = reference->is_integer ? INTEGER_ELEMENT_BYTES : NUMBER_ELEMENT_BYTES;
+    unsigned index;
+    for (index = 0; index < bytes; index++)
+        ram_write(reference->address + index, (byte)(number >> (8 * index)));
+}
+
 static void load_variable(const VariableReference *reference, Value *value)
 {
     if (is_time_variable(reference)) {
@@ -589,6 +773,8 @@ static void load_variable(const VariableReference *reference, Value *value)
     } else if (reference->is_string) {
         StringVariable *variable = &string_variables[reference->index];
         set_string(value, variable->text, variable->length);
+    } else if (reference->is_element) {
+        set_number(value, load_element(reference));
     } else {
         set_number(value, numeric_variables[reference->index].value);
     }
@@ -600,12 +786,16 @@ static void store_variable(const VariableReference *reference, const Value *valu
         raise_error(ERROR_TYPE_MISMATCH);
     if (is_date_variable(reference))
         raise_error(ERROR_SYNTAX);
+    if (reference->is_integer && (value->number < SMALLEST_INTEGER || value->number > LARGEST_INTEGER))
+        raise_error(ERROR_ILLEGAL_QUANTITY);
     if (is_time_variable(reference)) {
         store_time(value);
     } else if (reference->is_string) {
         StringVariable *variable = &string_variables[reference->index];
         variable->length = value->length;
         memcpy(variable->text, value->text, value->length);
+    } else if (reference->is_element) {
+        store_element(reference, value->number);
     } else {
         numeric_variables[reference->index].value = value->number;
     }
@@ -1164,6 +1354,25 @@ static void statement_read(void)
     } while (accept(','));
 }
 
+static void statement_get(void)
+{
+    VariableReference target;
+    Value value;
+    byte key;
+    if (!parse_variable(&target))
+        raise_error(ERROR_SYNTAX);
+    key = editor_take_key();
+    if (key == PETSCII_STOP) {
+        stop_key_taken = 1;
+        key = 0;
+    }
+    if (target.is_string)
+        set_string(&value, &key, key ? 1 : 0);
+    else
+        set_number(&value, is_digit(key) ? key - '0' : 0);
+    store_variable(&target, &value);
+}
+
 static void statement_input(void)
 {
     VariableReference targets[INPUT_VARIABLE_CAPACITY];
@@ -1293,7 +1502,7 @@ static void statement_for(void)
     long limit;
     long step = 1;
     int index;
-    if (!parse_variable(&reference) || reference.is_string)
+    if (!parse_variable(&reference) || reference.is_string || reference.is_element)
         raise_error(ERROR_SYNTAX);
     expect('=');
     start = evaluate_number();
@@ -1344,7 +1553,7 @@ static void statement_next(void)
         pace_loop_iteration();
         if (parse_variable(&reference)) {
             int index = for_depth - 1;
-            if (reference.is_string)
+            if (reference.is_string || reference.is_element)
                 raise_error(ERROR_SYNTAX);
             while (index >= 0 && for_stack[index].variable != reference.index)
                 index--;
@@ -1414,6 +1623,7 @@ static void store_numbered_line(const byte *source)
 static void clear_program(void)
 {
     program_size = 0;
+    loaded_program_end = 0;
     clear_variables();
 }
 
@@ -1529,8 +1739,10 @@ static unsigned copy_binary_file(unsigned content, unsigned start_address)
     unsigned index;
     for (index = LOAD_ADDRESS_BYTES; index < size && address <= MAX_ADDRESS; index++)
         machine_poke(address++, disk_read_byte(data + index));
-    if (start_address == BASIC_START)
+    if (start_address == BASIC_START) {
         import_basic_from_memory();
+        loaded_program_end = address;
+    }
     return address;
 }
 
@@ -1711,6 +1923,12 @@ static void execute_statement(void)
     case TOKEN_DATA:
         skip_data_statement();
         return;
+    case TOKEN_DIM:
+        statement_dim();
+        return;
+    case TOKEN_GET:
+        statement_get();
+        return;
     case TOKEN_READ:
         statement_read();
         return;
@@ -1746,6 +1964,10 @@ static void report_break(void)
 
 static int stop_requested(void)
 {
+    if (stop_key_taken) {
+        stop_key_taken = 0;
+        return 1;
+    }
     if (++statements_since_stop_check < STOP_CHECK_INTERVAL)
         return 0;
     statements_since_stop_check = 0;
@@ -1846,6 +2068,32 @@ static void execute_direct_line(void)
     print_ready();
 }
 
+static int text_differs(const byte *text, const char *expected, unsigned length)
+{
+    unsigned index;
+    for (index = 0; index < length; index++)
+        if (text[index] != (byte)expected[index])
+            return 1;
+    return 0;
+}
+
+static int is_reboot_command(const byte *cursor)
+{
+    static const char *const commands[] = {"EXIT", "RESET"};
+    unsigned index;
+    for (index = 0; index < sizeof commands / sizeof commands[0]; index++) {
+        unsigned length = string_length(commands[index]);
+        const byte *rest = cursor + length;
+        if (text_differs(cursor, commands[index], length))
+            continue;
+        while (*rest == SPACE)
+            rest++;
+        if (*rest == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static void process_entered_line(void)
 {
     const byte *cursor = entered_line;
@@ -1853,6 +2101,10 @@ static void process_entered_line(void)
         cursor++;
     if (*cursor == 0)
         return;
+    if (is_reboot_command(cursor)) {
+        sid_silence();
+        machine_reboot();
+    }
     if (is_digit(*cursor)) {
         store_numbered_line(cursor);
         return;

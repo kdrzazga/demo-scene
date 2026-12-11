@@ -55,7 +55,9 @@ pv_next_picture:
     movw pv_catalog(%bx), %ax
     call pv_show_picture
     call flush_key_presses
+    call music_resume
     call pv_wait_for_key
+    call music_pause
     cmpb $SCAN_ESC, %al
     je pv_finished
     incw pv_picture_index
