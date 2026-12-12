@@ -2,6 +2,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 use uefi::proto::console::gop::BltPixel;
 
+use font8x8::legacy::BASIC_LEGACY;
+
 use crate::sprites::Image;
 
 pub struct Canvas {
@@ -66,6 +68,43 @@ impl Canvas {
                         source_red.saturating_add(scale(destination.red, remaining)),
                         source_green.saturating_add(scale(destination.green, remaining)),
                         source_blue.saturating_add(scale(destination.blue, remaining)),
+                    );
+                }
+            }
+        }
+    }
+}
+
+impl Canvas {
+    pub fn draw_enlarged(&mut self, image: &Image, left: i32, top: i32, magnification: i32) {
+        for (index, pixel) in image.pixels.chunks_exact(4).enumerate() {
+            if pixel[3] == 0 {
+                continue;
+            }
+            let column = (index % image.width) as i32;
+            let row = (index / image.width) as i32;
+            self.fill_rectangle(
+                left + column * magnification,
+                top + row * magnification,
+                magnification,
+                magnification,
+                BltPixel::new(pixel[2], pixel[1], pixel[0]),
+            );
+        }
+    }
+
+    pub fn draw_text(&mut self, text: &str, left: i32, top: i32, magnification: i32, color: BltPixel) {
+        for (position, character) in text.chars().enumerate() {
+            let glyph = BASIC_LEGACY.get(character as usize).unwrap_or(&BASIC_LEGACY['?' as usize]);
+            let glyph_left = left + position as i32 * 8 * magnification;
+            for (row, bits) in glyph.iter().enumerate() {
+                for column in (0..8).filter(|column| bits & (1 << column) != 0) {
+                    self.fill_rectangle(
+                        glyph_left + column * magnification,
+                        top + row as i32 * magnification,
+                        magnification,
+                        magnification,
+                        color,
                     );
                 }
             }

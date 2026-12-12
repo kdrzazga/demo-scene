@@ -6,6 +6,25 @@ Damnd walks the rooftop, Cody and Haggard come at him, he punches them away.
 Sprites are read at build time from `../../../ts-playwright/games/fight-final`
 (override with the `FF_SPRITES` environment variable) and baked into the `.efi`.
 
+## Menu
+
+The K&A+ logo and the selected entry's description are on the left, the list of programs on the right.
+To add a program, append a `CatalogEntry` (title, description, launch function) to `game/src/catalog.rs`.
+
+## Blackout
+
+Original top-down wiring game. The rules and the five levels are in the `blackout` crate (no UEFI, tested with
+`cargo test -p blackout`), drawing is in `game/src/blackout_view.rs`. Worker and interiors are taken from
+`demo-scene/electrician/files` at build time.
+
+- Orange feeder cable runs from the substation S to a transformer. Cable leaving the transformer supplies customers next to it.
+- Feeder and supply cable must not touch, or the customers stay dark.
+- Home = 1, office = 2, gym = 3 units. Above the transformer capacity the whole group trips.
+- Lightning burns exposed cable after a 4 second warning. Walk over it with the reel on to repair it for free.
+- Keep every customer lit until the STABLE bar is full, before dawn.
+
+Keys: arrows walk, Space reel on/off, X pick up cable, Enter tunnel, R restart, Esc menu.
+
 ## Build
 
 ```
@@ -28,4 +47,4 @@ pointing at `EFIBOOT.IMG`, a FAT image holding `EFI/BOOT/BOOTX64.EFI`. In Virtua
 
 Real PC: write `ff.img` to a USB stick (Rufus, DD mode), Secure Boot off.
 
-Esc returns to the firmware.
+Menu: Up/Down select, Enter or Space starts, Esc exits to the firmware. Esc inside a program returns to the menu.

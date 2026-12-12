@@ -40,6 +40,70 @@ const SPRITE_SOURCES: &[SpriteSource] = &[
     SpriteSource { constant_name: "SKYLINE", file_name: "skyline.png" },
 ];
 
+struct Crop {
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+}
+
+struct ScaledSource {
+    constant_name: &'static str,
+    file_name: &'static str,
+    crop: Option<Crop>,
+    target_height: usize,
+}
+
+const ELECTRICIAN_SOURCES: &[ScaledSource] = &[
+    ScaledSource { constant_name: "WORKER_STAND", file_name: "electrician.png", crop: None, target_height: 40 },
+    ScaledSource { constant_name: "WORKER_STRIDE", file_name: "electricianWalk.png", crop: None, target_height: 40 },
+    ScaledSource { constant_name: "WORKER_CLIMB_LEFT", file_name: "electricianClimp.png", crop: None, target_height: 40 },
+    ScaledSource { constant_name: "WORKER_CLIMB_RIGHT", file_name: "electricianClimpR.png", crop: None, target_height: 40 },
+    ScaledSource {
+        constant_name: "HOME_INTERIOR",
+        file_name: "livingRoom.png",
+        crop: Some(Crop { left: 410, top: 10, width: 94, height: 94 }),
+        target_height: 32,
+    },
+    ScaledSource {
+        constant_name: "OFFICE_INTERIOR",
+        file_name: "office.png",
+        crop: Some(Crop { left: 58, top: 12, width: 88, height: 88 }),
+        target_height: 32,
+    },
+    ScaledSource {
+        constant_name: "GYM_INTERIOR",
+        file_name: "gym.png",
+        crop: Some(Crop { left: 82, top: 10, width: 92, height: 92 }),
+        target_height: 32,
+    },
+];
+
+fn crop_and_shrink(width: usize, height: usize, bgra: &[u8], source: &ScaledSource) -> (u32, u32, Vec<u8>) {
+    let full_image = Crop { left: 0, top: 0, width, height };
+    let crop = source.crop.as_ref().unwrap_or(&full_image);
+    assert!(crop.left + crop.width <= width && crop.top + crop.height <= height, "{}", source.file_name);
+    let target_height = source.target_height;
+    let target_width = crop.width * target_height / crop.height;
+    let mut shrunk = Vec::with_capacity(target_width * target_height * 4);
+    for target_row in 0..target_height {
+        let rows = target_row * crop.height / target_height..(target_row + 1) * crop.height / target_height;
+        for target_column in 0..target_width {
+            let columns = target_column * crop.width / target_width..(target_column + 1) * crop.width / target_width;
+            let sample_count = rows.len() * columns.len();
+            for channel in 0..4 {
+                let sum: usize = rows
+                    .clone()
+                    .flat_map(|row| columns.clone().map(move |column| (row, column)))
+                    .map(|(row, column)| bgra[((crop.top + row) * width + crop.left + column) * 4 + channel] as usize)
+                    .sum();
+                shrunk.push((sum / sample_count) as u8);
+            }
+        }
+    }
+    (target_width as u32, target_height as u32, shrunk)
+}
+
 fn sprite_directory() -> PathBuf {
     println!("cargo:rerun-if-env-changed=FF_SPRITES");
     match env::var_os("FF_SPRITES") {
@@ -77,24 +141,40 @@ fn decode_premultiplied_bgra(path: &Path) -> (u32, u32, Vec<u8>) {
     (frame.width, frame.height, bgra)
 }
 
+fn write_image(output_directory: &Path, generated: &mut String, constant_name: &str, image: (u32, u32, Vec<u8>)) {
+    let (width, height, bgra) = image;
+    let raw_path = output_directory.join(format!("{}.bgra", constant_name.to_lowercase()));
+    fs::write(&raw_path, &bgra).unwrap();
+    writeln!(
+        generated,
+        "pub static {constant_name}: Image = Image {{ width: {width}, height: {height}, pixels: include_bytes!(r\"{}\") }};",
+        raw_path.display()
+    )
+    .unwrap();
+}
+
 fn main() {
     let sprite_directory = sprite_directory();
     let output_directory = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let mut generated = String::new();
+    let logo_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/kaplus.png");
+    let images = SPRITE_SOURCES
+        .iter()
+        .map(|source| (source.constant_name, sprite_directory.join(source.file_name)))
+        .chain([("KAPLUS_LOGO", logo_path)]);
 
-    for source in SPRITE_SOURCES {
-        let png_path = sprite_directory.join(source.file_name);
+    for (constant_name, png_path) in images {
+        println!("cargo:rerun-if-changed={}", png_path.display());
+        write_image(&output_directory, &mut generated, constant_name, decode_premultiplied_bgra(&png_path));
+    }
+
+    let electrician_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../electrician/files");
+    for source in ELECTRICIAN_SOURCES {
+        let png_path = electrician_directory.join(source.file_name);
         println!("cargo:rerun-if-changed={}", png_path.display());
         let (width, height, bgra) = decode_premultiplied_bgra(&png_path);
-        let raw_path = output_directory.join(format!("{}.bgra", source.constant_name.to_lowercase()));
-        fs::write(&raw_path, &bgra).unwrap();
-        writeln!(
-            generated,
-            "pub static {}: Image = Image {{ width: {width}, height: {height}, pixels: include_bytes!(r\"{}\") }};",
-            source.constant_name,
-            raw_path.display()
-        )
-        .unwrap();
+        let shrunk = crop_and_shrink(width as usize, height as usize, &bgra, source);
+        write_image(&output_directory, &mut generated, source.constant_name, shrunk);
     }
 
     fs::write(output_directory.join("sprites.rs"), generated).unwrap();
