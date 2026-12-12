@@ -21,6 +21,10 @@ Original top-down wiring game. The rules and the five levels are in the `blackou
 - Feeder and supply cable must not touch, or the customers stay dark.
 - Home = 1, office = 2, gym = 3 units. Above the transformer capacity the whole group trips.
 - Lightning burns exposed cable after a 4 second warning. Walk over it with the reel on to repair it for free.
+- Live cable (orange or cyan) kills rats and spiders; a new one appears after 30 seconds. Bats are immune. Dead and tripped cable is harmless.
+- Rats run to the nearest street cable and, if it is not live, bite through it in 3 seconds. Step on a rat to chase it off for 15 seconds.
+- Spiders kill on touch and give chase within 5 steps. Three lives per level, restart at the substation.
+- Bats fly across rooftops and push the electrician up to 3 cells. Inside the substation he is safe from everything.
 - Keep every customer lit until the STABLE bar is full, before dawn.
 
 Keys: arrows walk, Space reel on/off, X pick up cable, Enter tunnel, R restart, Esc menu.

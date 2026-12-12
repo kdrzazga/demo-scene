@@ -1,8 +1,8 @@
 use alloc::format;
 
 use blackout::{
-    Blackout, COLUMNS, Cable, Customer, Direction, LEVELS, Phase, ROWS, TICKS_PER_SECOND, Tile, Voltage,
-    far_tunnel_mouth, neighbour,
+    Blackout, COLUMNS, Cable, Creature, Customer, Direction, GNAWING_TICKS, LEVELS, Phase, ROWS, Species, TICKS_PER_SECOND, Tile,
+    Voltage, far_tunnel_mouth, neighbour,
 };
 use uefi::proto::console::gop::BltPixel;
 
@@ -10,7 +10,7 @@ use crate::canvas::Canvas;
 use crate::menu::wrap_words;
 use crate::random::unit_hash;
 use crate::sprites::{
-    GYM_INTERIOR, HOME_INTERIOR, Image, OFFICE_INTERIOR, WORKER_CLIMB_LEFT, WORKER_CLIMB_RIGHT, WORKER_STAND,
+    BAT, GYM_INTERIOR, HOME_INTERIOR, Image, OFFICE_INTERIOR, RAT, SPIDER, WORKER_CLIMB_LEFT, WORKER_CLIMB_RIGHT, WORKER_STAND,
     WORKER_STRIDE,
 };
 
@@ -85,7 +85,11 @@ impl BlackoutView {
             self.render_tile_label(game, cell, canvas);
         }
         self.render_strike_warning(game, tick, canvas);
-        self.render_worker(game, canvas);
+        self.render_creatures(game, tick, canvas, |species| species != Species::Bat);
+        if game.protection_ticks / 6 % 2 == 0 {
+            self.render_worker(game, canvas);
+        }
+        self.render_creatures(game, tick, canvas, |species| species == Species::Bat);
         if game.level().seconds_between_strikes > 0 {
             self.render_rain(tick, canvas);
         }
@@ -274,6 +278,61 @@ impl BlackoutView {
         }
     }
 
+    fn render_creatures(&self, game: &Blackout, tick: usize, canvas: &mut Canvas, is_shown: impl Fn(Species) -> bool) {
+        for creature in &game.creatures {
+            if !is_shown(creature.species) {
+                continue;
+            }
+            if creature.is_being_electrocuted() {
+                self.render_electrocution(creature, tick, canvas);
+            } else if creature.ticks_absent == 0 {
+                self.render_creature(creature, tick, canvas);
+            }
+        }
+    }
+
+    fn render_creature(&self, creature: &Creature, tick: usize, canvas: &mut Canvas) {
+        let (from_left, from_top) = self.cell_position(creature.previous_cell);
+        let (to_left, to_top) = self.cell_position(creature.cell);
+        let step_length = creature.species.ticks_per_step() as i32;
+        let progress = (creature.ticks_in_step as i32).min(step_length);
+        let center_x = from_left + (to_left - from_left) * progress / step_length + self.tile_size / 2;
+        let center_y = from_top + (to_top - from_top) * progress / step_length + self.tile_size / 2;
+        let faces_left = creature.direction == Direction::Left;
+        match creature.species {
+            Species::Rat if creature.ticks_gnawing > 0 => {
+                let shake = (tick / 4 % 2) as i32 * 2;
+                canvas.draw_centered(&RAT, center_x + shake, center_y + 4, faces_left);
+                let bar_width = self.tile_size - 6;
+                let bitten_width = bar_width * creature.ticks_gnawing as i32 / GNAWING_TICKS as i32;
+                canvas.fill_rectangle(center_x - bar_width / 2, center_y - 16, bar_width, 4, self.building_color);
+                canvas.fill_rectangle(center_x - bar_width / 2, center_y - 16, bitten_width, 4, self.overloaded_color);
+            }
+            Species::Rat => canvas.draw_centered(&RAT, center_x, center_y + 4, faces_left),
+            Species::Spider => canvas.draw_centered(&SPIDER, center_x, center_y, tick / 8 % 2 == 0),
+            Species::Bat => {
+                let flutter = (tick / 5 % 4) as i32;
+                canvas.draw_centered(&BAT, center_x, center_y - 10 + (flutter - 2).abs() * 4, faces_left);
+            }
+        }
+    }
+
+    fn render_electrocution(&self, creature: &Creature, tick: usize, canvas: &mut Canvas) {
+        let (left, top) = self.cell_position(creature.cell);
+        let middle = self.tile_size / 2;
+        let spark_color = if tick / 3 % 2 == 0 { self.title_color } else { self.text_color };
+        for spark in 0..10 {
+            let spark_seed = spark + (tick / 3) as i32 * 10;
+            let spark_x = left + (unit_hash(spark_seed, 5) * self.tile_size as f32) as i32;
+            let spark_y = top + (unit_hash(spark_seed, 6) * self.tile_size as f32) as i32;
+            canvas.fill_rectangle(spark_x.min(left + middle), spark_y, (spark_x - left - middle).abs().max(3), 2, spark_color);
+        }
+        let image: &Image = if creature.species == Species::Spider { &SPIDER } else { &RAT };
+        if tick / 4 % 2 == 0 {
+            canvas.draw_centered(image, left + middle, top + middle, creature.direction == Direction::Left);
+        }
+    }
+
     fn render_rain(&self, tick: usize, canvas: &mut Canvas) {
         let map_width = COLUMNS as i32 * self.tile_size;
         let map_height = ROWS as i32 * self.tile_size;
@@ -295,6 +354,8 @@ impl BlackoutView {
         let dawn = format!("DAWN {}:{:02}", dawn_seconds / 60, dawn_seconds % 60);
         let dawn_color = if dawn_seconds < 30 { self.overloaded_color } else { self.text_color };
         canvas.draw_text(&dawn, 800, 12, 2, dawn_color);
+
+        canvas.draw_text(&format!("LIVES {}", game.lives), 590, 12, 2, self.text_color);
 
         let reel_state = if game.reel_engaged { "ON" } else { "OFF" };
         let supplies = format!(
@@ -326,6 +387,7 @@ impl BlackoutView {
             Phase::Briefing => (game.level().name, game.level().briefing, "ENTER to start the shift"),
             Phase::LevelWon => ("Grid stable", "Every light in the district stayed on.", "ENTER for the next district"),
             Phase::Dawn => ("Dawn broke", "The district was still dark when the sun came up.", "ENTER to try again"),
+            Phase::Perished => ("Spider bite", "The city has run out of electricians.", "ENTER to try again"),
             Phase::Finished => ("City lit", "All districts have power. Good work!", "ENTER to play again"),
         };
         canvas.fill_rectangle(180, 170, 640, 270, self.feeder_color);

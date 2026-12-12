@@ -59,6 +59,9 @@ const ELECTRICIAN_SOURCES: &[ScaledSource] = &[
     ScaledSource { constant_name: "WORKER_STRIDE", file_name: "electricianWalk.png", crop: None, target_height: 40 },
     ScaledSource { constant_name: "WORKER_CLIMB_LEFT", file_name: "electricianClimp.png", crop: None, target_height: 40 },
     ScaledSource { constant_name: "WORKER_CLIMB_RIGHT", file_name: "electricianClimpR.png", crop: None, target_height: 40 },
+    ScaledSource { constant_name: "RAT", file_name: "rat.png", crop: None, target_height: 18 },
+    ScaledSource { constant_name: "SPIDER", file_name: "spider.png", crop: None, target_height: 32 },
+    ScaledSource { constant_name: "BAT", file_name: "bat.png", crop: None, target_height: 24 },
     ScaledSource {
         constant_name: "HOME_INTERIOR",
         file_name: "livingRoom.png",

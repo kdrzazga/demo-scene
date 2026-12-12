@@ -19,7 +19,7 @@ pub static CATALOG: &[CatalogEntry] = &[
     },
     CatalogEntry {
         title: "Blackout",
-        description: "The city is dark and a storm is coming. Lay cable, balance the transformers and keep every light on until the grid is stable. Five districts.",
+        description: "The city is dark and a storm is coming. Lay cable, balance the transformers and keep every light on until the grid is stable. Beware of rats, spiders and bats.",
         launch: play_blackout,
     },
 ];

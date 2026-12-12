@@ -63,6 +63,7 @@ fn cells_of(segments: &[Segment]) -> BTreeSet<usize> {
 fn working_game(level_index: usize) -> Blackout {
     let mut game = Blackout::new(7);
     game.start_level(level_index);
+    game.creatures.clear();
     game.confirm();
     game
 }
@@ -200,4 +201,128 @@ fn tunnel_carries_the_worker_and_the_cable() {
     game.confirm();
     assert_eq!(game.worker, far);
     assert_eq!((game.cables[near], game.cables[far]), (Cable::Intact, Cable::Intact));
+}
+
+fn advance(game: &mut Blackout, ticks: usize) {
+    for _ in 0..ticks {
+        game.update();
+    }
+}
+
+#[test]
+fn rat_finds_dead_cable_and_bites_through_it() {
+    let mut game = working_game(0);
+    lay(&mut game, &cells_of(&[((4, 18), (4, 22))]));
+    game.worker = game.substation();
+    game.creatures.push(Creature::at(Species::Rat, 4 * COLUMNS + 24));
+    advance(&mut game, 5 * TICKS_PER_SECOND);
+    assert_eq!(game.cables[4 * COLUMNS + 22], Cable::Burnt);
+}
+
+#[test]
+fn live_cable_kills_rats_and_spiders_but_not_bats() {
+    for (row, column) in [(4, 5), (4, 18)] {
+        for species in [Species::Rat, Species::Spider, Species::Bat] {
+            let mut game = solved_game(0);
+            game.worker = game.substation();
+            game.creatures.push(Creature::at(species, row * COLUMNS + column));
+            game.update();
+            assert_eq!(game.creatures[0].is_being_electrocuted(), species != Species::Bat, "{species:?}");
+            assert!(game.network.all_customers_lit());
+        }
+    }
+}
+
+#[test]
+fn rat_chewing_dead_cable_dies_when_it_goes_live() {
+    let mut game = working_game(0);
+    lay(&mut game, &cells_of(&[((4, 2), (4, 11))]));
+    game.worker = game.substation();
+    game.creatures.push(Creature::at(Species::Rat, 4 * COLUMNS + 8));
+    advance(&mut game, 2 * TICKS_PER_SECOND);
+    assert!(game.creatures[0].ticks_gnawing > 0);
+    lay(&mut game, &cells_of(&[((4, 1), (4, 1))]));
+    game.update();
+    assert!(game.creatures[0].is_being_electrocuted());
+    assert!(game.cables.iter().all(|cable| *cable != Cable::Burnt));
+}
+
+#[test]
+fn chased_off_rat_is_not_shown_as_electrocuted() {
+    let mut game = working_game(0);
+    game.creatures.push(Creature::at(Species::Rat, game.worker + 1));
+    game.walk(Direction::Right);
+    assert!(game.creatures[0].ticks_absent > 0);
+    assert!(!game.creatures[0].is_being_electrocuted());
+}
+
+#[test]
+fn rat_crosses_the_river_through_a_tunnel() {
+    let mut game = working_game(2);
+    lay(&mut game, &cells_of(&[((0, 16), (0, 16))]));
+    game.worker = game.substation();
+    game.creatures.push(Creature::at(Species::Rat, 8));
+    advance(&mut game, 8 * TICKS_PER_SECOND);
+    assert_eq!(game.cables[16], Cable::Burnt);
+}
+
+#[test]
+fn stepping_on_a_rat_chases_it_off_for_a_while() {
+    let mut game = working_game(0);
+    game.creatures.push(Creature::at(Species::Rat, game.worker + 1));
+    game.walk(Direction::Right);
+    assert!(game.creatures[0].ticks_absent > 0);
+    let absence = game.creatures[0].ticks_absent;
+    advance(&mut game, absence);
+    assert_eq!(game.creatures[0].ticks_absent, 0);
+    assert_eq!(game.lives, 3);
+}
+
+#[test]
+fn spider_hunts_the_worker_down_and_three_bites_end_the_shift() {
+    let mut game = working_game(0);
+    for lives_left in [2, 1, 0] {
+        game.protection_ticks = 0;
+        game.worker = 4 * COLUMNS + 6;
+        game.creatures.clear();
+        game.creatures.push(Creature::at(Species::Spider, 4 * COLUMNS + 9));
+        advance(&mut game, 3 * TICKS_PER_SECOND);
+        assert_eq!(game.lives, lives_left);
+        assert_eq!(game.tiles[game.worker], Tile::Substation);
+    }
+    assert_eq!(game.phase, Phase::Perished);
+    game.confirm();
+    assert_eq!((game.level_index, game.lives, game.phase), (0, 3, Phase::Briefing));
+}
+
+#[test]
+fn bat_pushes_the_worker_along_its_flight_without_laying_cable() {
+    let mut game = working_game(0);
+    game.worker = 4 * COLUMNS + 5;
+    game.reel_engaged = true;
+    game.creatures.push(Creature::at(Species::Bat, 4 * COLUMNS + 4));
+    advance(&mut game, 14);
+    assert_eq!(game.worker, 4 * COLUMNS + 8);
+    assert!(game.cables.iter().all(|cable| *cable == Cable::Absent));
+    assert_eq!(game.lives, 3);
+}
+
+#[test]
+fn creatures_stay_on_their_ground_in_every_level() {
+    for level_index in 0..LEVELS.len() {
+        for seed in 1..20 {
+            let mut game = Blackout::new(seed);
+            game.start_level(level_index);
+            let level = game.level();
+            assert_eq!(game.creatures.len(), level.rats + level.spiders + level.bats);
+            game.confirm();
+            for _ in 0..60 * TICKS_PER_SECOND {
+                game.update();
+                for creature in game.creatures.iter().filter(|creature| creature.species != Species::Bat) {
+                    assert!(game.tiles[creature.cell].walkable());
+                }
+            }
+            assert_eq!(game.lives, 3, "the substation is a safe place");
+        }
+    }
 }

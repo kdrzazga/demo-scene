@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod creatures;
 mod levels;
 mod network;
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod tests;
 use alloc::vec;
 use alloc::vec::Vec;
 
+pub use creatures::{Creature, GNAWING_TICKS, Species};
 pub use levels::{LEVELS, Level};
 pub use network::{Network, Voltage};
 
@@ -85,6 +87,7 @@ pub enum Phase {
     Working,
     LevelWon,
     Dawn,
+    Perished,
     Finished,
 }
 
@@ -111,6 +114,9 @@ pub struct Blackout {
     pub ticks_held: usize,
     pub strike_target: Option<usize>,
     pub ticks_since_strike: usize,
+    pub creatures: Vec<Creature>,
+    pub lives: usize,
+    pub protection_ticks: usize,
     ticks_until_strike: usize,
     strike_warning_ticks: usize,
     random_state: u32,
@@ -133,6 +139,9 @@ impl Blackout {
             ticks_held: 0,
             strike_target: None,
             ticks_since_strike: usize::MAX,
+            creatures: Vec::new(),
+            lives: 0,
+            protection_ticks: 0,
             ticks_until_strike: 0,
             strike_warning_ticks: 4 * TICKS_PER_SECOND,
             random_state: seed.max(1),
@@ -151,7 +160,9 @@ impl Blackout {
         self.phase = Phase::Briefing;
         self.tiles = level.map.iter().flat_map(|row| row.bytes().map(Tile::from_symbol)).collect();
         self.cables = vec![Cable::Absent; self.tiles.len()];
-        self.worker = self.tiles.iter().position(|tile| *tile == Tile::Substation).unwrap_or(0);
+        self.worker = self.substation();
+        self.lives = 3;
+        self.protection_ticks = 0;
         self.worker_direction = Direction::Right;
         self.steps_walked = 0;
         self.reel_engaged = false;
@@ -162,6 +173,11 @@ impl Blackout {
         self.ticks_since_strike = usize::MAX;
         self.ticks_until_strike = level.seconds_between_strikes * TICKS_PER_SECOND;
         self.refresh_network();
+        self.release_creatures();
+    }
+
+    fn substation(&self) -> usize {
+        self.tiles.iter().position(|tile| *tile == Tile::Substation).unwrap_or(0)
     }
 
     pub fn confirm(&mut self) {
@@ -169,7 +185,7 @@ impl Blackout {
             Phase::Briefing => self.phase = Phase::Working,
             Phase::Working => self.use_tunnel(),
             Phase::LevelWon => self.start_level(self.level_index + 1),
-            Phase::Dawn => self.start_level(self.level_index),
+            Phase::Dawn | Phase::Perished => self.start_level(self.level_index),
             Phase::Finished => self.start_level(0),
         }
     }
@@ -185,6 +201,7 @@ impl Blackout {
             self.worker = destination;
             self.steps_walked += 1;
             self.lay_cable_if_reeling();
+            self.meet_creatures();
         }
     }
 
@@ -209,10 +226,15 @@ impl Blackout {
             return;
         }
         self.ticks_since_strike = self.ticks_since_strike.saturating_add(1);
+        self.protection_ticks = self.protection_ticks.saturating_sub(1);
         self.advance_storm();
+        self.advance_creatures();
+        if self.phase != Phase::Working {
+            return;
+        }
         if self.network.all_customers_lit() {
             self.ticks_held += 1;
-        } else {
+        } else if self.ticks_until_dawn.is_multiple_of(2) {
             self.ticks_held = self.ticks_held.saturating_sub(1);
         }
         self.ticks_until_dawn = self.ticks_until_dawn.saturating_sub(1);
@@ -228,6 +250,7 @@ impl Blackout {
         if let Some(far_mouth) = far_tunnel_mouth(&self.tiles, self.worker) {
             self.worker = far_mouth;
             self.lay_cable_if_reeling();
+            self.meet_creatures();
         }
     }
 
@@ -277,10 +300,14 @@ impl Blackout {
         if exposed.is_empty() {
             return None;
         }
+        Some(exposed[self.random_below(exposed.len())])
+    }
+
+    fn random_below(&mut self, limit: usize) -> usize {
         self.random_state ^= self.random_state << 13;
         self.random_state ^= self.random_state >> 17;
         self.random_state ^= self.random_state << 5;
-        Some(exposed[self.random_state as usize % exposed.len()])
+        (self.random_state >> 8) as usize % limit
     }
 }
 
