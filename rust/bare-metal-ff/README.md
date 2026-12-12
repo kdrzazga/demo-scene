@@ -49,6 +49,11 @@ VirtualBox: Settings → System → Enable EFI, attach `ff.vdi` as the SATA disk
 CD/DVD: burn `ff.iso` (right-click → Burn disc image). It is UEFI-only: El Torito no-emulation entry, platform 0xEF,
 pointing at `EFIBOOT.IMG`, a FAT image holding `EFI/BOOT/BOOTX64.EFI`. In VirtualBox, mount it in the optical drive with EFI enabled.
 
-Real PC: write `ff.img` to a USB stick (Rufus, DD mode), Secure Boot off.
+Real PC (64-bit UEFI, Secure Boot off): burn `ff.iso` to a disc, or write `ff.iso` or `ff.img` to a USB stick
+(Rufus, DD mode). The ISO also carries an MBR with an EFI system partition over `EFIBOOT.IMG`, so it boots from both.
 
-Menu: Up/Down select, Enter or Space starts, Esc exits to the firmware. Esc inside a program returns to the menu.
+The mouse works only in the menu and is switched off while a game runs. Firmware pointer devices are used when present,
+otherwise the PS/2 mouse is driven directly (`game/src/ps2_mouse.rs`). In VirtualBox click into the window to capture it.
+The firmware's 5 minute boot watchdog is disabled at start.
+
+Menu: Up/Down or the mouse select, Enter, Space or a left click starts, Esc exits to the firmware. Esc inside a program returns to the menu.

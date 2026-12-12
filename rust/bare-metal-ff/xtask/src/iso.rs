@@ -10,6 +10,9 @@ const BOOT_CATALOG_SECTOR: usize = 22;
 const BOOT_IMAGE_SECTOR: usize = 23;
 const PATH_TABLE_SIZE: usize = 10;
 const UEFI_PLATFORM_ID: u8 = 0xEF;
+const EFI_SYSTEM_PARTITION_TYPE: u8 = 0xEF;
+const ADDRESSED_BY_SECTOR_NUMBER: [u8; 3] = [0xFE, 0xFF, 0xFF];
+const DISK_SIGNATURE: u32 = 0x4646_1992;
 const BOOT_IMAGE_FILE_NAME: &[u8] = b"EFIBOOT.IMG;1";
 const RECORDING_DATE: [u8; 7] = [126, 12, 11, 0, 0, 0, 0];
 const UNSPECIFIED_DATE: &[u8; 17] = b"0000000000000000\0";
@@ -138,6 +141,21 @@ fn boot_catalog(boot_image_bytes: usize) -> [u8; ISO_SECTOR_SIZE] {
     catalog
 }
 
+fn usb_partition_table(boot_image_bytes: usize) -> [u8; VIRTUAL_SECTOR_SIZE] {
+    let mut table = [0u8; VIRTUAL_SECTOR_SIZE];
+    let first_sector = BOOT_IMAGE_SECTOR * ISO_SECTOR_SIZE / VIRTUAL_SECTOR_SIZE;
+    let sector_count = boot_image_bytes.div_ceil(VIRTUAL_SECTOR_SIZE);
+    table[440..444].copy_from_slice(&DISK_SIGNATURE.to_le_bytes());
+    let partition = &mut table[446..462];
+    partition[1..4].copy_from_slice(&ADDRESSED_BY_SECTOR_NUMBER);
+    partition[4] = EFI_SYSTEM_PARTITION_TYPE;
+    partition[5..8].copy_from_slice(&ADDRESSED_BY_SECTOR_NUMBER);
+    partition[8..12].copy_from_slice(&(first_sector as u32).to_le_bytes());
+    partition[12..16].copy_from_slice(&(sector_count as u32).to_le_bytes());
+    table[510..512].copy_from_slice(&[0x55, 0xAA]);
+    table
+}
+
 pub fn build_uefi_iso(boot_image: &[u8]) -> Result<Vec<u8>, String> {
     if boot_image.len() > MAXIMUM_BOOT_IMAGE_BYTES {
         return Err(format!(
@@ -151,6 +169,7 @@ pub fn build_uefi_iso(boot_image: &[u8]) -> Result<Vec<u8>, String> {
     let mut place = |sector: usize, bytes: &[u8]| {
         iso[sector * ISO_SECTOR_SIZE..sector * ISO_SECTOR_SIZE + bytes.len()].copy_from_slice(bytes);
     };
+    place(0, &usb_partition_table(boot_image.len()));
     place(PRIMARY_DESCRIPTOR_SECTOR, &primary_volume_descriptor(total_sectors));
     place(BOOT_RECORD_SECTOR, &boot_record_descriptor());
     place(TERMINATOR_SECTOR, &terminator_descriptor());

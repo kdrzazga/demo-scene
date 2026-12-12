@@ -7,7 +7,28 @@ use uefi::proto::console::text::{Key, ScanCode};
 use crate::canvas::Canvas;
 use crate::catalog::CatalogEntry;
 use crate::console::Console;
+use crate::mouse::{Mouse, PointerPosition};
 use crate::sprites::KAPLUS_LOGO;
+
+const POINTER_SHAPE: [&str; 17] = [
+    "#",
+    "##",
+    "#.#",
+    "#..#",
+    "#...#",
+    "#....#",
+    "#.....#",
+    "#......#",
+    "#.......#",
+    "#........#",
+    "#.....####",
+    "#..#..#",
+    "#.# #..#",
+    "##  #..#",
+    "#    #..#",
+    "     #..#",
+    "      ##",
+];
 
 enum MenuChoice {
     Launch,
@@ -18,6 +39,7 @@ pub struct Menu {
     entries: &'static [CatalogEntry],
     selected_index: usize,
     visible_rows: usize,
+    pointer_position: PointerPosition,
     left_margin: i32,
     logo_top: i32,
     logo_magnification: i32,
@@ -41,6 +63,7 @@ impl Menu {
             entries,
             selected_index: 0,
             visible_rows: 10,
+            pointer_position: PointerPosition { x: 480.0, y: 300.0 },
             left_margin: 40,
             logo_top: 40,
             logo_magnification: 2,
@@ -61,16 +84,19 @@ impl Menu {
 
     pub fn run(&mut self, console: &mut Console) {
         loop {
-            match self.choose(console) {
+            let mut mouse = Mouse::enable(self.pointer_position, console.canvas.width, console.canvas.height);
+            let choice = self.choose(console, &mut mouse);
+            self.pointer_position = mouse.position;
+            drop(mouse);
+            match choice {
                 MenuChoice::Launch => (self.entries[self.selected_index].launch)(console),
                 MenuChoice::Leave => return,
             }
         }
     }
 
-    fn choose(&mut self, console: &mut Console) -> MenuChoice {
-        self.render(&mut console.canvas);
-        console.present();
+    fn choose(&mut self, console: &mut Console, mouse: &mut Mouse) -> MenuChoice {
+        self.show(console, mouse);
         loop {
             let previous_index = self.selected_index;
             for key in console.pressed_keys() {
@@ -84,11 +110,56 @@ impl Menu {
                     _ => {}
                 }
             }
-            if self.selected_index != previous_index {
-                self.render(&mut console.canvas);
-                console.present();
+            let activity = mouse.poll();
+            if (activity.moved || activity.clicked)
+                && let Some(entry_index) = self.entry_under(mouse.position)
+            {
+                self.selected_index = entry_index;
+                if activity.clicked {
+                    return MenuChoice::Launch;
+                }
+            }
+            if activity.moved || self.selected_index != previous_index {
+                self.show(console, mouse);
             }
             console.rest();
+        }
+    }
+
+    fn show(&self, console: &mut Console, mouse: &Mouse) {
+        self.render(&mut console.canvas);
+        if mouse.is_in_use() {
+            self.render_pointer(&mut console.canvas, mouse.position);
+        }
+        console.present();
+    }
+
+    fn first_visible_entry(&self) -> usize {
+        (self.selected_index + 1).saturating_sub(self.visible_rows)
+    }
+
+    fn entry_under(&self, position: PointerPosition) -> Option<usize> {
+        let rows_top = self.list_top - 8;
+        if (position.x as i32) < self.list_left - 12 || (position.y as i32) < rows_top {
+            return None;
+        }
+        let row = ((position.y as i32 - rows_top) / self.row_height) as usize;
+        let entry_index = self.first_visible_entry() + row;
+        (row < self.visible_rows && entry_index < self.entries.len()).then_some(entry_index)
+    }
+
+    fn render_pointer(&self, canvas: &mut Canvas, position: PointerPosition) {
+        for (row, shape_row) in POINTER_SHAPE.iter().enumerate() {
+            for (column, symbol) in shape_row.bytes().enumerate() {
+                let color = match symbol {
+                    b'#' => BltPixel::new(0, 0, 0),
+                    b'.' => self.text_color,
+                    _ => continue,
+                };
+                let left = position.x as i32 + column as i32;
+                let top = position.y as i32 + row as i32;
+                canvas.fill_rectangle(left, top, 1, 1, color);
+            }
         }
     }
 
@@ -105,7 +176,7 @@ impl Menu {
         self.render_description(canvas);
         self.render_list(canvas);
         canvas.draw_text(
-            "UP/DOWN select   ENTER start   ESC exit",
+            "UP/DOWN or mouse select   ENTER or click start   ESC exit",
             self.left_margin,
             self.footer_top,
             2,
@@ -124,7 +195,7 @@ impl Menu {
 
     fn render_list(&self, canvas: &mut Canvas) {
         canvas.draw_text("GAMES", self.list_left, self.logo_top, 4, self.title_color);
-        let first_visible = (self.selected_index + 1).saturating_sub(self.visible_rows);
+        let first_visible = self.first_visible_entry();
         let visible_entries = self.entries.iter().enumerate().skip(first_visible).take(self.visible_rows);
         for (row, (entry_index, entry)) in visible_entries.enumerate() {
             let row_top = self.list_top + row as i32 * self.row_height;
