@@ -15,15 +15,10 @@ const SOLUTIONS: [&[Segment]; 5] = [
         ((5, 20), (7, 20)),
     ],
     &[
-        ((4, 1), (4, 8)),
-        ((0, 8), (3, 8)),
-        ((0, 9), (0, 10)),
-        ((5, 8), (8, 8)),
-        ((8, 9), (8, 10)),
-        ((0, 14), (0, 16)),
-        ((1, 16), (3, 16)),
-        ((8, 14), (8, 15)),
+        ((4, 1), (4, 10)),
+        ((4, 14), (4, 15)),
         ((4, 17), (4, 22)),
+        ((5, 16), (8, 16)),
         ((8, 17), (8, 18)),
     ],
     &[
@@ -194,8 +189,8 @@ fn lightning_burns_cable_and_walking_with_the_reel_repairs_it_for_free() {
 #[test]
 fn tunnel_carries_the_worker_and_the_cable() {
     let mut game = working_game(2);
-    let near = 10;
-    let far = 14;
+    let near = 4 * COLUMNS + 10;
+    let far = 4 * COLUMNS + 14;
     game.worker = near;
     game.toggle_reel();
     game.confirm();
@@ -259,11 +254,11 @@ fn chased_off_rat_is_not_shown_as_electrocuted() {
 #[test]
 fn rat_crosses_the_river_through_a_tunnel() {
     let mut game = working_game(2);
-    lay(&mut game, &cells_of(&[((0, 16), (0, 16))]));
+    lay(&mut game, &cells_of(&[((4, 15), (4, 15))]));
     game.worker = game.substation();
-    game.creatures.push(Creature::at(Species::Rat, 8));
+    game.creatures.push(Creature::at(Species::Rat, 4 * COLUMNS + 8));
     advance(&mut game, 8 * TICKS_PER_SECOND);
-    assert_eq!(game.cables[16], Cable::Burnt);
+    assert_eq!(game.cables[4 * COLUMNS + 15], Cable::Burnt);
 }
 
 #[test]

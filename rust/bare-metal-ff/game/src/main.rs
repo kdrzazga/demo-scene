@@ -3,17 +3,26 @@
 
 extern crate alloc;
 
+mod ac97;
 mod blackout_view;
 mod canvas;
 mod catalog;
+mod cold_boots_view;
 mod console;
+mod hd_audio;
+mod hd_codec;
 mod menu;
 mod mouse;
 mod mouse_packets;
+mod pci;
+mod ports;
 mod ps2_mouse;
 mod random;
+mod chicken_coop_view;
 mod scene;
+mod sound;
 mod sprites;
+mod synthesizer;
 
 use uefi::{Status, boot, entry};
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["blackout", "game", "xtask"]
+members = ["blackout", "coldboots", "game", "chickencoop", "xtask"]
 default-members = ["xtask"]
 
 [profile.release]

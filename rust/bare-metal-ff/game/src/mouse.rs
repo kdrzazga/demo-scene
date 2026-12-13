@@ -18,6 +18,15 @@ pub struct PointerPosition {
 pub struct MouseActivity {
     pub moved: bool,
     pub clicked: bool,
+    pub middle_clicked: bool,
+    pub right_button_held: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+struct ButtonState {
+    left: bool,
+    right: bool,
+    middle: bool,
 }
 
 enum MouseSource {
@@ -40,7 +49,7 @@ pub struct Mouse {
     source: MouseSource,
     area_width: f32,
     area_height: f32,
-    left_button_down: bool,
+    buttons: ButtonState,
     has_moved: bool,
     pixels_per_millimetre: f32,
 }
@@ -60,10 +69,14 @@ impl Mouse {
             source,
             area_width: area_width as f32,
             area_height: area_height as f32,
-            left_button_down: false,
+            buttons: ButtonState::default(),
             has_moved: false,
             pixels_per_millimetre: 8.0,
         }
+    }
+
+    pub fn is_missing(&self) -> bool {
+        matches!(self.source, MouseSource::Missing)
     }
 
     pub fn is_in_use(&self) -> bool {
@@ -72,14 +85,18 @@ impl Mouse {
 
     pub fn poll(&mut self) -> MouseActivity {
         let mut position = self.position;
-        let mut button_states: Vec<bool> = Vec::new();
+        let mut button_states: Vec<ButtonState> = Vec::new();
         match &mut self.source {
             MouseSource::Missing => {}
             MouseSource::Ps2(mouse) => {
                 while let Some(packet) = mouse.next_packet() {
                     position.x += packet.rightward as f32;
                     position.y += packet.downward as f32;
-                    button_states.push(packet.left_button);
+                    button_states.push(ButtonState {
+                        left: packet.left_button,
+                        right: packet.right_button,
+                        middle: packet.middle_button,
+                    });
                 }
             }
             MouseSource::Firmware { relative, absolute } => {
@@ -90,7 +107,11 @@ impl Mouse {
                         let pixels_per_count_y = self.pixels_per_millimetre / mode.resolution_y.max(1) as f32;
                         position.x += state.relative_movement_x as f32 * pixels_per_count_x;
                         position.y += state.relative_movement_y as f32 * pixels_per_count_y;
-                        button_states.push(state.left_button.into());
+                        button_states.push(ButtonState {
+                            left: state.left_button.into(),
+                            right: state.right_button.into(),
+                            middle: false,
+                        });
                     }
                 }
                 for device in absolute {
@@ -101,7 +122,11 @@ impl Mouse {
                         };
                         position.x = self.area_width * share(state.current_x, mode.absolute_min_x, mode.absolute_max_x);
                         position.y = self.area_height * share(state.current_y, mode.absolute_min_y, mode.absolute_max_y);
-                        button_states.push(state.active_buttons & 1 != 0);
+                        button_states.push(ButtonState {
+                            left: state.active_buttons & 1 != 0,
+                            right: state.active_buttons & 2 != 0,
+                            middle: state.active_buttons & 4 != 0,
+                        });
                     }
                 }
             }
@@ -111,13 +136,16 @@ impl Mouse {
         position.y = position.y.clamp(0.0, self.area_height - 1.0);
         let mut activity = MouseActivity {
             moved: position.x != self.position.x || position.y != self.position.y,
-            clicked: false,
+            right_button_held: self.buttons.right,
+            ..MouseActivity::default()
         };
         self.position = position;
         self.has_moved |= activity.moved;
-        for button_down in button_states {
-            activity.clicked |= button_down && !self.left_button_down;
-            self.left_button_down = button_down;
+        for buttons in button_states {
+            activity.clicked |= buttons.left && !self.buttons.left;
+            activity.middle_clicked |= buttons.middle && !self.buttons.middle;
+            activity.right_button_held |= buttons.right;
+            self.buttons = buttons;
         }
         activity
     }

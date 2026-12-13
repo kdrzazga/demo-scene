@@ -1,9 +1,9 @@
-use core::arch::asm;
 use core::time::Duration;
 
 use uefi::boot::{self, Tpl};
 
 use crate::mouse_packets::{MousePacket, PacketDecoder};
+use crate::ports::{read_byte, write_byte};
 
 const DATA_PORT: u16 = 0x60;
 const CONTROL_PORT: u16 = 0x64;
@@ -59,18 +59,8 @@ impl Drop for Ps2Mouse {
     }
 }
 
-fn read_port(port: u16) -> u8 {
-    let value: u8;
-    unsafe { asm!("in al, dx", in("dx") port, out("al") value, options(nomem, nostack, preserves_flags)) };
-    value
-}
-
-fn write_port(port: u16, value: u8) {
-    unsafe { asm!("out dx, al", in("dx") port, in("al") value, options(nomem, nostack, preserves_flags)) };
-}
-
 fn controller_status() -> u8 {
-    read_port(CONTROL_PORT)
+    read_byte(CONTROL_PORT)
 }
 
 fn wait_until(condition: impl Fn(u8) -> bool) -> bool {
@@ -85,14 +75,14 @@ fn wait_until(condition: impl Fn(u8) -> bool) -> bool {
 
 fn send_control(command: u8) {
     wait_until(|status| status & INPUT_FULL == 0);
-    write_port(CONTROL_PORT, command);
+    write_byte(CONTROL_PORT, command);
     wait_until(|status| status & INPUT_FULL == 0);
 }
 
 fn read_mouse_byte() -> Option<u8> {
     let mouse_output = OUTPUT_FULL | OUTPUT_FROM_MOUSE;
     let status = controller_status();
-    (status != NO_CONTROLLER && status & mouse_output == mouse_output).then(|| read_port(DATA_PORT))
+    (status != NO_CONTROLLER && status & mouse_output == mouse_output).then(|| read_byte(DATA_PORT))
 }
 
 fn discard_mouse_bytes() {
@@ -105,13 +95,13 @@ fn discard_mouse_bytes() {
 
 fn command_mouse(command: u8) -> bool {
     send_control(ADDRESS_MOUSE);
-    write_port(DATA_PORT, command);
+    write_byte(DATA_PORT, command);
     for _ in 0..64 {
         if !wait_until(|status| status & OUTPUT_FULL != 0) {
             return false;
         }
         let from_mouse = controller_status() & OUTPUT_FROM_MOUSE != 0;
-        if read_port(DATA_PORT) == ACKNOWLEDGED && from_mouse {
+        if read_byte(DATA_PORT) == ACKNOWLEDGED && from_mouse {
             return true;
         }
     }

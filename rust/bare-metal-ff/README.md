@@ -29,6 +29,34 @@ Original top-down wiring game. The rules and the five levels are in the `blackou
 
 Keys: arrows walk, Space reel on/off, X pick up cable, Enter tunnel, R restart, Esc menu.
 
+## Chicken Coop
+
+Original egg-catching game. Rules are in the `chickencoop` crate (no UEFI, tested with `cargo test -p chickencoop`),
+drawing is in `game/src/chicken_coop_view.rs`. The C64 version is in `demo-scene/commodore64/games/russian-eggs/chicken-coop.asm`.
+
+- A hen flaps before it lays. Painted eggs are worth 1 point, golden 5. Green eggs are rotten: let them fall.
+- Basket overhead doubles the points but meets the egg earlier. A broken good egg or a caught rotten one costs a life.
+- 8 eggs fill the basket. Carry it to the cart for 10 points; every third full basket returns a life.
+- Every 12 caught eggs start a faster wave.
+
+Keys: Left/Right move, Up/Down basket overhead/low, Enter start, S switches HD audio / PC speaker, Esc menu.
+
+## Cold Boots
+
+Original mouse-controlled squad game. Rules and the three missions are in the `coldboots` crate (no UEFI, tested with
+`cargo test -p coldboots`, including a bot that plays every mission), drawing is in `game/src/cold_boots_view.rs`.
+
+- Camp on the ridge: click volunteers to pick up to four, then DEPART. Losses are permanent and marked with a cross on the hill, every victory brings three more.
+- Left click walks, hold right to shoot, middle button or Space throws a charge. The camera looks towards the pointer.
+- Water more than halves walking speed and slows shooting. High ground is reached by ramps, adds 35 % range and shoots over trees.
+- Huts keep sending robots and only charges destroy them. A mission is won when no hut and no robot is left.
+- Rifle, robot and explosion sounds are generated in `game/src/synthesizer.rs`. The camp screen lets you choose where they
+  play, and clicking a choice plays a test shot:
+  - HD AUDIO: Intel HD Audio driver (`hd_audio.rs` controller, `hd_codec.rs` speaker and headphone routing, `pci.rs`
+    firmware PCI access), falling back to an AC'97 card (`ac97.rs`, the VirtualBox default). The line under the buttons
+    names the codec or says what went wrong. No HDMI, USB or SoundWire audio.
+  - PC SPEAKER: beeps (`sound.rs`), also the default when no sound card works.
+
 ## Build
 
 ```
@@ -52,7 +80,7 @@ pointing at `EFIBOOT.IMG`, a FAT image holding `EFI/BOOT/BOOTX64.EFI`. In Virtua
 Real PC (64-bit UEFI, Secure Boot off): burn `ff.iso` to a disc, or write `ff.iso` or `ff.img` to a USB stick
 (Rufus, DD mode). The ISO also carries an MBR with an EFI system partition over `EFIBOOT.IMG`, so it boots from both.
 
-The mouse works only in the menu and is switched off while a game runs. Firmware pointer devices are used when present,
+The mouse works in the menu and in Cold Boots, which needs it. It is switched off in the other programs. Firmware pointer devices are used when present,
 otherwise the PS/2 mouse is driven directly (`game/src/ps2_mouse.rs`). In VirtualBox click into the window to capture it.
 The firmware's 5 minute boot watchdog is disabled at start.
 

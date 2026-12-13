@@ -129,7 +129,7 @@ impl Menu {
     fn show(&self, console: &mut Console, mouse: &Mouse) {
         self.render(&mut console.canvas);
         if mouse.is_in_use() {
-            self.render_pointer(&mut console.canvas, mouse.position);
+            draw_pointer(&mut console.canvas, mouse.position);
         }
         console.present();
     }
@@ -146,21 +146,6 @@ impl Menu {
         let row = ((position.y as i32 - rows_top) / self.row_height) as usize;
         let entry_index = self.first_visible_entry() + row;
         (row < self.visible_rows && entry_index < self.entries.len()).then_some(entry_index)
-    }
-
-    fn render_pointer(&self, canvas: &mut Canvas, position: PointerPosition) {
-        for (row, shape_row) in POINTER_SHAPE.iter().enumerate() {
-            for (column, symbol) in shape_row.bytes().enumerate() {
-                let color = match symbol {
-                    b'#' => BltPixel::new(0, 0, 0),
-                    b'.' => self.text_color,
-                    _ => continue,
-                };
-                let left = position.x as i32 + column as i32;
-                let top = position.y as i32 + row as i32;
-                canvas.fill_rectangle(left, top, 1, 1, color);
-            }
-        }
     }
 
     fn move_selection(&mut self, steps_down: usize) {
@@ -204,6 +189,19 @@ impl Menu {
                 canvas.fill_rectangle(self.list_left - 12, row_top - 8, highlight_width, 32, self.highlight_color);
             }
             canvas.draw_text(entry.title, self.list_left, row_top, 2, self.text_color);
+        }
+    }
+}
+
+pub fn draw_pointer(canvas: &mut Canvas, position: PointerPosition) {
+    for (row, shape_row) in POINTER_SHAPE.iter().enumerate() {
+        for (column, symbol) in shape_row.bytes().enumerate() {
+            let color = match symbol {
+                b'#' => BltPixel::new(0, 0, 0),
+                b'.' => BltPixel::new(0xff, 0xff, 0xff),
+                _ => continue,
+            };
+            canvas.fill_rectangle(position.x as i32 + column as i32, position.y as i32 + row as i32, 1, 1, color);
         }
     }
 }

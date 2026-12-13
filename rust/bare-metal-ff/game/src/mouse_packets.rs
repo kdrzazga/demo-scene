@@ -3,6 +3,8 @@ pub struct MousePacket {
     pub rightward: i32,
     pub downward: i32,
     pub left_button: bool,
+    pub right_button: bool,
+    pub middle_button: bool,
 }
 
 #[derive(Default)]
@@ -33,6 +35,8 @@ impl PacketDecoder {
             rightward: if overflowed { 0 } else { signed(horizontal, 0x10) },
             downward: if overflowed { 0 } else { -signed(vertical, 0x20) },
             left_button: flags & 0x01 != 0,
+            right_button: flags & 0x02 != 0,
+            middle_button: flags & 0x04 != 0,
         })
     }
 }
