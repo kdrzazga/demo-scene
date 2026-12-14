@@ -170,6 +170,24 @@ unsigned timer_clock(void)
     return now;
 }
 
+#define KEYBOARD_CONTROLLER_PORT 0x64
+#define KEYBOARD_CONTROLLER_BUSY 0x02
+#define KEYBOARD_CONTROLLER_RESET 0xFE
+
+void machine_reboot(void)
+{
+    __asm__ volatile ("cli\n\t"
+                      "pushw %%es\n\t"
+                      "movw $0x40, %%ax\n\t"
+                      "movw %%ax, %%es\n\t"
+                      "movw $0x1234, %%es:0x72\n\t"
+                      "popw %%es" : : : "eax", "memory");
+    while (port_read(KEYBOARD_CONTROLLER_PORT) & KEYBOARD_CONTROLLER_BUSY)
+        ;
+    port_write(KEYBOARD_CONTROLLER_PORT, KEYBOARD_CONTROLLER_RESET);
+    __asm__ volatile ("ljmp $0xFFFF, $0x0000");
+}
+
 void cpu_idle(void)
 {
     __asm__ volatile ("sti\n\thlt");

@@ -14,6 +14,7 @@ music_start:
     movw $nocturne_notes, music_position
     movw $1, music_ticks_left
     movb $0, music_timer_divider
+    movb $1, music_paused
     xorw %ax, %ax
     movw %ax, %es
     cli
@@ -47,6 +48,18 @@ music_stop:
     popa
     ret
 
+music_pause:
+    pushw %ax
+    movb $1, music_paused
+    call music_speaker_off
+    popw %ax
+    ret
+
+music_resume:
+    movw $1, music_ticks_left
+    movb $0, music_paused
+    ret
+
 music_set_timer_divisor:
     pushw %ax
     movb $MUSIC_PIT_CHANNEL0_SQUARE_WAVE, %al
@@ -61,6 +74,8 @@ music_timer_handler:
     pushw %ax
     pushw %bx
     pushw %si
+    cmpb $0, %cs:music_paused
+    jne music_stepped
     decw %cs:music_ticks_left
     jz music_next_note
     cmpw $MUSIC_GAP_TICKS, %cs:music_ticks_left
@@ -117,6 +132,7 @@ music_speaker_off:
     ret
 
 music_timer_divider:        .byte 0
+music_paused:               .byte 0
 
 .p2align 1
 music_old_timer_vector:     .word 0, 0

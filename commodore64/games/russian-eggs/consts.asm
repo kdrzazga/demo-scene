@@ -1,0 +1,127 @@
+.const SCREEN = $0400
+.const COLOR_RAM = $d800
+.const SPRITE_POINTERS = SCREEN + $3f8
+.const SPRITE_DATA = $3000
+.const CHARSET = $3800
+.const ROM_MIXED_CASE_CHARSET = $d800
+.const ROM_CHARSET_PAGES = 4
+.const SCREEN_COLUMNS = 40
+.const MULTICOLOR = 8
+
+.const INPUT_UP = %00000001
+.const INPUT_DOWN = %00000010
+.const INPUT_LEFT = %00000100
+.const INPUT_RIGHT = %00001000
+.const INPUT_FIRE = %00010000
+.const FUNCTION_AND_DIGIT_COLUMNS = %01111110
+.const FUNCTION_AND_DIGIT_ROWS = %01111001
+
+.const FRAME_RASTER = 251
+.const VILLAGE_RASTER = 110
+.const HEN_SHARED_COLOR_LIGHT = ORANGE
+.const HEN_SHARED_COLOR_DARK = BROWN
+.const VILLAGE_SHARED_COLOR_LIGHT = BROWN
+.const VILLAGE_SHARED_COLOR_DARK = BLACK
+
+.const HEN_COUNT = 5
+.const CART_LANE = 5
+.const EGG_SLOTS = 5
+.const BASKET_CAPACITY = 8
+.const MAXIMUM_LIVES = 3
+.const FULL_BASKETS_PER_LIFE = 3
+.const EGGS_PER_WAVE = 12
+
+.const HERO_SPEED = 3
+.const BODY_TO_BASKET = 10
+.const CATCH_HALF_WIDTH = 6
+
+.const EGG_START_Y = 104
+.const RAISED_CATCH_Y = 170
+.const RAISED_CATCH_END_Y = 180
+.const LOWERED_CATCH_Y = 192
+.const LOWERED_CATCH_END_Y = 204
+.const EGG_GROUND_Y = 221
+
+.const HERO_UPPER_Y = 192
+.const HERO_LOWER_Y = 213
+.const RAISED_BASKET_Y = 179
+.const LOWERED_BASKET_Y = 203
+
+.const CLUCK_FRAMES = 25
+.const SPLAT_FRAMES = 35
+.const FIRST_LAY_INTERVAL = 75
+.const LAY_INTERVAL_STEP = 6
+.const SHORTEST_LAY_INTERVAL = 12
+.const FIRST_EGG_SPEED = $00e0
+.const EGG_SPEED_STEP = $1c
+.const FASTEST_EGG_SPEED_HIGH = 3
+
+.const EGG_ABSENT = 0
+.const EGG_FALLING = 1
+.const EGG_SPLAT = 2
+
+.const KIND_PAINTED = 0
+.const KIND_GOLDEN = 1
+.const KIND_ROTTEN = 2
+
+.const GOLDEN_CHANCE = 26
+.const ROTTEN_CHANCE = 70
+
+.const HEN_ROW = 3
+.const PERCH_ROW = 6
+.const CART_ROW = 19
+.const CART_COLUMN = 33
+.const GRASS_ROW = 23
+.const MESSAGE_ROW = 8
+.const MESSAGE_ROWS = 11
+
+.const CH_SPACE = 32
+.const CH_HEN = 128
+.const CH_CLUCKING_HEN = 140
+.const CH_CART = 152
+.const CH_LOG = 176
+.const CH_ROOF_LEFT = 177
+.const CH_ROOF_RIGHT = 178
+.const CH_ROOF = 179
+.const CH_WINDOW = 180
+.const CH_TRUNK = 181
+.const CH_LEAVES = 182
+.const CH_PERCH = 183
+.const CH_POST = 184
+.const CH_GRASS = 185
+.const CH_SOIL = 186
+.const CH_STAR = 187
+.const CH_LIFE = 188
+.const CH_LOG_LEFT = 189
+.const CH_LOG_RIGHT = 190
+.const CH_EAVES_LEFT = 191
+.const CH_EAVES = 192
+.const CH_EAVES_RIGHT = 193
+
+.const zpEffect = $02
+.const zpText = $04
+.const zpScreen = $06
+.const zpColor = $08
+
+.const SOUND_CLUCK = 0
+.const SOUND_CATCH = 1
+.const SOUND_BREAK = 2
+.const SOUND_CART = 3
+.const SOUND_START = 4
+.const WAVE_TRIANGLE = $10
+.const WAVE_PULSE = $40
+.const WAVE_NOISE = $80
+
+.const SPRITE_BLOCK = SPRITE_DATA / 64
+.const SPRITE_BASKET = SPRITE_BLOCK
+.const SPRITE_HERO_RIGHT = SPRITE_BLOCK + 3
+.const SPRITE_HERO_LEFT = SPRITE_BLOCK + 7
+.const SPRITE_PLAIN_EGG = SPRITE_BLOCK + 11
+.const SPRITE_PAINTED_EGG = SPRITE_BLOCK + 12
+.const SPRITE_SPLAT = SPRITE_BLOCK + 13
+.const FRAME_LOW_ARMS = 0
+.const FRAME_RAISED_ARMS = 1
+.const FRAME_STANDING = 2
+.const FRAME_WALKING = 3
+
+.const TEXT_END = $ff

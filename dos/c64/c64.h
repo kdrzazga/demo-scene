@@ -57,6 +57,7 @@ unsigned timer_ticks(void);
 void timer_init(void);
 unsigned timer_clock(void);
 void cpu_idle(void);
+void machine_reboot(void);
 
 void video_init(void);
 void video_fill(byte color);
