@@ -1,0 +1,133 @@
+class MapView {
+    constructor(scene, cityMap, callbacks) {
+        this.scene = scene;
+        this.cityMap = cityMap;
+        this.callbacks = callbacks;
+        this.width = 980;
+        this.height = 720;
+        this.ink = 0x2c1a10;
+        this.inkText = '#2c1a10';
+        this.paper = '#ecdcb0';
+        this.labelOffsets = {
+            top: { x: 0, y: -18, originX: 0.5 },
+            bottom: { x: 0, y: 18, originX: 0.5 },
+            left: { x: -13, y: 0, originX: 1 },
+            right: { x: 13, y: 0, originX: 0 }
+        };
+        this.paintMap();
+        this.paintRoads();
+        this.paintRailways();
+        this.rumourRings = scene.add.graphics();
+        this.moveRings = scene.add.graphics();
+        this.plotRing = scene.add.graphics();
+        this.markers = [];
+        cityMap.cities.forEach(city => this.addCity(city));
+        scene.tweens.add({ targets: this.moveRings, alpha: 0.35, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+
+    paintMap() {
+        this.scene.add.image(this.width / 2, this.height / 2, 'map').setDisplaySize(this.width, this.height);
+        this.darkness = this.scene.add.rectangle(this.width / 2, this.height / 2, this.width, this.height, 0x0b1440, 0.42);
+        const styles = new TextStyles();
+        const seaName = { ...styles.make(19, '#33515a'), fontStyle: 'italic' };
+        this.scene.add.text(884, 528, 'Black Sea', seaName).setOrigin(0.5);
+        this.scene.add.text(66, 654, 'Adriatic Sea', { ...seaName, fontSize: '15px' }).setOrigin(0.5);
+    }
+
+    paintRoads() {
+        const roads = this.scene.add.graphics();
+        for (const [width, color, alpha] of [[5, 0xecdcb0, 0.55], [2.5, 0x6b4423, 1]]) {
+            roads.lineStyle(width, color, alpha);
+            for (const [from, to] of this.cityMap.roads) {
+                const start = this.cityMap.find(from);
+                const end = this.cityMap.find(to);
+                roads.lineBetween(start.x, start.y, end.x, end.y);
+            }
+        }
+    }
+
+    railwayCurve(from, to) {
+        const start = new Phaser.Math.Vector2(this.cityMap.find(from));
+        const end = new Phaser.Math.Vector2(this.cityMap.find(to));
+        const bend = this.cityMap.railwayBends[`${from}-${to}`];
+        const direction = end.clone().subtract(start).normalize();
+        const middle = start.clone().add(end).scale(0.5);
+        middle.x -= direction.y * bend;
+        middle.y += direction.x * bend;
+        return new Phaser.Curves.QuadraticBezier(start, middle, end);
+    }
+
+    paintRailways() {
+        const railways = this.scene.add.graphics();
+        for (const [from, to] of this.cityMap.railways) {
+            const curve = this.railwayCurve(from, to);
+            railways.lineStyle(2, this.ink, 0.85);
+            curve.draw(railways, 40);
+            const tieCount = Math.round(curve.getLength() / 9);
+            for (let tie = 1; tie < tieCount; tie += 1) {
+                const point = curve.getPointAt(tie / tieCount);
+                const direction = curve.getTangentAt(tie / tieCount);
+                railways.lineBetween(point.x - direction.y * 4, point.y + direction.x * 4, point.x + direction.y * 4, point.y - direction.x * 4);
+            }
+        }
+    }
+
+    addCity(city) {
+        const region = this.cityMap.regions[city.region];
+        this.scene.add.circle(city.x, city.y, 8, region.color).setStrokeStyle(2.5, this.ink);
+        this.scene.add.circle(city.x, city.y, 2.5, 0xecdcb0);
+        const offset = this.labelOffsets[city.label];
+        const style = { ...new TextStyles().make(14, this.inkText), fontStyle: 'bold', stroke: this.paper, strokeThickness: 4 };
+        this.scene.add.text(city.x + offset.x, city.y + offset.y, city.name, style).setOrigin(offset.originX, 0.5);
+        const zone = this.scene.add.zone(city.x, city.y, 36, 36).setInteractive({ useHandCursor: true });
+        zone.on('pointerdown', () => this.callbacks.onCity(city.key));
+        zone.on('pointerover', () => this.callbacks.onHover(city.key));
+        zone.on('pointerout', () => this.callbacks.onHover(null));
+    }
+
+    ring(graphics, cityKey, radius, width, color) {
+        const city = this.cityMap.find(cityKey);
+        graphics.lineStyle(width, color, 1);
+        graphics.strokeCircle(city.x, city.y, radius);
+    }
+
+    showMoves(cityKeys) {
+        this.moveRings.clear();
+        cityKeys.forEach(key => this.ring(this.moveRings, key, 15, 4, 0xfff2a8));
+    }
+
+    showState(hunt) {
+        this.darkness.setVisible(hunt.isNight());
+        this.rumourRings.clear();
+        if (hunt.rumour) {
+            this.cityMap.cities.filter(city => city.region === hunt.rumour).forEach(city => this.ring(this.rumourRings, city.key, 11, 3, 0xd8202c));
+        }
+        this.plotRing.clear();
+        if (hunt.plot) {
+            this.ring(this.plotRing, hunt.plot.city, 21, 5, 0xb04be0);
+        }
+        this.markers.forEach(marker => marker.destroy());
+        this.markers = [];
+        Object.keys(hunt.visibleVictims()).forEach(key => this.markVictim(this.cityMap.find(key)));
+        hunt.visibleGuards().forEach(key => this.markGuard(this.cityMap.find(key)));
+        for (const [key, turn] of Object.entries(hunt.sightings)) {
+            if (hunt.turn - turn <= hunt.trailMemory) {
+                this.markSighting(this.cityMap.find(key), hunt.turn - turn);
+            }
+        }
+    }
+
+    markVictim(city) {
+        this.markers.push(this.scene.add.image(city.x - 15, city.y + 13, 'teeth').setDisplaySize(24, 24));
+    }
+
+    markGuard(city) {
+        this.markers.push(this.scene.add.image(city.x - 15, city.y + 35, 'zombie').setDisplaySize(26, 26));
+    }
+
+    markSighting(city, age) {
+        const style = { ...new TextStyles().make(13, '#ffffff'), fontStyle: 'bold' };
+        this.markers.push(this.scene.add.circle(city.x + 15, city.y + 13, 9, 0x7a1020).setStrokeStyle(1.5, 0xecdcb0));
+        this.markers.push(this.scene.add.text(city.x + 15, city.y + 13, `${age}`, style).setOrigin(0.5));
+    }
+}

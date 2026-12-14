@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vampire: the map</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0a0507; color: #e2bf74; font-family: Georgia, serif;
+               display: flex; flex-direction: column; align-items: center; }
+        h1 { font-size: 18px; letter-spacing: 8px; margin: 12px 0 8px; color: #d8414a; }
+        #game canvas { display: block; border: 2px solid #4b070c; }
+        #rule-checks { margin: 10px; font-size: 14px; white-space: pre-line; }
+        #rule-checks.failed { color: #ff5a52; }
+    </style>
+</head>
+<body data-reveal-vampire="true">
+    <h1>VAMPIRE: THE MAP</h1>
+    <div id="game"></div>
+    <div id="rule-checks"></div>
+    <script src="../common/phaser.min.js"></script>
+    <script src="files/CharacterCatalog.js"></script>
+    <script src="files/ChipCatalog.js"></script>
+    <script src="files/Combatant.js"></script>
+    <script src="files/FightMatrix.js"></script>
+    <script src="files/Fight.js"></script>
+    <script src="files/VampireMind.js"></script>
+    <script src="files/HunterMind.js"></script>
+    <script src="files/FightNarrator.js"></script>
+    <script src="files/VampireBattle.js"></script>
+    <script src="files/TextStyles.js"></script>
+    <script src="files/ChipToken.js"></script>
+    <script src="files/Button.js"></script>
+    <script src="files/HealthBar.js"></script>
+    <script src="files/HunterPanel.js"></script>
+    <script src="files/HiddenHunterPanel.js"></script>
+    <script src="files/VampirePanel.js"></script>
+    <script src="files/VampirePlanPanel.js"></script>
+    <script src="files/FightScene.js"></script>
+    <script src="files/VampireFightScene.js"></script>
+    <script src="files/CityMap.js"></script>
+    <script src="files/VampireGuide.js"></script>
+    <script src="files/HunterGuide.js"></script>
+    <script src="files/Hunt.js"></script>
+    <script src="files/EncounterSetup.js"></script>
+    <script src="files/GuardFight.js"></script>
+    <script src="files/GuardMind.js"></script>
+    <script src="files/GuardNarrator.js"></script>
+    <script src="files/GuardSetup.js"></script>
+    <script src="files/MapView.js"></script>
+    <script src="files/MapToken.js"></script>
+    <script src="files/HuntPanel.js"></script>
+    <script src="files/MapScene.js"></script>
+    <script src="files/VampireMapScene.js"></script>
+    <script src="files/TitleScene.js"></script>
+    <script src="files/mapMain.js"></script>
+    <script src="test-map.js"></script>
+</body>
+</html>

@@ -6,30 +6,38 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 
 ## 1. Goal
 
-**The vampire wins** as soon as he has turned 6 cities, or if he is still alive after 10 days.
+**The vampire wins** as soon as he has turned 6 cities or all three hunters are dead, or if he is still alive after 10 days.
 
-**The hunters win** as soon as the vampire is dead. If he dies in the same clash as a hunter falls, the hunters still win.
+**The hunters win** as soon as the vampire is dead. If he dies in the same action as a hunter falls, the hunters still win.
 
 ## 2. Characters
 
 | | Hunters | Vampire |
 |---|---|---|
 | Number | 3 | 1 |
-| HP | 10, 11 and 12 | 45 |
+| HP | 10, 12 and 16 | 45 |
 | Regeneration | 1 HP | 4 HP |
 | Position | Open | Secret, kept on his own map |
 
+**The hunters** are not alike:
+
+| Hunter | HP | Chips |
+|---|---|---|
+| **Van Helsing**, a priest | 10 | The only one with crucifix and holy water. No pike or axe |
+| **Billy**, a strong boy | 16 | The only one with pike and axe. Can't shoot, so no silver bullet. Only 1 dodge. No crucifix or holy water |
+| **Lord Holmwood**, a gentleman | 12 | 2 silver bullets. No pike or axe, no crucifix or holy water |
+
 **Regeneration** happens once per day, at dawn, and is 10% of maximum HP rounded down. Anyone who fought since the previous dawn gets nothing. HP never rises above the maximum.
 
-**A hunter at 0 HP** leaves the fight and spends 6 turns in hospital in that city. The hunter then returns there with 6 HP.
+**A hunter at 0 HP is dead** and out of the game for good, whether the vampire or a zombie dealt the last blow.
 
-**A hunter in hospital or in jail** is out of play: they can't move, fight or be attacked, and don't stop the vampire from feeding in that city. They can still regenerate. **[new]**
+**A hunter in jail** is out of play: they can't move, fight or be attacked, and don't stop the vampire from feeding in that city. They can still regenerate. **[new]**
 
 ## 3. Setup
 
-1. Put the hunters in Vienna, Bucharest and Lviv.
-2. Each hunter takes the six basic chips and one weapon: knife, sword, pike or axe.
-3. The vampire takes his nine chips and secretly chooses a city at least 3 roads from every hunter.
+1. Put the hunters in Vienna, Bucharest and Lwów.
+2. Van Helsing takes his pile of 15 chips, and Billy and Lord Holmwood take 14 each (section 7).
+3. The vampire takes his pile of 16 chips and secretly chooses a city at least 3 roads from every hunter.
 
 The game starts with the first day turn.
 
@@ -62,7 +70,6 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 
 - Passing through a city has no effect. Only the city where a move ends counts.
 - Only hunters use railways, and only by day.
-- A hunter may swap their weapon for another at the end of a move in any city. **[new]**
 
 **Feeding** turns the city the vampire is in.
 
@@ -81,17 +88,23 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 
 ## 7. Fights
 
-A fight starts when a hunter and the vampire are in the same city at the end of a move. Every hunter in that city takes part. A fight lasts up to **three clashes**.
+A fight starts when a hunter and the vampire are in the same city at the end of a move. Every hunter in that city takes part. A fight lasts up to **two clashes**, and each clash has **three actions**.
 
 **Each clash:**
 
-1. Each hunter secretly chooses one chip.
-2. The vampire secretly chooses one chip and its targets.
-3. All chips are revealed together.
-4. Each hunter's chip is compared with the vampire's chip in the matrix for day or night.
-5. All HP losses happen at the same time.
+1. Each hunter secretly chooses three chips and puts them in order. They can be the same kind, if the hunter has enough copies.
+2. The vampire secretly does the same, and chooses the targets of each attack.
+3. The chips are played one action at a time: first everyone's 1st chip, then the 2nd, then the 3rd.
 
-**Every chip can be used once per fight.** All chips come back after the fight.
+**Each action:**
+
+1. Everyone's chip for this action is revealed together.
+2. Each hunter's chip is compared with the vampire's chip in the matrix for day or night.
+3. All HP losses happen at the same time.
+
+A hunter who has left the fight plays no more chips. If the vampire planned to attack someone who has left, the attack hits another hunter still in the fight, if there is one. **[new]**
+
+**Every chip can be used once per fight.** Some chips come in several copies, and each copy counts as a separate chip. All chips come back after the fight.
 
 **Targets**
 
@@ -101,35 +114,38 @@ A fight starts when a hunter and the vampire are in the same city at the end of 
 
 **The end of a fight**
 
-- A fight ends after three clashes, when the vampire escapes or dies, or when no hunters are left in it.
+- A fight ends after two clashes, when the vampire escapes or dies, or when no hunters are left in it.
 - The vampire then secretly moves 1-2 roads away, even by day.
 - A hunter who fled moves 1 road, to a city of their choice. **[new]**
 
 ### Hunter chips
 
-| Chip | Best use |
-|---|---|
-| Crucifix | Stops teeth completely |
-| Peg | Strong all round. The only chip that can kill instantly |
-| Silver bullet | Best against wolves |
-| Holy water | Best against bats and rats. Stops the vampire from escaping |
-| Dodge | Avoids most damage, deals none |
-| Escape | Leaves the fight |
-| Weapon | Best against servants (section 10) |
+| Chip | Copies | Best use |
+|---|---|---|
+| Crucifix | 1 | **Van Helsing only.** Stops teeth completely |
+| Peg | 1 | Strong all round. The only chip that can kill instantly |
+| Silver bullet | 1, Lord Holmwood 2 | **Not for Billy.** Best against wolves |
+| Holy water | 1 | **Van Helsing only.** Best against bats and rats. Stops the vampire from escaping |
+| Dodge | 3, Billy 1 | Avoids most damage, deals none |
+| Escape | 1 | Leaves the fight |
+| Knife | 4 | Hits a dodging vampire |
+| Sword | 3 | Good against wolves and rats. Best against servants (section 10) |
+| Pike | 2 | **Billy only.** Reaches past servants |
+| Axe | 2 | **Billy only.** Hits hard, but leaves the hunter open |
 
 ### Vampire chips
 
-| Chip | Targets | Special effect |
-|---|---|---|
-| Strength | 1 | By day, the peg may kill him instantly |
-| Claw | 1 | None |
-| Teeth | 1 | He regains 2 HP if the target loses HP |
-| Wolves | 2 | None |
-| Rats | 2 | A target who loses HP misses their next regeneration |
-| Bats | All | None |
-| Fog | All | Night only. If he plays escape in the next clash, it can't be blocked |
-| Dodge | None | None |
-| Escape | None | Leaves the fight |
+| Chip | Copies | Targets | Special effect |
+|---|---|---|---|
+| Strength | 1 | 1 | By day, the peg may kill him instantly |
+| Claw | 4 | 1 | None |
+| Teeth | 3 | 1 | He regains 2 HP if the target loses HP |
+| Wolves | 1 | 2 | None |
+| Rats | 1 | 2 | A target who loses HP misses their next regeneration |
+| Bats | 1 | All | None |
+| Fog | 1 | All | Night only. If he plays escape in the next action, it can't be blocked |
+| Dodge | 3 | None | None |
+| Escape | 1 | None | Leaves the fight |
 
 ### Instant kill
 
@@ -182,22 +198,23 @@ The vampire earns **1 plot point for each city he turns**. Spending points doesn
 
 | Plot | Cost | Effect |
 |---|---|---|
-| **False trail** | 1 | The vampire names a city 4-6 roads from one hunter. That hunter must travel there by the shortest way and as fast as possible. They are free again on arrival, or if a fight starts |
+| **False trail** | 1 | The vampire names a city 4-6 roads from one hunter. That hunter must travel there by the shortest way and as fast as possible, using railways where they help. They are free again on arrival, or if a fight starts |
 | **Corrupt mayor** | 2 | One hunter is arrested in the city they are in, for 4 turns. The vampire must have visited that city earlier in the game |
 
 - Only one plot can run at a time.
+- A new plot can start no sooner than 12 turns after the previous one started. **[new]**
 - The same hunter can't be the victim of two plots in a row.
-- Another hunter who ends a move in the prisoner's city frees them.
+- Another hunter who arrives in the prisoner's city frees them. A hunter who was already there must leave and come back. The freed hunter can move from the next turn. **[new]**
 
 ## 10. Servants
 
-After every 5th turn the vampire gains a zombie with **2 HP**. He can have at most **3** at once, and gains none while he has 3. A new zombie joins him wherever he is. **[new]**
+After every 5th turn the vampire gains a zombie with **2 HP**. He can have at most **3** at once, guards included, and gains none while he has 3. A new zombie joins him wherever he is. **[new]**
 
-Each zombie either travels with the vampire or guards a city. He can leave a zombie behind as a guard when he leaves a city. Guards stay secret until a hunter ends a move there. **[new]**
+Each zombie either travels with the vampire or guards a city. He can leave a zombie behind as a guard when he leaves a city. There can be one guard per city. Guards stay secret until a hunter ends a move there. If the vampire returns to a guarded city, the guard joins him again. **[new]**
 
-**Protecting the vampire.** In each clash, each zombie with him blocks one hunter of his choice. That hunter's chip works against the zombie instead of the vampire. The vampire's own attack still hits his targets as usual. Zombies with him deal no damage. **[new]**
+**Protecting the vampire.** In each clash, each zombie with him blocks one hunter of his choice. He places his zombies openly, before chips are chosen. Until the zombie is destroyed, that hunter's chips work against it instead of the vampire. The vampire's own attack still hits his targets as usual. Zombies with him deal no damage. **[new]**
 
-**Guarding a city.** A hunter who ends a move in a guarded city must fight the zombie for up to three clashes. It deals 1 damage per clash to one hunter there, unless that hunter plays dodge. If it survives, it stays. **[new]**
+**Guarding a city.** A hunter who ends a move in a guarded city must fight the zombie for one clash of three actions. It deals 1 damage per action to one hunter there, unless that hunter plays dodge, crucifix or escape. The fight ends as soon as it is destroyed. If it survives, it stays. **[new]**
 
 | Hunter's chip | Effect on a zombie |
 |---|---|
@@ -219,7 +236,7 @@ Each zombie either travels with the vampire or guards a city. He can leave a zom
 | **Black Sea** | Ploiești, Bucharest, Craiova, Galați, Iași, Constanța, Varna, Odessa |
 | **Balkans** | Belgrade, Novi Sad, Niš, Sofia, Plovdiv, Skopje, Sarajevo, Zagreb |
 | **Danube** | Budapest, Debrecen, Szeged, Pécs, Bratislava, Vienna, Graz, Brno |
-| **North** | Prague, Kraków, Przemyśl, Lviv, Ternopil, Chernivtsi, Uzhhorod, Košice |
+| **North** | Praha, Kraków, Przemyśl, Lwów, Tarnopol, Chernivtsi, Uzhhorod, Košice |
 
 ### Roads
 
@@ -252,16 +269,16 @@ Each road is listed once and works both ways.
 | Zagreb | Pécs, Graz |
 | Budapest | Szeged, Debrecen, Pécs, Bratislava, Košice |
 | Debrecen | Uzhhorod, Szeged |
-| Vienna | Bratislava, Graz, Brno, Prague |
+| Vienna | Bratislava, Graz, Brno, Praha |
 | Bratislava | Brno |
 | Graz | Pécs |
-| Brno | Prague, Kraków |
-| Prague | Kraków |
+| Brno | Praha, Kraków |
+| Praha | Kraków |
 | Kraków | Košice, Przemyśl |
-| Przemyśl | Lviv, Košice |
-| Lviv | Ternopil, Uzhhorod |
+| Przemyśl | Lwów, Košice |
+| Lwów | Tarnopol, Uzhhorod |
 | Uzhhorod | Košice |
-| Ternopil | Chernivtsi, Odessa |
+| Tarnopol | Chernivtsi, Odessa |
 
 ### Railways
 
@@ -276,35 +293,43 @@ Each line joins two cities and counts as one day move.
 | Cluj | Brașov |
 | Brașov | Bucharest |
 | Bucharest | Iași |
-| Iași | Lviv |
-| Lviv | Kraków |
+| Iași | Lwów |
+| Lwów | Kraków |
 
 ## 12. Still to decide
 
-1. **Who plays:** people on both sides, or one player against a computer. The secret map and chips make sharing one screen difficult.
-2. **The other two hunters:** their names, and who has 10, 11 and 12 HP.
-3. **Special abilities** for each hunter, if any.
-4. **0 HP at night:** the vampire dies at 0 HP at any time. He could instead flee with 1 HP at night, so that only daytime fights can finish him.
+1. **Two players:** one person can now lead all three hunters or be the vampire, against the computer. People on both sides would need two screens.
+2. **0 HP at night:** the vampire dies at 0 HP at any time. He could instead flee with 1 HP at night, so that only daytime fights can finish him.
 
 ## 13. Balance notes
 
 These numbers come from rough simulations with simple computer players. Treat them as a guide, not a forecast.
 
-**Average HP lost in a full fight**, without servants, weapons or escapes:
+**Average HP lost in a full fight of six actions**, if nobody escapes and there are no servants. The vampire's loss is before healing:
 
 | Fight | Vampire loses | Hunters lose in total |
 |---|---|---|
-| Night, 1 hunter | 4.3 | 6.2 |
-| Night, 3 hunters | 16.7 | 9.3 |
-| Day, 1 hunter | 4.3 | 3.9 |
-| Day, 3 hunters | 14.2 | 4.0 |
+| Night, Van Helsing alone | 6.0, heals 5.0 | 9.5 |
+| Night, Billy alone | 8.7, heals 6.0 | 14.0 |
+| Night, Lord Holmwood alone | 5.0, heals 6.0 | 11.0 |
+| Night, all 3 hunters | 27.6, heals 5.7 | 18.2 |
+| Night, Billy and Lord Holmwood | 17.1, heals 6.0 | 16.6 |
+| Day, Van Helsing alone | 8.2, heals 5.0 | 6.7 |
+| Day, Billy alone | 12.3, heals 6.0 | 9.3 |
+| Day, Lord Holmwood alone | 8.0, heals 6.0 | 7.5 |
+| Day, all 3 hunters | 31.1, heals 3.8 | 8.8 |
 
-**Whole games:** hunters won 46-49% against a cautious vampire, and 76% against one who recklessly ambushes lone hunters. Servants were included in a simplified form. Plots, weapons and escapes were not, and neither were the rules marked [new].
+**Whole games**, with permanent death, plots and guards (400 simulated games each):
 
-**If the hunters win too often:** give rumours only every second dawn.
+| How the hunters move | Hunters win | Vampire wins |
+|---|---|---|
+| Split by day, together by night | 2% | 98% |
+| Always together | 67% | 33% |
 
-**If the vampire wins too often:** allow 2 servants instead of 3, shorten the arrest to 3 turns, or let hunters sense him from 1 road away. The last one is strong.
+The simulated hunters track the vampire perfectly, so real players should win less often. The wait between plots matters a lot: with 9 turns instead of 12, hunters who stay together win 56%, and with 6 turns 35%. With a goal of 8 cities instead of 6, hunters who stay together win 81%. Guards were simplified, and nobody used the escape chip.
 
-**Watch in playtests:** rats are his favourite attack by day, and the knife and axe are rarely worth playing against him at night.
+**If the hunters win too often:** give rumours only every second dawn, or let the vampire plot again after 9 turns instead of 12.
 
-**For a first playtest**, leave out plots until the fights and the chase work well.
+**If the vampire wins too often:** allow 2 servants instead of 3, or let hunters sense him from 1 road away. The last one is strong.
+
+**Watch in playtests:** hunters who travel alone usually die, so staying together may be the only good plan. Also, three copies of teeth heal him a lot against a lone hunter, and Van Helsing and Lord Holmwood do best alone by playing all three dodges.
