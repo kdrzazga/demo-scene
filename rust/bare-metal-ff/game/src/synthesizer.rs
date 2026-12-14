@@ -12,6 +12,10 @@ pub enum Effect {
     EggCaught,
     EggBroken,
     BasketEmptied,
+    MonsterJumps,
+    FruitEaten,
+    MonsterHurt,
+    LevelCleared,
 }
 
 struct Recipe {
@@ -82,6 +86,38 @@ impl Effect {
                 noise_level: 0,
                 noise_smoothing: 1,
             },
+            Effect::MonsterJumps => Recipe {
+                milliseconds: 150,
+                first_hertz: 300,
+                last_hertz: 720,
+                tone_level: 2200,
+                noise_level: 0,
+                noise_smoothing: 1,
+            },
+            Effect::FruitEaten => Recipe {
+                milliseconds: 130,
+                first_hertz: 560,
+                last_hertz: 1120,
+                tone_level: 3200,
+                noise_level: 900,
+                noise_smoothing: 1,
+            },
+            Effect::MonsterHurt => Recipe {
+                milliseconds: 420,
+                first_hertz: 520,
+                last_hertz: 60,
+                tone_level: 3400,
+                noise_level: 9000,
+                noise_smoothing: 4,
+            },
+            Effect::LevelCleared => Recipe {
+                milliseconds: 900,
+                first_hertz: 420,
+                last_hertz: 1680,
+                tone_level: 3600,
+                noise_level: 0,
+                noise_smoothing: 1,
+            },
         }
     }
 
@@ -94,6 +130,13 @@ impl Effect {
             Effect::EggCaught => &[1200, 1500, 1900, 2400],
             Effect::EggBroken => &[900, 500, 760, 420, 600, 340, 460, 280],
             Effect::BasketEmptied => &[800, 800, 800, 1000, 1000, 1000, 1200, 1200, 1200, 1600, 1600, 1600, 1600, 1600],
+            Effect::MonsterJumps => &[500, 600, 700, 850, 1000],
+            Effect::FruitEaten => &[1100, 1400, 1700, 2200],
+            Effect::MonsterHurt => &[1200, 700, 1000, 560, 820, 460, 640, 380, 500, 300, 380, 240],
+            Effect::LevelCleared => &[
+                800, 800, 800, 800, 1000, 1000, 1000, 1000, 1200, 1200, 1200, 1200, 1600, 1600, 1600, 1600, 1200, 1200,
+                1200, 1600, 1600, 1600, 1600, 1600, 1600, 1600,
+            ],
         };
         steps.get(tick).copied()
     }

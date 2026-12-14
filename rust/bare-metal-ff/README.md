@@ -41,6 +41,22 @@ drawing is in `game/src/chicken_coop_view.rs`. The C64 version is in `demo-scene
 
 Keys: Left/Right move, Up/Down basket overhead/low, Enter start, S switches HD audio / PC speaker, Esc menu.
 
+## Fruit Monster
+
+Original platform game, ported from `demo-scene/commodore64/games/fruit-moster`. Rules and the five levels are in the
+`fruitmonster` crate (no UEFI, tested with `cargo test -p fruitmonster`, including a check that every fruit can be reached),
+drawing is in `game/src/fruit_monster_view.rs`, pictures in `game/src/fruit_monster_art.rs`.
+
+- Eat all the fruit to finish a level: banana 3 points, cherries 4, apple 5. Five levels: garden, cave, Egypt, Arctic, space.
+- Creatures and pits cost one of three lives. The monster blinks and is safe for 2 seconds after a start.
+- Hold jump to jump higher. Gravity is lower in space.
+
+Keys: Left/Right or A/D walk, Up, W, Space or Shift jump, Down or S drop off a platform, Enter start,
+M switches HD audio / PC speaker, Esc menu.
+
+The firmware reports key presses but not releases, so `game/src/keyboard.rs` reads the PS/2 controller and USB boot keyboards
+directly (decoding in the `heldkeys` crate, `cargo test -p heldkeys`). When neither answers, it guesses held keys from key repeat.
+
 ## Cold Boots
 
 Original mouse-controlled squad game. Rules and the three missions are in the `coldboots` crate (no UEFI, tested with

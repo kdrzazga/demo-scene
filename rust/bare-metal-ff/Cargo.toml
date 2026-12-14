@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["blackout", "coldboots", "game", "chickencoop", "xtask"]
-default-members = ["xtask"]
+members = ["blackout", "coldboots", "game", "chickencoop", "fruitmonster", "heldkeys", "xtask"]
+default-members = ["blackout", "coldboots", "game", "chickencoop", "fruitmonster", "heldkeys", "xtask"]
 
 [profile.release]
 opt-level = 3

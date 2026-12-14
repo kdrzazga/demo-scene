@@ -5,8 +5,18 @@
 
 #if CRACKED
 .var music = LoadSid("Variation.sid")
+.const TRACK_STOP = $fe
+.const TRACK_LOOP = $ff
+.var trackEnds = List().add($16a7, $16ae, $16bf).lock()
+.var loopedMusic = List()
+.for (var i = 0; i < music.size; i++) .eval loopedMusic.add(music.getData(i) & $ff)
+.for (var voice = 0; voice < trackEnds.size(); voice++) {
+    .var trackEnd = trackEnds.get(voice) - music.location
+    .errorif loopedMusic.get(trackEnd) != TRACK_STOP, "the tune has no stop marker here"
+    .eval loopedMusic.set(trackEnd, TRACK_LOOP)
+}
 * = music.location "Music"
-    .fill music.size, music.getData(i)
+    .fill loopedMusic.size(), loopedMusic.get(i)
 * = music.location + music.size "Code"
 #else
 * = $0810 "Code"

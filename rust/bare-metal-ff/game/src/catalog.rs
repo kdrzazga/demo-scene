@@ -1,11 +1,15 @@
 use blackout::{Blackout, Direction, TICKS_PER_SECOND};
 use coldboots::{Campaign, Noise, Orders, Stage};
 use chickencoop::{Phase, ChickenCoop};
+use fruitmonster::{Controls, FruitMonster};
+use heldkeys::{Action, HeldKeys};
 use uefi::proto::console::text::{Key, ScanCode};
 
 use crate::blackout_view::BlackoutView;
 use crate::cold_boots_view::ColdBootsView;
 use crate::console::Console;
+use crate::fruit_monster_view::FruitMonsterView;
+use crate::keyboard::Keyboard;
 use crate::mouse::{Mouse, PointerPosition};
 use crate::chicken_coop_view::ChickenCoopView;
 use crate::scene::Scene;
@@ -38,6 +42,11 @@ pub static CATALOG: &[CatalogEntry] = &[
         title: "Chicken Coop",
         description: "Five hens, one basket. Catch the painted eggs, hold the basket overhead for double points, leave the rotten ones and carry every full basket to the cart.",
         launch: play_chicken_coop,
+    },
+    CatalogEntry {
+        title: "Fruit Monster",
+        description: "A hungry little dragon eats bananas, cherries and apples on five levels: garden, cave, Egypt, the Arctic and outer space. Jump over everything that moves.",
+        launch: play_fruit_monster,
     },
 ];
 
@@ -249,4 +258,71 @@ fn play_chicken_coop(console: &mut Console) {
         sound.refresh(due_ticks);
         console.present();
     }
+}
+
+fn play_fruit_monster(console: &mut Console) {
+    let ticks_per_second = fruitmonster::TICKS_PER_SECOND;
+    let ticks_before_proceeding = 30;
+    let mut game = FruitMonster::new();
+    let view = FruitMonsterView::new();
+    let mut sound = Sound::enable();
+    let mut keyboard = Keyboard::open();
+    let mut previously_held = HeldKeys::default();
+    let mut ticks_in_phase = 0;
+    let mut simulated_ticks = console.elapsed_ticks(ticks_per_second);
+    loop {
+        let due_ticks = console.elapsed_ticks(ticks_per_second);
+        sound.refresh(due_ticks);
+        if simulated_ticks == due_ticks {
+            console.rest();
+            continue;
+        }
+        let held = keyboard.held_keys(console);
+        let is_new = |action| held.is_held(action) && !previously_held.is_held(action);
+        if is_new(Action::Leave) {
+            break;
+        }
+        if is_new(Action::SwitchSound) {
+            let other_output = match sound.output {
+                SoundOutput::Card => SoundOutput::Speaker,
+                SoundOutput::Speaker => SoundOutput::Card,
+            };
+            sound.choose(other_output, Effect::FruitEaten, due_ticks);
+        }
+        let controls = Controls {
+            left: held.is_held(Action::Left),
+            right: held.is_held(Action::Right),
+            jump: held.is_held(Action::Jump) || held.is_held(Action::Up),
+            drop: held.is_held(Action::Down),
+        };
+        while simulated_ticks < due_ticks {
+            let phase_before = game.phase;
+            game.update(controls);
+            simulated_ticks += 1;
+            ticks_in_phase = if game.phase == phase_before { ticks_in_phase + 1 } else { 0 };
+        }
+        if ticks_in_phase >= ticks_before_proceeding && (is_new(Action::Confirm) || is_new(Action::Jump)) {
+            let phase_before = game.phase;
+            game.proceed();
+            if game.phase != phase_before {
+                ticks_in_phase = 0;
+            }
+        }
+        for noise in game.noises.drain(..) {
+            let effect = match noise {
+                fruitmonster::Noise::Started => Effect::BasketEmptied,
+                fruitmonster::Noise::Jumped => Effect::MonsterJumps,
+                fruitmonster::Noise::Eaten => Effect::FruitEaten,
+                fruitmonster::Noise::Hurt => Effect::MonsterHurt,
+                fruitmonster::Noise::LevelDone => Effect::LevelCleared,
+            };
+            sound.play(effect, due_ticks);
+        }
+        previously_held = held;
+        view.render(&game, &sound, &mut console.canvas);
+        sound.refresh(due_ticks);
+        console.present();
+    }
+    drop(sound);
+    keyboard.wait_until_released(console);
 }
