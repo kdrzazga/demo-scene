@@ -250,6 +250,24 @@ class FightChecks {
                 this.playRandomFight(attempt % 2 === 0, attempt % 4, 1 + attempt % 3);
             }
         }));
+        this.check('computer hunters only make legal plans', !this.isRejected(() => {
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+                this.playComputerFight(attempt % 2 === 0, attempt % 4, 1 + attempt % 3);
+            }
+        }));
+    }
+
+    playComputerFight(isNight, zombieCount, hunterCount) {
+        const fight = this.newFight(isNight, zombieCount, Math.random, hunterCount);
+        const vampireMind = new VampireMind(fight, Math.random);
+        const hunterMind = new HunterMind(fight, Math.random);
+        while (!fight.outcome) {
+            vampireMind.placeZombies();
+            fight.startClash(hunterMind.planHunters(), vampireMind.planClash());
+            while (fight.clashIsRunning()) {
+                fight.playAction();
+            }
+        }
     }
 
     summary() {

@@ -1,9 +1,10 @@
 class Hunt {
-    constructor(cityMap, hunters, vampire, random) {
+    constructor(cityMap, hunters, vampire, random, humanSide = 'hunters') {
         this.cityMap = cityMap;
         this.hunters = hunters;
         this.vampire = vampire;
         this.random = random;
+        this.humanSide = humanSide;
         this.turnsPerDay = 6;
         this.dayTurns = 3;
         this.lastTurn = 60;
@@ -40,18 +41,51 @@ class Hunt {
         this.fleeingKeys = new Set();
         this.fedTonight = false;
         this.hunterCities = { 'van-helsing': 'vienna', 'billy': 'bucharest', 'holmwood': 'lwow' };
-        this.vampireCity = this.chooseLair();
-        this.visits = { [this.vampireCity]: 0 };
+        this.startCities = Object.values(this.hunterCities);
+        this.vampireCity = null;
+        this.visits = {};
+        this.chronicle = {};
+        this.lastEncounter = null;
+        this.retreatsAfterAmbush = false;
         this.guide = new VampireGuide(this);
+        this.hunterGuide = new HunterGuide(this);
+        if (this.vampireIsHuman()) {
+            this.phase = 'lair';
+        } else {
+            this.settleInLair(this.guide.chooseLair());
+        }
+    }
+
+    vampireIsHuman() {
+        return this.humanSide === 'vampire';
+    }
+
+    lairs() {
+        return this.cityMap.cities.map(city => city.key)
+            .filter(key => this.cityMap.distanceToNearest(key, this.startCities) >= this.startDistance);
+    }
+
+    submitLair(city) {
+        this.requirePhase('lair');
+        if (!this.lairs().includes(city)) {
+            throw new Error(`${city} is too close to the hunters`);
+        }
+        this.settleInLair(city);
+    }
+
+    settleInLair(city) {
+        this.vampireCity = city;
+        this.visits = { [city]: 0 };
         this.record('The hunt begins. The vampire is hiding in one of the cities.');
         this.nextTurn();
     }
 
-    chooseLair() {
-        const hunterCities = Object.values(this.hunterCities);
-        const lairs = this.cityMap.cities.map(city => city.key)
-            .filter(key => this.cityMap.distanceToNearest(key, hunterCities) >= this.startDistance);
-        return lairs[Math.floor(this.random() * lairs.length)];
+    visibleVictims() {
+        return this.vampireIsHuman() ? this.turnedCities : this.knownVictims;
+    }
+
+    visibleGuards() {
+        return this.vampireIsHuman() ? Object.keys(this.guards) : [...this.knownGuards];
     }
 
     record(text, kind = 'news') {
@@ -143,13 +177,37 @@ class Hunt {
         this.turn += 1;
         this.foughtThisTurn.clear();
         this.releasePrisoner();
+        if (this.vampireIsHuman()) {
+            this.phase = 'vampire';
+            return;
+        }
         this.startPlot(this.guide.choosePlot());
-        if (this.isNight()) {
-            this.playVampireNight();
-        } else {
-            this.phase = 'moving';
+        this.playVampireTurn(this.isNight() ? this.guide.chooseNightAction() : null);
+    }
+
+    submitVampireTurn(action) {
+        this.requirePhase('vampire');
+        this.playVampireTurn(this.isNight() ? action : null);
+    }
+
+    playVampireTurn(action) {
+        this.phase = 'moving';
+        if (action) {
+            this.playVampireNight(action);
         }
         this.visits[this.vampireCity] = this.turn;
+        this.letHuntersAct();
+    }
+
+    letHuntersAct() {
+        if (!this.vampireIsHuman()) {
+            return;
+        }
+        if (this.phase === 'moving') {
+            this.submitMoves(this.hunterGuide.chooseMoves());
+        } else if (this.phase === 'fleeing') {
+            this.submitFlight(this.hunterGuide.chooseFlight());
+        }
     }
 
     findHunter(key) {
@@ -210,9 +268,7 @@ class Hunt {
         return this.isNight() && !this.fedTonight && !(this.vampireCity in this.turnedCities) && this.huntersIn(this.vampireCity).length === 0;
     }
 
-    playVampireNight() {
-        this.phase = 'moving';
-        const action = this.guide.chooseNightAction();
+    playVampireNight(action = this.guide.chooseNightAction()) {
         if (action.feeds) {
             this.feed();
             return;
@@ -288,6 +344,9 @@ class Hunt {
         this.encounter = { kind: 'guard', city: city, hunters: hunters, isAmbush: false };
         hunters.forEach(hunter => this.endLure(hunter));
         this.record(`A zombie guards ${this.cityName(city)}! ${hunters.map(hunter => hunter.name).join(' and ')} must fight it.`, 'danger');
+        if (this.vampireIsHuman()) {
+            this.finishFight(this.hunterGuide.fightGuard());
+        }
     }
 
     moveHunters(movers, destinations) {
@@ -336,6 +395,7 @@ class Hunt {
         this.encounter = { kind: 'vampire', city: this.vampireCity, hunters: this.huntersIn(this.vampireCity), isAmbush: isAmbush };
         this.encounter.hunters.forEach(hunter => this.endLure(hunter));
         this.sightings[this.vampireCity] = this.turn;
+        this.lastEncounter = { city: this.vampireCity, turn: this.turn };
         const names = this.encounter.hunters.map(hunter => hunter.name).join(' and ');
         const city = this.cityName(this.vampireCity);
         this.record(isAmbush ? `The vampire attacks ${names} in ${city}!` : `${names} found the vampire in ${city}!`, 'danger');
@@ -369,6 +429,7 @@ class Hunt {
         this.fleeingKeys = new Set(fled.map(hunter => hunter.key));
         if (fled.length > 0) {
             this.phase = 'fleeing';
+            this.letHuntersAct();
         } else {
             this.settleFight();
         }
@@ -400,18 +461,41 @@ class Hunt {
             this.resolveMeetings();
             return;
         }
-        this.vampireCity = this.guide.chooseRetreat();
+        this.retreatsAfterAmbush = isAmbush;
+        if (this.vampireIsHuman()) {
+            this.phase = 'retreating';
+        } else {
+            this.retreatTo(this.guide.chooseRetreat());
+        }
+    }
+
+    retreatOptions() {
+        return this.cityMap.citiesWithin(this.vampireCity, 2).filter(city => city !== this.vampireCity && this.huntersIn(city).length === 0);
+    }
+
+    submitRetreat(city) {
+        this.requirePhase('retreating');
+        if (!this.retreatOptions().includes(city)) {
+            throw new Error(`The vampire cannot retreat to ${city}`);
+        }
+        this.retreatTo(city);
+    }
+
+    retreatTo(city) {
+        this.vampireCity = city;
         this.takeGuardBack();
         this.visits[this.vampireCity] = this.turn;
         this.record('The vampire slips away to a city 1 or 2 roads from there.');
-        if (isAmbush) {
+        if (this.retreatsAfterAmbush) {
             this.phase = 'moving';
+            this.letHuntersAct();
         } else {
             this.finishTurn();
         }
     }
 
     finishTurn() {
+        this.chronicle[this.turn] = { hunterCities: this.activeHunters().map(hunter => this.hunterAt(hunter)), region: null };
         if (this.turn === this.lastTurn) {
             this.finish('time-up');
             return;
@@ -451,6 +535,7 @@ class Hunt {
         this.rumour = null;
         if (this.dayNumber() % this.dawnsBetweenRumours === 0) {
             this.rumour = this.cityMap.find(this.vampireCity).region;
+            this.chronicle[this.turn].region = this.rumour;
             this.record(`Dawn. Rumours say the vampire is in ${this.cityMap.regionName(this.vampireCity)}.`, 'clue');
         }
     }

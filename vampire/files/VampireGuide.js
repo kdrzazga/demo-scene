@@ -17,6 +17,11 @@ class VampireGuide {
         this.guardChance = 0.6;
     }
 
+    chooseLair() {
+        const lairs = this.hunt.lairs();
+        return lairs[Math.floor(this.hunt.random() * lairs.length)];
+    }
+
     chooseNightAction() {
         if (this.wantsToFeed()) {
             return { feeds: true };
@@ -68,9 +73,7 @@ class VampireGuide {
     }
 
     chooseRetreat() {
-        const current = this.hunt.vampireCity;
-        const reachable = this.hunt.cityMap.citiesWithin(current, 2).filter(city => city !== current);
-        return this.pickBest(reachable.filter(city => this.hunt.huntersIn(city).length === 0));
+        return this.pickBest(this.hunt.retreatOptions());
     }
 
     pickBest(cities) {

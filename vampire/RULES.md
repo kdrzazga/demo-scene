@@ -298,7 +298,7 @@ Each line joins two cities and counts as one day move.
 
 ## 12. Still to decide
 
-1. **Who plays:** for now one player leads all three hunters and the computer plays the vampire. Two sides played by people would need two screens.
+1. **Two players:** one person can now lead all three hunters or be the vampire, against the computer. People on both sides would need two screens.
 2. **0 HP at night:** the vampire dies at 0 HP at any time. He could instead flee with 1 HP at night, so that only daytime fights can finish him.
 
 ## 13. Balance notes
@@ -319,14 +319,14 @@ These numbers come from rough simulations with simple computer players. Treat th
 | Day, Lord Holmwood alone | 8.0, heals 6.0 | 7.5 |
 | Day, all 3 hunters | 31.1, heals 3.8 | 8.8 |
 
-**Whole games**, with permanent death, plots and guards (200-300 simulated games each):
+**Whole games**, with permanent death, plots and guards (400 simulated games each):
 
 | How the hunters move | Hunters win | Vampire wins |
 |---|---|---|
-| Split by day, together by night | 6% | 94% |
-| Always together | 73% | 27% |
+| Split by day, together by night | 2% | 98% |
+| Always together | 67% | 33% |
 
-The simulated hunters track the vampire perfectly, so real players should win less often. The wait between plots matters a lot: with 9 turns instead of 12, hunters who stay together win 51%, and with 6 turns 34%. Guards were simplified, and nobody used the escape chip.
+The simulated hunters track the vampire perfectly, so real players should win less often. The wait between plots matters a lot: with 9 turns instead of 12, hunters who stay together win 56%, and with 6 turns 35%. With a goal of 8 cities instead of 6, hunters who stay together win 81%. Guards were simplified, and nobody used the escape chip.
 
 **If the hunters win too often:** give rumours only every second dawn, or let the vampire plot again after 9 turns instead of 12.
 

@@ -1,42 +1,28 @@
 class MapScene extends Phaser.Scene {
-    constructor() {
-        super('MapScene');
+    constructor(sceneName = 'MapScene') {
+        super(sceneName);
         this.styles = new TextStyles();
-        this.cityMap = new CityMap();
-        this.characterCatalog = new CharacterCatalog();
-        this.chipCatalog = new ChipCatalog();
         this.tokenSize = 38;
         this.tokenLift = 25;
         this.tokenSpacing = 27;
     }
 
-    preload() {
-        this.load.image('map', 'resources/map.png');
-        this.load.image('guard-small', 'resources/chips/zombie.png');
-        this.characterCatalog.preloadSmall(this);
-        this.characterCatalog.preloadTokens(this);
-        this.chipCatalog.preload(this);
-    }
-
     create() {
-        if (!this.registry.has('hunt')) {
-            this.registry.set('hunt', this.createHunt());
-        }
         this.hunt = this.registry.get('hunt');
+        this.cityMap = this.hunt.cityMap;
         this.mapView = new MapView(this, this.cityMap, {
             onCity: key => this.chooseCity(key),
             onHover: key => this.showHint(key)
         });
         this.tokens = this.hunt.hunters.map(hunter => ({ hunter: hunter, token: new MapToken(this, hunter.key, this.tokenSize, () => this.select(hunter)) }));
         this.vampireToken = new MapToken(this, 'vampire', this.tokenSize + 8, null);
-        this.panel = new HuntPanel(this, this.hunt, hunter => this.select(hunter), () => this.onMainButton());
+        this.panel = this.createPanel();
         this.hint = this.add.text(490, 694, '', { ...this.styles.make(16, '#ffffff'), backgroundColor: '#150a0e', padding: { x: 10, y: 4 } }).setOrigin(0.5).setDepth(8);
         this.beginPlanning(false);
     }
 
-    createHunt() {
-        const hunters = this.characterCatalog.hunters.map(profile => new Combatant(profile));
-        return new Hunt(this.cityMap, hunters, new Combatant(this.characterCatalog.vampire), Math.random);
+    createPanel() {
+        return new HuntPanel(this, this.hunt, hunter => this.select(hunter), () => this.onMainButton());
     }
 
     beginPlanning(animated) {
@@ -105,16 +91,20 @@ class MapScene extends Phaser.Scene {
 
     onMainButton() {
         if (this.hunt.phase === 'over') {
-            this.registry.set('hunt', this.createHunt());
-            this.scene.restart();
+            this.scene.start('TitleScene');
         } else if (this.hunt.phase === 'fighting') {
-            this.registry.set('fightSetup', this.hunt.encounter.kind === 'guard' ? new GuardSetup(this.hunt) : new EncounterSetup(this.hunt));
-            this.scene.start('FightScene');
+            this.startFight();
         } else {
             const submit = this.hunt.phase === 'moving' ? 'submitMoves' : 'submitFlight';
             this.hunt[submit](this.destinations);
             this.beginPlanning(true);
         }
+    }
+
+    startFight() {
+        const setup = this.hunt.encounter.kind === 'guard' ? new GuardSetup(this.hunt) : new EncounterSetup(this.hunt);
+        this.registry.set('fightSetup', setup);
+        this.scene.start(setup.fightScene());
     }
 
     showHint(cityKey) {
@@ -141,10 +131,11 @@ class MapScene extends Phaser.Scene {
 
     describeCity(cityKey) {
         const facts = [`${this.hunt.cityName(cityKey)}, ${this.cityMap.regionName(cityKey)}`];
-        if (cityKey in this.hunt.knownVictims) {
-            facts.push(`victim on turn ${this.hunt.knownVictims[cityKey]}`);
+        const victims = this.hunt.visibleVictims();
+        if (cityKey in victims) {
+            facts.push(`victim on turn ${victims[cityKey]}`);
         }
-        if (this.hunt.knownGuards.has(cityKey)) {
+        if (this.hunt.visibleGuards().includes(cityKey)) {
             facts.push('guarded by a zombie');
         }
         const age = this.hunt.turn - this.hunt.sightings[cityKey];

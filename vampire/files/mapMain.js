@@ -5,6 +5,6 @@ const vampireGame = new Phaser.Game({
     height: 720,
     backgroundColor: '#150a0e',
     render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
-    scene: [MapScene, FightScene]
+    scene: [TitleScene, MapScene, VampireMapScene, FightScene, VampireFightScene]
 });
 vampireGame.registry.set('revealVampire', document.body.dataset.revealVampire === 'true');

@@ -8,6 +8,7 @@ class FightSetup extends VampireBattle {
         this.isNight = true;
         this.zombieCount = 0;
         this.maxZombies = 3;
+        this.humanSide = 'hunters';
         this.nextScene = 'FightSetupScene';
         this.finishLabel = 'Back to preparation';
     }
@@ -24,6 +25,10 @@ class FightSetup extends VampireBattle {
         } else {
             this.fightingKeys.add(hunter.key);
         }
+    }
+
+    switchSide() {
+        this.humanSide = this.humanSide === 'hunters' ? 'vampire' : 'hunters';
     }
 
     cycleZombies() {

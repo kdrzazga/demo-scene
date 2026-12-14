@@ -39,8 +39,11 @@ class HuntPanel {
     }
 
     refresh(selectedHunter, cityOf) {
-        this.title.setText(`Day ${this.hunt.dayNumber()}, ${this.hunt.isNight() ? 'night' : 'day'}`);
-        this.subtitle.setText(`Turn ${this.hunt.turn} of ${this.hunt.lastTurn}. Victims found: ${Object.keys(this.hunt.knownVictims).length} of ${this.hunt.citiesToTurn}`);
+        const dayPart = this.hunt.isNight() ? 'night' : 'day';
+        const victimCount = Object.keys(this.hunt.visibleVictims()).length;
+        const victims = `${this.hunt.vampireIsHuman() ? 'Cities turned' : 'Victims found'}: ${victimCount} of ${this.hunt.citiesToTurn}`;
+        this.title.setText(this.hunt.turn === 0 ? 'Before the hunt' : `Day ${this.hunt.dayNumber()}, ${dayPart}`);
+        this.subtitle.setText(`Turn ${this.hunt.turn} of ${this.hunt.lastTurn}. ${victims}`);
         this.turnMarks.forEach((mark, index) => {
             const isNow = index === this.hunt.turnOfDay();
             mark.setAlpha(isNow ? 1 : 0.35).setScale(isNow ? 1.2 : 0.85);
@@ -53,8 +56,15 @@ class HuntPanel {
             card.status.setText(this.describeHunter(card.character, cityOf(card.character)));
         }
         this.vampireCard.healthBar.refresh();
-        this.vampireCard.status.setText(`Zombies: ${this.hunt.servantCount()}`);
+        this.vampireCard.status.setText(this.describeVampire());
         this.showJournal();
+    }
+
+    describeVampire() {
+        if (!this.hunt.vampireIsHuman()) {
+            return `Zombies: ${this.hunt.servantCount()}`;
+        }
+        return `Zombies: ${this.hunt.zombieCount}, guards: ${Object.keys(this.hunt.guards).length}, plot points: ${this.hunt.plotPoints()}`;
     }
 
     describeHunter(hunter, cityKey) {

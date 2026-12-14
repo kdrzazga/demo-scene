@@ -108,8 +108,8 @@ class MapView {
         }
         this.markers.forEach(marker => marker.destroy());
         this.markers = [];
-        Object.keys(hunt.knownVictims).forEach(key => this.markVictim(this.cityMap.find(key)));
-        hunt.knownGuards.forEach(key => this.markGuard(this.cityMap.find(key)));
+        Object.keys(hunt.visibleVictims()).forEach(key => this.markVictim(this.cityMap.find(key)));
+        hunt.visibleGuards().forEach(key => this.markGuard(this.cityMap.find(key)));
         for (const [key, turn] of Object.entries(hunt.sightings)) {
             if (hunt.turn - turn <= hunt.trailMemory) {
                 this.markSighting(this.cityMap.find(key), hunt.turn - turn);

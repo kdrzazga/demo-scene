@@ -1,6 +1,6 @@
 class FightScene extends Phaser.Scene {
-    constructor() {
-        super('FightScene');
+    constructor(sceneName = 'FightScene') {
+        super(sceneName);
         this.styles = new TextStyles();
         this.panelCenters = { 1: [640], 2: [380, 900], 3: [220, 640, 1060] };
         this.pauseAfterReveal = 350;
@@ -11,22 +11,26 @@ class FightScene extends Phaser.Scene {
         this.setup = setup;
         const hunters = setup.fightingHunters();
         this.fight = setup.createFight(Math.random);
-        this.vampireMind = setup.createMind(this.fight, Math.random);
+        this.mind = setup.createMind(this.fight, Math.random);
         this.narrator = setup.createNarrator(hunters);
         this.paintBackdrop(setup.isNight);
         this.title = this.add.text(24, 18, '', this.styles.make(22, this.styles.gold));
         this.story = this.add.text(24, 54, '', { ...this.styles.make(15), lineSpacing: 5, wordWrap: { width: 480 } });
         this.hint = this.add.text(640, 702, '', this.styles.make(15)).setOrigin(0.5);
         this.mainButton = new Button(this, 640, 662, 280, '', () => this.onMainButton());
-        const callbacks = {
+        this.callbacks = {
             onHint: chip => this.showHint(chip),
             onPopup: (x, y, text, color) => this.showPopup(x, y, text, color),
             onChoose: () => this.refreshButton()
         };
-        this.vampirePanel = new VampirePanel(this, this.fight, callbacks);
-        const centers = this.panelCenters[hunters.length];
-        this.hunterPanels = hunters.map((hunter, index) => new HunterPanel(this, hunter, centers[index], this.fight, callbacks));
+        this.createPanels(hunters);
         this.beginClash();
+    }
+
+    createPanels(hunters) {
+        const centers = this.panelCenters[hunters.length];
+        this.vampirePanel = new VampirePanel(this, this.fight, this.callbacks);
+        this.hunterPanels = hunters.map((hunter, index) => new HunterPanel(this, hunter, centers[index], this.fight, this.callbacks));
     }
 
     paintBackdrop(isNight) {
@@ -40,8 +44,8 @@ class FightScene extends Phaser.Scene {
 
     beginClash() {
         this.step = 'choosing';
-        this.vampireMind.placeZombies();
-        this.vampirePlan = this.vampireMind.planClash();
+        this.mind.placeZombies();
+        this.vampirePlan = this.mind.planClash();
         this.title.setText(`${this.clashTitle()}, ${this.fight.isNight ? 'night' : 'day'}`);
         this.story.setText(`${this.narrator.opening}\nChoose three chips for each hunter, in the order you want to play them.\nClick a chip in a slot to take it back.`);
         this.vampirePanel.beginClash();

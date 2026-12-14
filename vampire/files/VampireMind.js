@@ -28,12 +28,20 @@ class VampireMind {
 
     chooseAction(plannedChips, previousChip) {
         const options = this.listOptions().filter(option => this.copiesAfter(plannedChips, option.chip) > 0);
+        const escapeValue = this.valueOfEscape(options, previousChip, plannedChips.length);
+        return this.pick(options, this.rehearse(options, escapeValue, previousChip).weights);
+    }
+
+    valueOfEscape(options, previousChip, plannedCount) {
         const fightingOptions = options.filter(option => option.chip !== 'vampire-escape');
         const expectedPerAction = this.rehearse(fightingOptions, 0, previousChip).value;
-        const laterActions = this.fight.actionsLeft() - plannedChips.length - 1;
+        const laterActions = this.fight.actionsLeft() - plannedCount - 1;
         const health = this.fight.vampire.hp / this.fight.vampire.maxHp;
-        const escapeValue = -expectedPerAction * laterActions - this.pride * health;
-        return this.pick(options, this.rehearse(options, escapeValue, previousChip).weights);
+        return -expectedPerAction * laterActions - this.pride * health;
+    }
+
+    hunterChips(hunter) {
+        return this.fight.availableChips(hunter);
     }
 
     copiesAfter(plannedChips, chip) {
@@ -60,16 +68,19 @@ class VampireMind {
 
     rehearse(options, escapeValue, previousChip) {
         const hunters = this.fight.activeHunters();
-        const payoffs = hunters.map(hunter => this.fight.availableChips(hunter)
+        const chips = hunters.map(hunter => this.hunterChips(hunter));
+        const payoffs = hunters.map((hunter, hunterIndex) => chips[hunterIndex]
             .map(chip => options.map(option => this.payoff(hunter, chip, option, escapeValue, previousChip))));
         const optionTotals = options.map(() => 0);
         const chipTotals = payoffs.map(rows => rows.map(() => 0));
         const weights = options.map(() => 0);
+        const chipWeights = payoffs.map(rows => rows.map(() => 0));
         const bonus = options.map(option => option.chip === 'vampire-escape' ? escapeValue : 0);
         let total = 0;
         for (let round = 0; round < this.rehearsals; round += 1) {
             payoffs.forEach((rows, hunterIndex) => {
                 const chipIndex = this.indexOfLowest(chipTotals[hunterIndex]);
+                chipWeights[hunterIndex][chipIndex] += 1;
                 rows[chipIndex].forEach((value, optionIndex) => { optionTotals[optionIndex] += value; });
             });
             const combined = optionTotals.map((value, index) => value + bonus[index] * (round + 1));
@@ -80,7 +91,7 @@ class VampireMind {
                 rows.forEach((row, chipIndex) => { chipTotals[hunterIndex][chipIndex] += row[bestOption]; });
             });
         }
-        return { weights, value: total };
+        return { weights, value: total, chips, chipWeights };
     }
 
     payoff(hunter, hunterChip, option, escapeValue, previousChip) {

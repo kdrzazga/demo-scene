@@ -17,9 +17,17 @@ class MapChecks {
         }
     }
 
-    newHunt(random = Math.random) {
+    newHunt(humanSide = 'hunters') {
         const characters = new CharacterCatalog();
-        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), random);
+        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide);
+    }
+
+    vampireHuntAt(turn, city) {
+        const hunt = this.newHunt('vampire');
+        hunt.submitLair('skopje');
+        hunt.turn = turn;
+        hunt.vampireCity = city;
+        return hunt;
     }
 
     huntAt(turn, vampireCity) {
@@ -51,6 +59,8 @@ class MapChecks {
         this.checkDawn();
         this.checkEndings();
         this.checkWholeHunts();
+        this.checkHumanVampire();
+        this.checkComputerHunters();
     }
 
     checkMap() {
@@ -295,9 +305,7 @@ class MapChecks {
             } else if (hunt.encounter.kind === 'guard') {
                 hunt.finishFight(this.playGuardFight(hunt, (fight, hunter) => this.randomPlan(fight, hunter)));
             } else {
-                hunt.encounter.hunters.forEach(hunter => hunter.changeHp(-Math.floor(Math.random() * 5)));
-                hunt.vampire.changeHp(-Math.floor(Math.random() * 7));
-                hunt.finishFight(this.fakeFight(hunt, hunt.encounter.hunters.filter(hunter => hunter.isAlive() && Math.random() < 0.7)));
+                this.finishRandomFight(hunt);
             }
         }
         return hunt.turn;
@@ -309,6 +317,86 @@ class MapChecks {
                 this.playRandomHunt();
             }
         }));
+    }
+
+    checkHumanVampire() {
+        let hunt = this.newHunt('vampire');
+        this.check('a human vampire chooses his lair', hunt.phase === 'lair' && this.isRejected(() => hunt.submitLair('brno')));
+        hunt.submitLair('skopje');
+        this.check('then it is his turn', hunt.phase === 'vampire' && hunt.turn === 1 && hunt.vampireCity === 'skopje');
+        hunt.submitVampireTurn({ feeds: false, city: 'nis' });
+        this.check('a human vampire must sleep by day', hunt.vampireCity === 'skopje' && hunt.turn === 2);
+
+        hunt = this.vampireHuntAt(4, 'skopje');
+        hunt.submitVampireTurn({ feeds: true });
+        this.check('a human vampire can feed by night', hunt.turnedCities.skopje === 4 && hunt.phase === 'vampire' && hunt.turn === 5);
+
+        hunt = this.vampireHuntAt(4, 'skopje');
+        const billy = hunt.hunters[1];
+        hunt.hunterCities.billy = 'nis';
+        hunt.submitVampireTurn({ feeds: false, city: 'nis', leavesGuard: false });
+        this.check('a human vampire can attack a hunter', hunt.phase === 'fighting' && hunt.encounter.isAmbush);
+        hunt.finishFight(this.fakeFight(hunt, [billy]));
+        this.check('after a fight he chooses where to flee', hunt.phase === 'retreating' && this.isRejected(() => hunt.submitRetreat('nis')));
+        hunt.submitRetreat('sofia');
+        this.check('then the other hunters move', hunt.vampireCity === 'sofia' && hunt.phase === 'vampire' && hunt.turn === 5);
+
+        hunt = this.vampireHuntAt(2, 'skopje');
+        hunt.guards = { brno: 2 };
+        hunt.hunterGuide.chooseMoves = () => ({ 'van-helsing': 'brno' });
+        hunt.submitVampireTurn(null);
+        this.check('computer hunters fight guards by themselves', hunt.servantCount() === 0 && hunt.hunters[0].hp === 9 && hunt.phase === 'vampire');
+    }
+
+    checkComputerHunters() {
+        let hunt = this.vampireHuntAt(2, 'skopje');
+        hunt.chronicle = {};
+        hunt.sightings = { skopje: 1 };
+        this.check('hunters know a sleeping vampire has not moved', hunt.hunterGuide.estimateOdds().skopje === 1);
+        hunt.turn = 4;
+        const odds = hunt.hunterGuide.estimateOdds();
+        const nearby = this.cityMap.citiesWithin('skopje', 2);
+        this.check('by night they search up to 2 roads around', Object.keys(odds).every(city => nearby.includes(city)) && odds.skopje < 1);
+        hunt.chronicle = { 3: { hunterCities: [], region: 'black-sea' } };
+        hunt.sightings = {};
+        hunt.turn = 3;
+        this.check('a rumour narrows their search', Object.keys(hunt.hunterGuide.estimateOdds()).every(city => this.cityMap.find(city).region === 'black-sea'));
+        hunt = this.vampireHuntAt(2, 'skopje');
+        const before = JSON.stringify(hunt.hunterGuide.estimateOdds());
+        hunt.vampireCity = 'sarajevo';
+        this.check('they do not peek at where he really is', JSON.stringify(hunt.hunterGuide.estimateOdds()) === before);
+        this.check('30 hunts by computer hunters finish without breaking a rule', !this.isRejected(() => {
+            for (let attempt = 0; attempt < 30; attempt += 1) {
+                this.playRandomVampire();
+            }
+        }));
+    }
+
+    pickRandom(items) {
+        return items[Math.floor(Math.random() * items.length)];
+    }
+
+    playRandomVampire() {
+        const hunt = this.newHunt('vampire');
+        hunt.submitLair(this.pickRandom(hunt.lairs()));
+        while (hunt.phase !== 'over') {
+            if (hunt.phase === 'vampire') {
+                hunt.startPlot(hunt.guide.choosePlot());
+                const feeds = hunt.vampireCanFeed() && Math.random() < 0.5;
+                const city = hunt.isNight() ? this.pickRandom(hunt.vampireMoves()) : null;
+                hunt.submitVampireTurn({ feeds: feeds, city: city, leavesGuard: hunt.canLeaveGuard() });
+            } else if (hunt.phase === 'retreating') {
+                hunt.submitRetreat(this.pickRandom(hunt.retreatOptions()));
+            } else {
+                this.finishRandomFight(hunt);
+            }
+        }
+    }
+
+    finishRandomFight(hunt) {
+        hunt.encounter.hunters.forEach(hunter => hunter.changeHp(-Math.floor(Math.random() * 5)));
+        hunt.vampire.changeHp(-Math.floor(Math.random() * 7));
+        hunt.finishFight(this.fakeFight(hunt, hunt.encounter.hunters.filter(hunter => hunter.isAlive() && Math.random() < 0.7)));
     }
 
     summary() {

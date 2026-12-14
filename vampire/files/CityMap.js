@@ -102,6 +102,8 @@ class CityMap {
             'budapest-cluj': 20, 'belgrade-sofia': -30, 'sofia-varna': 20, 'cluj-brasov': 30,
             'brasov-bucharest': 60, 'bucharest-iasi': 40, 'iasi-lwow': -90, 'lwow-krakow': 50
         };
+        this.roadDistancesFrom = {};
+        this.dayMoveDistancesFrom = {};
         this.citiesByKey = Object.fromEntries(this.cities.map(city => [city.key, city]));
         this.roadNeighbours = this.collectNeighbours(this.roads);
         this.railNeighbours = this.collectNeighbours(this.railways);
@@ -132,11 +134,21 @@ class CityMap {
     }
 
     roadDistances(from) {
+        this.roadDistancesFrom[from] = this.roadDistancesFrom[from] || this.countSteps(from, key => this.roadNeighbours[key]);
+        return this.roadDistancesFrom[from];
+    }
+
+    dayMoveDistances(from) {
+        this.dayMoveDistancesFrom[from] = this.dayMoveDistancesFrom[from] || this.countSteps(from, key => this.hunterMoves(key, false));
+        return this.dayMoveDistancesFrom[from];
+    }
+
+    countSteps(from, findNeighbours) {
         const distances = { [from]: 0 };
         const queue = [from];
         while (queue.length > 0) {
             const current = queue.shift();
-            for (const next of this.roadNeighbours[current]) {
+            for (const next of findNeighbours(current)) {
                 if (!(next in distances)) {
                     distances[next] = distances[current] + 1;
                     queue.push(next);

@@ -5,5 +5,5 @@ new Phaser.Game({
     height: 720,
     backgroundColor: '#150a0e',
     render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
-    scene: [FightSetupScene, FightScene]
+    scene: [FightSetupScene, FightScene, VampireFightScene]
 });

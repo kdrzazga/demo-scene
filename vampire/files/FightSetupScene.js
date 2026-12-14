@@ -25,11 +25,16 @@ class FightSetupScene extends Phaser.Scene {
         this.add.text(640, 588, 'Choose who fights, day or night, and how many zombies protect the vampire.', this.styles.make(16)).setOrigin(0.5);
         this.setup.hunters.forEach((hunter, index) => this.addHunter(hunter, this.firstHunterX + index * this.hunterSpacing));
         this.addVampire();
-        new Button(this, 480, 660, 260, 'Restore all HP', () => {
+        new Button(this, 340, 660, 260, 'Restore all HP', () => {
             this.setup.restoreAll();
             this.refresh();
         });
-        const startButton = new Button(this, 800, 660, 260, 'Start the fight', () => this.scene.start('FightScene'));
+        const sideButton = new Button(this, 640, 660, 260, '', () => {
+            this.setup.switchSide();
+            this.refresh();
+        });
+        this.refreshers.push(() => sideButton.setLabel(`You play: the ${this.setup.humanSide}`));
+        const startButton = new Button(this, 940, 660, 260, 'Start the fight', () => this.scene.start(this.setup.fightScene()));
         this.refreshers.push(() => startButton.setEnabled(this.setup.canStart()));
         this.refresh();
     }
