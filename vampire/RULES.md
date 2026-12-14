@@ -8,7 +8,7 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 
 **The vampire wins** as soon as he has turned 6 cities, or if he is still alive after 10 days.
 
-**The hunters win** as soon as the vampire is dead. If he dies in the same clash as a hunter falls, the hunters still win.
+**The hunters win** as soon as the vampire is dead. If he dies in the same action as a hunter falls, the hunters still win.
 
 ## 2. Characters
 
@@ -28,8 +28,8 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 ## 3. Setup
 
 1. Put the hunters in Vienna, Bucharest and Lviv.
-2. Each hunter takes the six basic chips and one weapon: knife, sword, pike or axe.
-3. The vampire takes his nine chips and secretly chooses a city at least 3 roads from every hunter.
+2. Each hunter takes a full pile of 19 chips (section 7).
+3. The vampire takes his pile of 16 chips and secretly chooses a city at least 3 roads from every hunter.
 
 The game starts with the first day turn.
 
@@ -62,7 +62,6 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 
 - Passing through a city has no effect. Only the city where a move ends counts.
 - Only hunters use railways, and only by day.
-- A hunter may swap their weapon for another at the end of a move in any city. **[new]**
 
 **Feeding** turns the city the vampire is in.
 
@@ -81,17 +80,23 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 
 ## 7. Fights
 
-A fight starts when a hunter and the vampire are in the same city at the end of a move. Every hunter in that city takes part. A fight lasts up to **three clashes**.
+A fight starts when a hunter and the vampire are in the same city at the end of a move. Every hunter in that city takes part. A fight lasts up to **two clashes**, and each clash has **three actions**.
 
 **Each clash:**
 
-1. Each hunter secretly chooses one chip.
-2. The vampire secretly chooses one chip and its targets.
-3. All chips are revealed together.
-4. Each hunter's chip is compared with the vampire's chip in the matrix for day or night.
-5. All HP losses happen at the same time.
+1. Each hunter secretly chooses three chips and puts them in order. They can be the same kind, if the hunter has enough copies.
+2. The vampire secretly does the same, and chooses the targets of each attack.
+3. The chips are played one action at a time: first everyone's 1st chip, then the 2nd, then the 3rd.
 
-**Every chip can be used once per fight.** All chips come back after the fight.
+**Each action:**
+
+1. Everyone's chip for this action is revealed together.
+2. Each hunter's chip is compared with the vampire's chip in the matrix for day or night.
+3. All HP losses happen at the same time.
+
+A hunter who has left the fight plays no more chips. If the vampire planned to attack someone who has left, the attack hits another hunter still in the fight, if there is one. **[new]**
+
+**Every chip can be used once per fight.** Some chips come in several copies, and each copy counts as a separate chip. All chips come back after the fight.
 
 **Targets**
 
@@ -101,35 +106,38 @@ A fight starts when a hunter and the vampire are in the same city at the end of 
 
 **The end of a fight**
 
-- A fight ends after three clashes, when the vampire escapes or dies, or when no hunters are left in it.
+- A fight ends after two clashes, when the vampire escapes or dies, or when no hunters are left in it.
 - The vampire then secretly moves 1-2 roads away, even by day.
 - A hunter who fled moves 1 road, to a city of their choice. **[new]**
 
 ### Hunter chips
 
-| Chip | Best use |
-|---|---|
-| Crucifix | Stops teeth completely |
-| Peg | Strong all round. The only chip that can kill instantly |
-| Silver bullet | Best against wolves |
-| Holy water | Best against bats and rats. Stops the vampire from escaping |
-| Dodge | Avoids most damage, deals none |
-| Escape | Leaves the fight |
-| Weapon | Best against servants (section 10) |
+| Chip | Copies | Best use |
+|---|---|---|
+| Crucifix | 1 | Stops teeth completely |
+| Peg | 1 | Strong all round. The only chip that can kill instantly |
+| Silver bullet | 1 | Best against wolves |
+| Holy water | 1 | Best against bats and rats. Stops the vampire from escaping |
+| Dodge | 3 | Avoids most damage, deals none |
+| Escape | 1 | Leaves the fight |
+| Knife | 4 | Hits a dodging vampire |
+| Sword | 3 | Good against wolves and rats. Best against servants (section 10) |
+| Pike | 2 | Reaches past servants |
+| Axe | 2 | Hits hard, but leaves the hunter open |
 
 ### Vampire chips
 
-| Chip | Targets | Special effect |
-|---|---|---|
-| Strength | 1 | By day, the peg may kill him instantly |
-| Claw | 1 | None |
-| Teeth | 1 | He regains 2 HP if the target loses HP |
-| Wolves | 2 | None |
-| Rats | 2 | A target who loses HP misses their next regeneration |
-| Bats | All | None |
-| Fog | All | Night only. If he plays escape in the next clash, it can't be blocked |
-| Dodge | None | None |
-| Escape | None | Leaves the fight |
+| Chip | Copies | Targets | Special effect |
+|---|---|---|---|
+| Strength | 1 | 1 | By day, the peg may kill him instantly |
+| Claw | 4 | 1 | None |
+| Teeth | 3 | 1 | He regains 2 HP if the target loses HP |
+| Wolves | 1 | 2 | None |
+| Rats | 1 | 2 | A target who loses HP misses their next regeneration |
+| Bats | 1 | All | None |
+| Fog | 1 | All | Night only. If he plays escape in the next action, it can't be blocked |
+| Dodge | 3 | None | None |
+| Escape | 1 | None | Leaves the fight |
 
 ### Instant kill
 
@@ -195,9 +203,9 @@ After every 5th turn the vampire gains a zombie with **2 HP**. He can have at mo
 
 Each zombie either travels with the vampire or guards a city. He can leave a zombie behind as a guard when he leaves a city. Guards stay secret until a hunter ends a move there. **[new]**
 
-**Protecting the vampire.** In each clash, each zombie with him blocks one hunter of his choice. That hunter's chip works against the zombie instead of the vampire. The vampire's own attack still hits his targets as usual. Zombies with him deal no damage. **[new]**
+**Protecting the vampire.** In each clash, each zombie with him blocks one hunter of his choice. He places his zombies openly, before chips are chosen. Until the zombie is destroyed, that hunter's chips work against it instead of the vampire. The vampire's own attack still hits his targets as usual. Zombies with him deal no damage. **[new]**
 
-**Guarding a city.** A hunter who ends a move in a guarded city must fight the zombie for up to three clashes. It deals 1 damage per clash to one hunter there, unless that hunter plays dodge. If it survives, it stays. **[new]**
+**Guarding a city.** A hunter who ends a move in a guarded city must fight the zombie for one clash of three actions. It deals 1 damage per action to one hunter there, unless that hunter plays dodge. If it survives, it stays. **[new]**
 
 | Hunter's chip | Effect on a zombie |
 |---|---|
@@ -290,21 +298,21 @@ Each line joins two cities and counts as one day move.
 
 These numbers come from rough simulations with simple computer players. Treat them as a guide, not a forecast.
 
-**Average HP lost in a full fight**, without servants, weapons or escapes:
+**Average HP lost in a full fight of six actions**, if nobody escapes and there are no servants. The vampire's loss is before healing:
 
 | Fight | Vampire loses | Hunters lose in total |
 |---|---|---|
-| Night, 1 hunter | 4.3 | 6.2 |
-| Night, 3 hunters | 16.7 | 9.3 |
-| Day, 1 hunter | 4.3 | 3.9 |
-| Day, 3 hunters | 14.2 | 4.0 |
+| Night, 1 hunter | 6.2, heals 5.0 | 9.4 |
+| Night, 3 hunters | 26.7, heals 3.4 | 14.8 |
+| Day, 1 hunter | 8.2, heals 5.0 | 6.7 |
+| Day, 3 hunters | 30.8, heals 1.2 | 8.4 |
 
-**Whole games:** hunters won 46-49% against a cautious vampire, and 76% against one who recklessly ambushes lone hunters. Servants were included in a simplified form. Plots, weapons and escapes were not, and neither were the rules marked [new].
+**Whole games:** hunters won 46-49% against a cautious vampire, and 76% against one who recklessly ambushes lone hunters. These games used the old, shorter fights of three actions, so they need a new simulation. Servants were included in a simplified form. Plots, weapons and escapes were not, and neither were the rules marked [new].
 
 **If the hunters win too often:** give rumours only every second dawn.
 
 **If the vampire wins too often:** allow 2 servants instead of 3, shorten the arrest to 3 turns, or let hunters sense him from 1 road away. The last one is strong.
 
-**Watch in playtests:** rats are his favourite attack by day, and the knife and axe are rarely worth playing against him at night.
+**Watch in playtests:** three copies of teeth heal him a lot against a lone hunter, and a lone hunter does best by playing all three dodges.
 
 **For a first playtest**, leave out plots until the fights and the chase work well.

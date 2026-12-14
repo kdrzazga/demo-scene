@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vampire: the fight</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0a0507; color: #e2bf74; font-family: Georgia, serif;
+               display: flex; flex-direction: column; align-items: center; }
+        h1 { font-size: 18px; letter-spacing: 8px; margin: 12px 0 8px; color: #d8414a; }
+        #game canvas { display: block; border: 2px solid #4b070c; }
+        #rule-checks { margin: 10px; font-size: 14px; white-space: pre-line; }
+        #rule-checks.failed { color: #ff5a52; }
+    </style>
+</head>
+<body>
+    <h1>VAMPIRE: THE FIGHT</h1>
+    <div id="game"></div>
+    <div id="rule-checks"></div>
+    <script src="../common/phaser.min.js"></script>
+    <script src="files/CharacterCatalog.js"></script>
+    <script src="files/ChipCatalog.js"></script>
+    <script src="files/Combatant.js"></script>
+    <script src="files/FightMatrix.js"></script>
+    <script src="files/Fight.js"></script>
+    <script src="files/VampireMind.js"></script>
+    <script src="files/FightNarrator.js"></script>
+    <script src="files/FightSetup.js"></script>
+    <script src="files/TextStyles.js"></script>
+    <script src="files/ChipToken.js"></script>
+    <script src="files/Button.js"></script>
+    <script src="files/HealthBar.js"></script>
+    <script src="files/HunterPanel.js"></script>
+    <script src="files/VampirePanel.js"></script>
+    <script src="files/FightSetupScene.js"></script>
+    <script src="files/FightScene.js"></script>
+    <script src="files/fightMain.js"></script>
+    <script src="test-fight.js"></script>
+</body>
+</html>
