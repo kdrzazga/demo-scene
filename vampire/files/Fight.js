@@ -20,7 +20,7 @@ class Fight {
         this.presentKeys = new Set(hunters.map(hunter => hunter.key));
         this.chipsLeft = {};
         for (const hunter of hunters) {
-            this.chipsLeft[hunter.key] = this.fullPile([...this.chipCatalog.hunterChips, ...this.chipCatalog.weaponChips]);
+            this.chipsLeft[hunter.key] = this.fullPile(this.chipCatalog.chipsFor(hunter));
         }
         this.chipsLeft[vampire.key] = this.fullPile(this.chipCatalog.vampireChips.filter(chip => isNight || chip.key !== 'fog'));
         this.zombies = Array.from({ length: zombieCount }, () => ({ hp: this.zombieMaxHp, blockedKey: null }));

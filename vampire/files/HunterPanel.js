@@ -130,7 +130,7 @@ class HunterPanel {
             this.callbacks.onPopup(this.portraitX, 470, `-${result.hunterLoss}`, this.styles.red);
         }
         if (result.knockedOut) {
-            this.status.setText('Fallen');
+            this.status.setText('Dead').setColor(this.styles.red);
         } else if (result.fled) {
             this.status.setText('Got away').setColor(this.styles.green);
         } else if (this.hunter.infected) {

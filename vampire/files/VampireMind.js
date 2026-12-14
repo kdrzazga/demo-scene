@@ -3,7 +3,7 @@ class VampireMind {
         this.fight = fight;
         this.random = random;
         this.rehearsals = 800;
-        this.hunterTeamHp = 33;
+        this.hunterTeamHp = 38;
         this.knockOutValue = 0.15;
         this.infectionValue = 0.015;
         this.pride = 0.3;

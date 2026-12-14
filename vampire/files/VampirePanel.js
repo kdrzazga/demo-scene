@@ -11,10 +11,11 @@ class VampirePanel {
         this.slotSpacing = 76;
         this.slotY = 112;
         this.flipDuration = 180;
-        scene.add.image(this.x, 112, `${fight.vampire.key}-small`).setDisplaySize(160, 200);
+        const portrait = scene.add.image(this.x, 112, `${fight.vampire.key}-small`);
+        portrait.setScale(Math.min(160 / portrait.width, 200 / portrait.height));
         this.healthBar = new HealthBar(scene, this.x, 232, 200, fight.vampire);
         this.slots = Array.from({ length: fight.actionsPerClash }, (unused, index) => this.addSlot(index));
-        scene.add.text(1094, 26, "Vampire's chips", this.styles.make(16, this.styles.gold)).setOrigin(0.5);
+        scene.add.text(1094, 26, `${fight.vampire.name}: chips`, this.styles.make(16, this.styles.gold)).setOrigin(0.5);
         this.chipTokens = fight.chipKinds(fight.vampire).map((key, index) => this.addChip(key, index));
     }
 

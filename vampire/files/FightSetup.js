@@ -1,5 +1,6 @@
-class FightSetup {
+class FightSetup extends VampireBattle {
     constructor() {
+        super();
         const characters = new CharacterCatalog();
         this.hunters = characters.hunters.map(profile => new Combatant(profile));
         this.vampire = new Combatant(characters.vampire);
@@ -7,7 +8,11 @@ class FightSetup {
         this.isNight = true;
         this.zombieCount = 0;
         this.maxZombies = 3;
+        this.nextScene = 'FightSetupScene';
+        this.finishLabel = 'Back to preparation';
     }
+
+    finish() {}
 
     fightingHunters() {
         return this.hunters.filter(hunter => hunter.isAlive() && this.fightingKeys.has(hunter.key));

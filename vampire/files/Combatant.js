@@ -3,6 +3,7 @@ class Combatant {
         this.key = profile.key;
         this.name = profile.name;
         this.maxHp = profile.maxHp;
+        this.chipCopies = profile.chipCopies;
         this.hp = profile.maxHp;
         this.infected = false;
     }

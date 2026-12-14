@@ -56,7 +56,7 @@ class FightSetupScene extends Phaser.Scene {
             const fights = this.setup.fightingHunters().includes(hunter);
             portrait.setAlpha(fights ? 1 : 0.35);
             button.setEnabled(hunter.isAlive());
-            button.setLabel(hunter.isAlive() ? (fights ? 'Fights' : 'Stays away') : 'In hospital');
+            button.setLabel(hunter.isAlive() ? (fights ? 'Fights' : 'Stays away') : 'Dead');
         });
     }
 

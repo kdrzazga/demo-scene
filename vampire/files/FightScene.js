@@ -8,10 +8,11 @@ class FightScene extends Phaser.Scene {
 
     create() {
         const setup = this.registry.get('fightSetup');
+        this.setup = setup;
         const hunters = setup.fightingHunters();
-        this.fight = new Fight(hunters, setup.vampire, setup.isNight, setup.zombieCount, Math.random);
-        this.vampireMind = new VampireMind(this.fight, Math.random);
-        this.narrator = new FightNarrator(hunters);
+        this.fight = setup.createFight(Math.random);
+        this.vampireMind = setup.createMind(this.fight, Math.random);
+        this.narrator = setup.createNarrator(hunters);
         this.paintBackdrop(setup.isNight);
         this.title = this.add.text(24, 18, '', this.styles.make(22, this.styles.gold));
         this.story = this.add.text(24, 54, '', { ...this.styles.make(15), lineSpacing: 5, wordWrap: { width: 480 } });
@@ -42,7 +43,7 @@ class FightScene extends Phaser.Scene {
         this.vampireMind.placeZombies();
         this.vampirePlan = this.vampireMind.planClash();
         this.title.setText(`${this.clashTitle()}, ${this.fight.isNight ? 'night' : 'day'}`);
-        this.story.setText('The vampire has chosen his three chips.\nChoose three chips for each hunter, in the order you want to play them.\nClick a chip in a slot to take it back.');
+        this.story.setText(`${this.narrator.opening}\nChoose three chips for each hunter, in the order you want to play them.\nClick a chip in a slot to take it back.`);
         this.vampirePanel.beginClash();
         this.hunterPanels.forEach(panel => panel.beginClash());
         this.refreshButton();
@@ -69,7 +70,8 @@ class FightScene extends Phaser.Scene {
         } else if (this.step === 'reading') {
             this.beginClash();
         } else if (this.step === 'finished') {
-            this.scene.start('FightSetupScene');
+            this.setup.finish(this.fight);
+            this.scene.start(this.setup.nextScene);
         }
     }
 
@@ -105,7 +107,7 @@ class FightScene extends Phaser.Scene {
 
     nextStepLabel(report) {
         if (report.outcome) {
-            return 'Back to preparation';
+            return this.setup.finishLabel;
         }
         return this.fight.clashIsRunning() ? 'Next action' : 'Next clash';
     }

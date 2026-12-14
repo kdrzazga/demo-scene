@@ -2,6 +2,7 @@ class FightNarrator {
     constructor(hunters) {
         this.hunters = hunters;
         this.chipCatalog = new ChipCatalog();
+        this.opening = 'The vampire has chosen his three chips.';
         this.outcomes = {
             'vampire-killed': 'THE VAMPIRE IS DEAD',
             'vampire-escaped': 'THE VAMPIRE ESCAPED',
@@ -45,7 +46,7 @@ class FightNarrator {
             parts.push('infected');
         }
         if (result.knockedOut) {
-            parts.push('falls');
+            parts.push('is dead');
         } else if (result.fled) {
             parts.push('gets away');
         } else if (result.fleeBlocked) {

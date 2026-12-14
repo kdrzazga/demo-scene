@@ -223,68 +223,97 @@ def van_helsing():
     portrait.finish('van-helsing')
 
 
-def library_shelves(p):
-    for shelf in (96, 206, 316, 426):
-        x = 16
-        while x < 470:
-            width, height = p.random.integers(9, 20), p.random.integers(58, 84)
-            if p.random.random() < 0.8:
-                tint = ['#5a1f1a', '#22382f', '#5e4822', '#2b2a44', '#3d2416'][p.random.integers(5)]
-                p.shape_fill([(x, shelf - height), (x + width - 1, shelf - height), (x + width - 1, shelf), (x, shelf)], tint, 0.7, 0.9)
-                p.stroke([(x + 1, shelf - height + 12), (x + width - 2, shelf - height + 12)], 1.5, 1.5, '#c99d4f', 0.4, 0.6)
-            else:
-                middle = x + width / 2
-                p.shape_fill(ellipse(middle, shelf - 17, width / 2, 17), '#86b29b', 0.5, 1)
-                p.shape_fill([(middle - 3, shelf - 45), (middle + 3, shelf - 45), (middle + 3, shelf - 28), (middle - 3, shelf - 28)], '#86b29b', 0.5, 1)
-            x += width
-        p.stroke([(0, shelf + 4), (480, shelf + 4)], 8, 8, '#1b0e07', 0.9, 0.8)
+def forge(p):
+    for row, y in enumerate(range(0, 600, 34)):
+        for x in range(-40 if row % 2 else -5, 480, 70):
+            tint = ['#5a3424', '#4a2a1e', '#66402c', '#3f2419'][p.random.integers(4)]
+            p.shape_fill([(x + 2, y + 2), (x + 67, y + 2), (x + 67, y + 31), (x + 2, y + 31)], tint, 0.55, 1.2)
+    p.shape_fill(ellipse(70, 380, 150, 170), '#ff7a1e', 0.6, 40, mode='screen')
+    hearth = [(0, 440), (0, 290), (50, 262), (104, 290), (118, 440)]
+    p.shape_fill(hearth, '#1a0905', 0.9, 2)
+    for x, height, width in ((14, 92, 15), (36, 124, 18), (60, 106, 17), (84, 84, 14)):
+        for share, color in ((1, '#e2430f'), (0.7, '#ff9a24'), (0.4, '#fff0a0')):
+            flame = [(x - width * share, 436), (x - width * 0.8 * share, 436 - height * 0.45 * share), (x + 4 * share, 436 - height * share),
+                     (x + width * 0.9 * share, 436 - height * 0.4 * share), (x + width * share, 436)]
+            p.shape_fill(smooth(flame, True), color, 0.9, 1.6)
+    for x, y, size in ((396, 96, 34), (436, 190, 30)):
+        shoe = [(x + np.cos(t) * size * 0.8, y + np.sin(t) * size) for t in np.linspace(0.65 * np.pi, 2.35 * np.pi, 24)]
+        p.shape_fill(ribbon(np.array(shoe) + 3, 9, 9, 14), '#000000', 0.5, 3)
+        p.shape_fill(ribbon(shoe, 9, 9, 14), '#6d6a69', 1, 0.6)
+        p.shape_fill(ribbon(np.array(shoe) - 1.6, 1, 1, 3), '#c9b8a4', 0.5, 1)
+    for _ in range(60):
+        x, y = p.random.uniform(0, 260), p.random.uniform(90, 400)
+        p.shape_fill(ellipse(x, y, 1.3, 1.3), '#ffc45c', p.random.uniform(0.3, 0.9), 0.4)
 
 
-def seward():
-    portrait = Portrait(23, '#eabf9d', '#85503a', jaw=56, chin=394, cheek=70, hollow=0.26)
+def work_shirt(portrait):
     p = portrait.painter
-    portrait.backdrop('#8a5a2b', '#140b08', (90, 190), 400)
-    library_shelves(p)
-    p.image[:] = p.image * 0.65 + p.radial('#ffc065', '#140a06', (70, 180), 400) * 0.3
-    p.shape_fill(ellipse(60, 190, 70, 70), '#ffcf7c', 0.5, 28, mode='screen')
-    portrait.torso('#3b424d', '#0d0f13')
-    portrait.neck()
-    portrait.shirt_and_lapels('#464e5a', '#12151a', '#5c2a2a')
-    portrait.wing_collar()
-    tie = p.mask([(240, 440), (206, 428), (203, 458), (240, 448), (277, 458), (274, 428)])
-    p.emboss(tie, p.linear('#8b2f35', '#33090d', (205, 430), (278, 455)), 0.6, 3, 0.4)
-    p.emboss(p.mask(ellipse(240, 444, 7, 8)), '#7c262c', 0.6, 2, 0.3)
+    half = [(CENTER, 420), (304, 426), (352, 440), (420, 462), (462, 506), (486, 620), (CENTER, 620)]
+    outline = smooth(mirror(half, CENTER), True)
+    p.shape_fill(outline, '#000000', 0.6, 14)
+    area = p.mask(outline)
+    p.paint(area, p.linear('#d8ccb0', '#6f6450', (70, 450), (420, 560)))
+    for x in range(10, 480, 17):
+        p.stroke([(x, 420), (x + (x - CENTER) * 0.06, 620)], 1.6, 1.6, '#7b8aa0', 0.4, 0.8, area)
+    p.shape_fill([(310, 420), (500, 420), (500, 620), (340, 620)], '#000000', 0.42, 26, area)
+    for side, fold in both_sides([(150, 470), (128, 530), (136, 610)]):
+        p.stroke(fold, 2, 3, '#2a2014', 0.5, 4, area, 8)
+    throat = smooth([(182, 340), (176, 410), (160, 440), (240, 520), (320, 440), (304, 410), (298, 340)])
+    skin = p.mask(throat)
+    p.paint(skin, p.linear(portrait.skin_light, portrait.skin_dark, (180, 400), (300, 415)))
+    p.shape_fill(ellipse(250, 398, 84, 40), portrait.shadow, 0.7, 12, skin)
+    for _, tendon in both_sides([(44, 400), (30, 432), (8, 458)]):
+        p.stroke(tendon, 2, 1, portrait.shadow, 0.45, 3, skin, 6)
+    for side, collar in both_sides([(66, 410), (96, 440), (62, 492), (2, 522), (34, 470)]):
+        p.shape_fill(collar, '#000000', 0.5, 5)
+        p.shape_fill(collar, p.linear('#efe4c9', '#8a7c62', (160, 430), (320, 470)))
+        p.stroke([collar[1], collar[2], collar[3]], 1, 1, '#4a3d2a', 0.6, 0.6)
+    p.stroke([(240, 522), (240, 620)], 1.6, 1.6, '#4a3d2a', 0.7, 0.8)
+    for y in (544, 584):
+        p.emboss(p.mask(ellipse(240, y, 5, 5)), '#e8dcc0', 0.8, 1.2, 0.4, 0.8)
+    for side in (-1, 1):
+        brace = [(CENTER + side * 122, 440), (CENTER + side * 108, 520), (CENTER + side * 100, 622)]
+        p.shape_fill(ribbon(smooth(brace), 27, 27), '#000000', 0.5, 5, area)
+        p.shape_fill(ribbon(smooth(brace), 25, 25), p.linear('#8a4a22', '#3a1c0c', (110, 450), (370, 560)), 1, 0.5, area)
+        for offset in (-9, 9):
+            p.stroke([(x + offset, y) for x, y in brace], 1, 1, '#d8a468', 0.6, 0.4, area)
+
+
+def billy():
+    portrait = Portrait(29, '#f2c39c', '#96583c', jaw=84, chin=402, cheek=93, hollow=0.08)
+    p = portrait.painter
+    portrait.backdrop('#6a3820', '#140906', (110, 330), 430)
+    forge(p)
+    work_shirt(portrait)
     portrait.ears()
     portrait.head()
-    portrait.eyes('#6d5233')
-    portrait.mouth('#97493d', 24)
-    brown = ['#2c1a10', '#4b2e1b', '#1a0e08', '#6b4529']
-    portrait.brows(brown, 7, 2, 0, 5)
-    portrait.moustache(brown, 34, 9, 0, 10)
-    for side, sideburn in both_sides([(71, 224), (59, 250), (60, 300), (50, 340), (61, 338), (71, 290)]):
-        p.shape_fill(smooth(sideburn, True), '#2c1a10', 0.8, 2.4, portrait.face)
-        p.strands([(CENTER + side * 69, 226), (CENTER + side * 66, 270), (CENTER + side * 62, 306)],
-                  [(CENTER + side * 63, 268), (CENTER + side * 58, 312), (CENTER + side * 49, 342)], 260, brown, 1.3, 2, 2)
-    hair = smooth([(166, 250), (158, 200), (166, 146), (200, 108), (250, 96), (296, 112), (318, 150), (322, 200), (314, 250),
-                   (306, 208), (296, 176), (262, 160), (214, 156), (190, 178), (176, 206)], True)
+    for side in (-1, 1):
+        p.shape_fill(ellipse(CENTER + side * 60, 304, 24, 17), '#e0705a', 0.34, 9, portrait.face)
+        p.stroke([(CENTER + side * 86, 318), (CENTER + side * 74, 352), (CENTER + side * 46, 384)], 2, 2, portrait.shadow, 0.3, 4, portrait.face, 7)
+        for _ in range(34):
+            x, y = CENTER + side * p.random.normal(46, 14), p.random.normal(296, 8)
+            p.shape_fill(ellipse(x, y, 1.5, 1.3), '#9a5630', p.random.uniform(0.3, 0.75), 0.4, portrait.face)
+    for _ in range(14):
+        p.shape_fill(ellipse(p.random.normal(240, 9), p.random.normal(292, 8), 1.4, 1.2), '#9a5630', 0.5, 0.4, portrait.face)
+    p.stroke([(233, 386), (240, 382), (247, 386)], 1, 1, portrait.shadow, 0.5, 1.6, portrait.face, 3)
+    portrait.eyes('#4d7fa8', squint=1.08)
+    portrait.mouth('#b4604e', 32, -3)
+    ginger = ['#8a4a1c', '#b56a2c', '#6a3412', '#d68c44']
+    portrait.brows(ginger, 9, 1, -2, 4)
+    scar = [(296, 216), (303, 232), (306, 250)]
+    p.stroke(scar, 0.8, 0.8, '#ffdcc2', 0.75, 0.5, portrait.face, 2.2)
+    hair = smooth([(146, 246), (136, 196), (148, 140), (182, 104), (214, 98), (246, 84), (286, 96), (320, 118), (342, 164), (341, 214), (334, 248),
+                   (328, 208), (314, 184), (296, 196), (276, 168), (254, 188), (232, 164), (210, 190), (188, 168), (166, 200), (154, 216)], True)
     p.shape_fill(hair, '#000000', 0.5, 6)
     area = p.mask(hair, blur=0.8)
-    p.paint(area, p.linear('#4b2e1b', '#140a05', (170, 120), (320, 190)))
-    p.strands([(204, 112), (204, 130), (206, 156)], [(250, 98), (322, 150), (312, 220)], 900, brown, 1.7, 8, 3, 0.8)
-    p.strands([(204, 112), (203, 130), (206, 156)], [(178, 128), (160, 180), (170, 230)], 500, brown + ['#8a5d38'], 1.7, 6, 3, 0.8)
-    p.stroke([(202, 108), (205, 130), (210, 157)], 1.4, 2, '#c99a78', 0.6, 0.8)
-    p.stroke([(220, 118), (262, 116), (300, 150)], 2, 2, '#b98756', 0.4, 5, area, 12)
-    for side in (-1, 1):
-        x = CENTER + side * 35
-        rim = (p.mask(ellipse(x, 260, 25, 23)) - p.mask(ellipse(x, 260, 22.6, 20.6))).clip(0, 1)
-        p.paint(p.soften(np.roll(rim, 8, 0), 1.2), '#000000', 0.4)
-        p.shape_fill(ellipse(x, 260, 23, 21), '#cfe6f0', 0.09)
-        p.shape_fill([(x - 14, 248), (x - 4, 242), (x - 10, 272), (x - 17, 268)], '#ffffff', 0.18, 2)
-        p.paint(rim, p.linear('#ffe3a0', '#7c561f', (x - 20, 240), (x + 20, 280)))
-        p.stroke([(x + side * 24, 256), (CENTER + side * 73, 252)], 2.2, 2, '#b8893c')
-    p.stroke([(229, 258), (240, 251), (251, 258)], 2.2, 2.2, '#d9ab58')
-    p.stroke([(222, 520), (236, 560), (300, 590)], 1.4, 1.4, '#e2bf74', 0.9)
-    portrait.finish('seward')
+    p.paint(area, p.linear('#a75f26', '#43200c', (170, 110), (330, 200)))
+    p.strands([(176, 158), (206, 132), (244, 124), (282, 132), (312, 160)], [(142, 152), (174, 102), (240, 80), (306, 104), (346, 160)], 900, ginger, 2, 6, 4, 0.85)
+    p.strands([(176, 150), (190, 136), (196, 150)], [(138, 190), (148, 226), (160, 206)], 420, ginger, 2, 6, 4, 0.85)
+    p.strands([(300, 138), (312, 150), (306, 160)], [(346, 186), (338, 228), (324, 208)], 420, ginger, 2, 6, 4, 0.85)
+    for center, tip in zip((188, 206, 226, 246, 266, 286, 302), ((164, 200), (190, 196), (218, 182), (242, 196), (272, 182), (296, 198), (318, 204))):
+        p.strands([(center - 16, 130), (center, 112), (center + 16, 130)], [(tip[0] - 7, tip[1] - 9), tip, (tip[0] + 7, tip[1] - 9)], 210, ginger, 2, 9, 4, 0.85)
+    p.stroke([(176, 120), (206, 108), (244, 104)], 3, 3, '#ffc884', 0.4, 6, area, 14)
+    portrait.finish('billy')
 
 
 def holmwood():
@@ -440,5 +469,5 @@ def vampire():
 
 
 if __name__ == '__main__':
-    for draw_portrait in (van_helsing, seward, holmwood, vampire):
+    for draw_portrait in (van_helsing, billy, holmwood, vampire):
         draw_portrait()
