@@ -15,28 +15,34 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 | | Hunters | Vampire |
 |---|---|---|
 | Number | 3 | 1 |
-| HP | 10, 12 and 16 | 45 |
-| Regeneration | 1 HP | 4 HP |
-| Position | Open | Secret, kept on his own map |
+| HP | 10, 20 and 24 | 58 |
+| Healing | 1 HP every 3rd dawn, most hurt hunter only | 1 HP every 3rd dawn |
+| Position | Open, but the vampire sees only nearby hunters | Secret |
 
 **The hunters** are not alike:
 
 | Hunter | HP | Chips |
 |---|---|---|
 | **Van Helsing**, a priest | 10 | The only one with crucifix and holy water. No pike or axe |
-| **Billy**, a strong boy | 16 | The only one with pike and axe. Can't shoot, so no silver bullet. Only 1 dodge. No crucifix or holy water |
-| **Lord Holmwood**, a gentleman | 12 | 2 silver bullets. No pike or axe, no crucifix or holy water |
+| **Zdenek**, a strong boy | 24 | The only one with pike and axe. Can't shoot, so no silver bullet. Only 1 dodge. No crucifix or holy water |
+| **Lord Holmwood**, a gentleman | 20 | 2 silver bullets. No pike or axe, no crucifix or holy water |
 
-**Regeneration** happens once per day, at dawn, and is 10% of maximum HP rounded down. Anyone who fought since the previous dawn gets nothing. HP never rises above the maximum.
+**Healing** is slow. **[new]**
+
+- Every 3rd day, at dawn, the **most hurt hunter** (the one missing the most HP) heals **1 HP**. Only one hunter heals.
+- Every 3rd night, at the same dawn, the **vampire** heals **1 HP**.
+- After a fight, each fighter can heal back **at most 3 HP** in total, until their next fight. Without a fight there is nothing to heal back.
+- **Nobody heals back to full HP.** Healing stops 1 HP below the maximum.
+- A hunter infected by rats can't be chosen at the next healing.
 
 **A hunter at 0 HP is dead** and out of the game for good, whether the vampire or a zombie dealt the last blow.
 
-**A hunter in jail** is out of play: they can't move, fight or be attacked, and don't stop the vampire from feeding in that city. They can still regenerate. **[new]**
+**A hunter in jail** is out of play: they can't move, fight or be attacked, and don't stop the vampire from feeding in that city. They can still heal. **[new]**
 
 ## 3. Setup
 
 1. Put the hunters in Vienna, Bucharest and Lwów.
-2. Van Helsing takes his pile of 15 chips, and Billy and Lord Holmwood take 14 each (section 7).
+2. Van Helsing takes his pile of 15 chips, and Zdenek and Lord Holmwood take 14 each (section 7).
 3. The vampire takes his pile of 16 chips and secretly chooses a city at least 3 roads from every hunter.
 
 The game starts with the first day turn.
@@ -57,7 +63,7 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 **At dawn, after the third night turn:**
 
 1. Hunters learn about victims and rumours (section 6).
-2. Everyone entitled to it regenerates.
+2. Every 3rd dawn, the most hurt hunter and the vampire heal 1 HP (section 2).
 
 **After every 5th turn** the vampire gains a servant (section 10).
 
@@ -85,6 +91,16 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 | **Victim found** | At dawn, if he fed that night | The city, and which turn he fed |
 | **Rumours** | Every dawn | Which of the 5 regions he is in |
 | **Fresh trail** | A hunter ends a move in a city where he was within the last 6 turns | How many turns ago he was last there |
+
+**Sight** depends on the time of day. **[new]**
+
+| | Day turn | Night turn |
+|---|---|---|
+| **Hunters see guard zombies** | Up to 1 road away | Not at all |
+| **The vampire sees hunters** | Up to 1 road away | Up to 3 roads away |
+
+- Hunters never see the vampire himself. They find him only through clues and fights.
+- Hunters the vampire doesn't see are hidden from him, and he can plot only against a hunter he sees.
 
 ## 7. Fights
 
@@ -124,14 +140,14 @@ A hunter who has left the fight plays no more chips. If the vampire planned to a
 |---|---|---|
 | Crucifix | 1 | **Van Helsing only.** Stops teeth completely |
 | Peg | 1 | Strong all round. The only chip that can kill instantly |
-| Silver bullet | 1, Lord Holmwood 2 | **Not for Billy.** Best against wolves |
+| Silver bullet | 1, Lord Holmwood 2 | **Not for Zdenek.** Best against wolves |
 | Holy water | 1 | **Van Helsing only.** Best against bats and rats. Stops the vampire from escaping |
-| Dodge | 3, Billy 1 | Avoids most damage, deals none |
+| Dodge | 3, Zdenek 1 | Avoids most damage, deals none |
 | Escape | 1 | Leaves the fight |
 | Knife | 4 | Hits a dodging vampire |
 | Sword | 3 | Good against wolves and rats. Best against servants (section 10) |
-| Pike | 2 | **Billy only.** Reaches past servants |
-| Axe | 2 | **Billy only.** Hits hard, but leaves the hunter open |
+| Pike | 2 | **Zdenek only.** Reaches past servants |
+| Axe | 2 | **Zdenek only.** Hits hard, but leaves the hunter open |
 
 ### Vampire chips
 
@@ -139,13 +155,22 @@ A hunter who has left the fight plays no more chips. If the vampire planned to a
 |---|---|---|---|
 | Strength | 1 | 1 | By day, the peg may kill him instantly |
 | Claw | 4 | 1 | None |
-| Teeth | 3 | 1 | He regains 2 HP if the target loses HP |
+| Teeth | 3 | 1 | If the target loses HP, he regains 2 HP and the target is bitten |
 | Wolves | 1 | 2 | None |
-| Rats | 1 | 2 | A target who loses HP misses their next regeneration |
+| Rats | 1 | 2 | A target who loses HP misses their next healing |
 | Bats | 1 | All | None |
 | Fog | 1 | All | Night only. If he plays escape in the next action, it can't be blocked |
+| Scare | 2 | 1 | Drives the target out of the fight. See below **[new]** |
 | Dodge | 3 | None | None |
 | Escape | 1 | None | Leaves the fight |
+
+### Scare
+
+Scare drives its target out of the fight. That hunter loses no HP, deals no damage that action, and moves 1 road away like a hunter who fled. The other hunters hit the vampire as if he had played claw, and lose nothing. It works only while **2 or more hunters** are in the fight: he can't plan it against a lone hunter, and it does nothing if only one is left when it is played. He has **2 scare chips in a fight**, and can scare in **3 fights per game**. A fight counts if he scared at least once in it. **[new]**
+
+### Bites
+
+Each time teeth make a hunter lose HP, that hunter is **bitten**. After the fight, a hunter bitten N times loses 1 HP at the start of each of the next N turns. Bites from different fights add up: a hunter bitten 3 times on turn X loses 1 HP on turns X+1, X+2 and X+3. If he is bitten once more on turn X+2, he loses 2 HP on turn X+3. **Van Helsing bleeds 1 turn longer**: bitten once, he loses 1 HP on each of the next 2 turns; bitten 3 times, on each of the next 4. Bleeding can kill. **[new]**
 
 ### Instant kill
 
@@ -160,16 +185,16 @@ By day, each hunter who plays the peg against strength has a **2% chance** to ki
 
 ## 8. Fight matrices
 
-Each cell shows **vampire's HP loss / hunter's HP loss**. Fog's effect on the hunters' damage is already included.
+Each cell shows **vampire's HP loss / hunter's HP loss**. Whenever they hurt him at all, the crucifix always deals 6, holy water 5 and the peg 7. The silver bullet deals 3 times the damage it used to. Fog's effect on the hunters' damage is already included.
 
 ### Night
 
 | Hunter / Vampire | Strength | Claw | Teeth | Wolves | Rats | Bats | Fog | Dodge | Escape |
 |---|---|---|---|---|---|---|---|---|---|
-| **Crucifix** | 1/4 | 2/2 | 3/0 | 1/2 | 1/1 | 1/1 | 2/0 | 0/0 | 0/0, gets away |
-| **Peg** | 4/4 | 4/3 | 3/3 | 2/2 | 2/1 | 1/2 | 1/1 | 0/0 | 0/0, gets away |
-| **Silver bullet** | 3/4 | 3/3 | 1/4 | 4/1 | 0/2 | 1/2 | 1/1 | 1/0 | 1/0, gets away |
-| **Holy water** | 2/4 | 2/3 | 2/3 | 2/2 | 3/1 | 3/0 | 2/1 | 1/0 | 2/0, **blocked** |
+| **Crucifix** | 6/4 | 6/2 | 6/0 | 6/2 | 6/1 | 6/1 | 6/0 | 0/0 | 0/0, gets away |
+| **Peg** | 7/4 | 7/3 | 7/3 | 7/2 | 7/1 | 7/2 | 7/1 | 0/0 | 0/0, gets away |
+| **Silver bullet** | 9/4 | 9/3 | 3/4 | 12/1 | 0/2 | 3/2 | 3/1 | 3/0 | 3/0, gets away |
+| **Holy water** | 5/4 | 5/3 | 5/3 | 5/2 | 5/1 | 5/0 | 5/1 | 5/0 | 5/0, **blocked** |
 | **Dodge** | 0/0 | 0/1 | 0/1 | 0/1 | 0/1 | 0/2 | 0/1 | 0/0 | 0/0, gets away |
 | **Escape** | 0/2, flees | 0/2, flees | 0/2, flees | 0/2, **blocked** | 0/1, flees | 0/1, **blocked** | 0/1, **blocked** | 0/0, flees | both leave |
 | **Knife** | 1/4 | 1/3 | 2/3 | 1/2 | 2/1 | 0/2 | 0/1 | 2/0 | 0/0, gets away |
@@ -181,10 +206,10 @@ Each cell shows **vampire's HP loss / hunter's HP loss**. Fog's effect on the hu
 
 | Hunter / Vampire | Strength | Claw | Teeth | Wolves | Rats | Bats | Dodge | Escape |
 |---|---|---|---|---|---|---|---|---|
-| **Crucifix** | 2/2 | 2/1 | 3/0 | 1/2 | 1/1 | 2/0 | 1/0 | 1/0, **blocked** |
-| **Peg** | 4/3, **2% kill** | 4/2 | 3/2 | 2/1 | 2/1 | 2/1 | 0/0 | 1/0, gets away |
-| **Silver bullet** | 3/3 | 3/2 | 1/3 | 4/0 | 0/1 | 1/1 | 1/0 | 2/0, gets away |
-| **Holy water** | 2/3 | 2/2 | 2/2 | 2/1 | 3/1 | 4/0 | 1/0 | 2/0, **blocked** |
+| **Crucifix** | 6/2 | 6/1 | 6/0 | 6/2 | 6/1 | 6/0 | 6/0 | 6/0, **blocked** |
+| **Peg** | 7/3, **2% kill** | 7/2 | 7/2 | 7/1 | 7/1 | 7/1 | 0/0 | 7/0, gets away |
+| **Silver bullet** | 9/3 | 9/2 | 3/3 | 12/0 | 0/1 | 3/1 | 3/0 | 6/0, gets away |
+| **Holy water** | 5/3 | 5/2 | 5/2 | 5/1 | 5/1 | 5/0 | 5/0 | 5/0, **blocked** |
 | **Dodge** | 0/0 | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 | 0/0 | 0/0, gets away |
 | **Escape** | 0/1, flees | 0/1, flees | 0/1, flees | 0/2, **blocked** | 0/1, flees | 0/1, flees | 0/0, flees | both leave |
 | **Knife** | 2/3 | 1/2 | 2/2 | 1/1 | 2/1 | 1/1 | 2/0 | 1/0, gets away |
@@ -200,17 +225,19 @@ The vampire earns **1 plot point for each city he turns**. Spending points doesn
 |---|---|---|
 | **False trail** | 1 | The vampire names a city 4-6 roads from one hunter. That hunter must travel there by the shortest way and as fast as possible, using railways where they help. They are free again on arrival, or if a fight starts |
 | **Corrupt mayor** | 2 | One hunter is arrested in the city they are in, for 4 turns. The vampire must have visited that city earlier in the game |
+| **Thief** | 0 | A thief steals one valuable chip from a hunter, for the rest of the game: a silver bullet, the crucifix, holy water or the peg, picked at random from what that hunter still has. Only **twice per game**: the first thief from turn 30, the second from turn 55 **[new]** |
 
 - Only one plot can run at a time.
 - A new plot can start no sooner than 12 turns after the previous one started. **[new]**
 - The same hunter can't be the victim of two plots in a row.
+- The thief acts at once and doesn't stay running, but he still counts for the 12-turn wait and the victim rule. The vampire must see the hunter, as for every plot. **[new]**
 - Another hunter who arrives in the prisoner's city frees them. A hunter who was already there must leave and come back. The freed hunter can move from the next turn. **[new]**
 
 ## 10. Servants
 
-After every 5th turn the vampire gains a zombie with **2 HP**. He can have at most **3** at once, guards included, and gains none while he has 3. A new zombie joins him wherever he is. **[new]**
+After every 5th turn the vampire gains a zombie with **2 HP**, but only if he fed at least once during those 5 turns. He can have at most **3** at once, guards included, and gains none while he has 3. A new zombie joins him wherever he is. **[new]**
 
-Each zombie either travels with the vampire or guards a city. He can leave a zombie behind as a guard when he leaves a city. There can be one guard per city. Guards stay secret until a hunter ends a move there. If the vampire returns to a guarded city, the guard joins him again. **[new]**
+Each zombie either travels with the vampire or guards a city. He can leave a zombie behind as a guard when he leaves a city. There can be one guard per city. Guards stay secret until a hunter sees one by day from 1 road away, or ends a move there. If the vampire returns to a guarded city, the guard joins him again. **[new]**
 
 **Protecting the vampire.** In each clash, each zombie with him blocks one hunter of his choice. He places his zombies openly, before chips are chosen. Until the zombie is destroyed, that hunter's chips work against it instead of the vampire. The vampire's own attack still hits his targets as usual. Zombies with him deal no damage. **[new]**
 
@@ -303,19 +330,19 @@ Each line joins two cities and counts as one day move.
 
 ## 13. Balance notes
 
-These numbers come from rough simulations with simple computer players. Treat them as a guide, not a forecast.
+These numbers come from rough simulations with simple computer players. **They were made before the hunters got more HP, the crucifix, holy water and peg got stronger, and bites started to bleed, so they are out of date.** Treat them as a guide, not a forecast.
 
 **Average HP lost in a full fight of six actions**, if nobody escapes and there are no servants. The vampire's loss is before healing:
 
 | Fight | Vampire loses | Hunters lose in total |
 |---|---|---|
 | Night, Van Helsing alone | 6.0, heals 5.0 | 9.5 |
-| Night, Billy alone | 8.7, heals 6.0 | 14.0 |
+| Night, Zdenek alone | 8.7, heals 6.0 | 14.0 |
 | Night, Lord Holmwood alone | 5.0, heals 6.0 | 11.0 |
 | Night, all 3 hunters | 27.6, heals 5.7 | 18.2 |
-| Night, Billy and Lord Holmwood | 17.1, heals 6.0 | 16.6 |
+| Night, Zdenek and Lord Holmwood | 17.1, heals 6.0 | 16.6 |
 | Day, Van Helsing alone | 8.2, heals 5.0 | 6.7 |
-| Day, Billy alone | 12.3, heals 6.0 | 9.3 |
+| Day, Zdenek alone | 12.3, heals 6.0 | 9.3 |
 | Day, Lord Holmwood alone | 8.0, heals 6.0 | 7.5 |
 | Day, all 3 hunters | 31.1, heals 3.8 | 8.8 |
 

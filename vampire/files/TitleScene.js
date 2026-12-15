@@ -18,6 +18,7 @@ class TitleScene extends Phaser.Scene {
         this.add.image(640, 360, 'map').setDisplaySize(1280, 940).setAlpha(0.22);
         this.add.text(640, 70, 'VAMPIRE', this.styles.make(58, this.styles.red)).setOrigin(0.5);
         this.add.text(640, 130, 'Choose your side', this.styles.make(22, this.styles.gold)).setOrigin(0.5);
+        new HelpButton(this, 1244, 36);
         this.characterCatalog.hunters.forEach((hunter, index) => this.addPortrait(hunter, 170 + index * 210, 180));
         this.addPortrait(this.characterCatalog.vampire, 1030, 220);
         this.addSide(380, 'Lead the hunters', 'hunters', 'MapScene', 'Find the vampire and kill him\nbefore he turns 6 cities or 10 days pass.');

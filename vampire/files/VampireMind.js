@@ -3,10 +3,13 @@ class VampireMind {
         this.fight = fight;
         this.random = random;
         this.rehearsals = 800;
-        this.hunterTeamHp = 38;
+        this.hunterTeamHp = 54;
+        this.biteLoss = 2;
         this.knockOutValue = 0.15;
         this.infectionValue = 0.015;
         this.pride = 0.3;
+        this.repelValuePerAction = 0.04;
+        this.scareThrift = 0.1;
     }
 
     placeZombies() {
@@ -96,6 +99,9 @@ class VampireMind {
 
     payoff(hunter, hunterChip, option, escapeValue, previousChip) {
         const fight = this.fight;
+        if (option.chip === 'scare' && option.targets.includes(hunter.key)) {
+            return this.repelValuePerAction * Math.max(0, fight.actionsLeft() - 1) - this.scareThrift;
+        }
         const cell = fight.matrix.lookup(fight.isNight, hunterChip, option.chip);
         const zombie = fight.chipCanBeIntercepted(hunterChip) ? fight.zombieBlocking(hunter) : null;
         const hunterLoss = option.targets.includes(hunter.key) ? Math.min(cell.hunterLoss, hunter.hp) : 0;
@@ -104,7 +110,7 @@ class VampireMind {
             value += this.knockOutValue;
         }
         if (hunterLoss > 0 && option.chip === 'teeth') {
-            value += fight.teethHealing / fight.vampire.maxHp;
+            value += fight.teethHealing / fight.vampire.maxHp + this.biteLoss / this.hunterTeamHp;
         }
         if (hunterLoss > 0 && option.chip === 'rats') {
             value += this.infectionValue;

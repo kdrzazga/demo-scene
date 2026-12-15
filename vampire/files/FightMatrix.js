@@ -26,6 +26,10 @@ class FightMatrix {
             'pike': '3/1 3/1 2/2 4/1 0/2 0/1 0/0 1/0:leaves',
             'axe': '4/3 4/2 4/3 3/1 2/1 1/1 0/0 1/0:leaves'
         };
+        this.fixedVampireLoss = { 'crucifix': 6, 'holy-water': 5, 'peg': 7 };
+        this.vampireLossMultipliers = { 'silver-bullet': 3 };
+        this.scareColumn = 'scare';
+        this.scareLossesLike = 'claw';
         this.night = this.parse(this.nightColumns, this.nightRows);
         this.day = this.parse(this.dayColumns, this.dayRows);
     }
@@ -36,9 +40,12 @@ class FightMatrix {
             table[hunterChip] = {};
             row.split(' ').forEach((cell, index) => {
                 const [losses, escape] = cell.split(':');
-                const [vampireLoss, hunterLoss] = losses.split('/').map(Number);
+                const [listedLoss, hunterLoss] = losses.split('/').map(Number);
+                const multipliedLoss = listedLoss * (this.vampireLossMultipliers[hunterChip] ?? 1);
+                const vampireLoss = listedLoss > 0 && hunterChip in this.fixedVampireLoss ? this.fixedVampireLoss[hunterChip] : multipliedLoss;
                 table[hunterChip][columns[index]] = { vampireLoss, hunterLoss, escapeBlocked: escape === 'blocked' };
             });
+            table[hunterChip][this.scareColumn] = { vampireLoss: table[hunterChip][this.scareLossesLike].vampireLoss, hunterLoss: 0, escapeBlocked: false };
         }
         return table;
     }

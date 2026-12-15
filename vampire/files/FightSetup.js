@@ -7,6 +7,7 @@ class FightSetup extends VampireBattle {
         this.fightingKeys = new Set(this.hunters.map(hunter => hunter.key));
         this.isNight = true;
         this.zombieCount = 0;
+        this.scareFightsLeft = 1;
         this.maxZombies = 3;
         this.humanSide = 'hunters';
         this.nextScene = 'FightSetupScene';

@@ -36,12 +36,12 @@ class VampireGuide {
     choosePlot() {
         const victims = this.hunt.livingHunters().filter(hunter => this.hunt.canPlot('false-trail', hunter));
         if (victims.length === 0) {
-            return null;
+            return this.chooseTheft();
         }
         const ranked = victims.map(hunter => ({ hunter: hunter, threat: this.threatOf(hunter) }));
         const { hunter, threat } = ranked.reduce((worst, candidate) => candidate.threat > worst.threat ? candidate : worst);
         if (threat < this.plotThreshold) {
-            return null;
+            return this.chooseTheft();
         }
         if (this.hunt.canPlot('corrupt-mayor', hunter)) {
             return { kind: 'corrupt-mayor', hunterKey: hunter.key };
@@ -51,9 +51,18 @@ class VampireGuide {
         return { kind: 'false-trail', hunterKey: hunter.key, city: lures[this.indexOfFarthest(lures, distances)] };
     }
 
+    chooseTheft() {
+        const marks = this.hunt.livingHunters().filter(hunter => this.hunt.canPlot('thief', hunter));
+        if (marks.length === 0) {
+            return null;
+        }
+        const richest = marks.reduce((best, hunter) => this.hunt.valuablesOf(hunter).length > this.hunt.valuablesOf(best).length ? hunter : best);
+        return { kind: 'thief', hunterKey: richest.key };
+    }
+
     threatOf(hunter) {
         const distances = this.hunt.cityMap.roadDistances(this.hunt.hunterAt(hunter));
-        const company = this.hunt.livingHunters().filter(other => other !== hunter && distances[this.hunt.hunterAt(other)] <= 1).length;
+        const company = this.hunt.visibleHunters().filter(other => other !== hunter && distances[this.hunt.hunterAt(other)] <= 1).length;
         return Math.max(0, this.threatDistance - distances[this.hunt.vampireCity]) + this.companyThreat * company;
     }
 
@@ -95,10 +104,10 @@ class VampireGuide {
     }
 
     roadsToHunters(city) {
-        return this.hunt.cityMap.distanceToNearest(city, this.hunt.activeHunters().map(hunter => this.hunt.hunterAt(hunter)));
+        return this.hunt.cityMap.distanceToNearest(city, this.hunt.visibleHunters().map(hunter => this.hunt.hunterAt(hunter)));
     }
 
     isReachableByDay(city) {
-        return this.hunt.activeHunters().some(hunter => this.hunt.cityMap.hunterMoves(this.hunt.hunterAt(hunter), false).includes(city));
+        return this.hunt.visibleHunters().some(hunter => this.hunt.cityMap.hunterMoves(this.hunt.hunterAt(hunter), false).includes(city));
     }
 }

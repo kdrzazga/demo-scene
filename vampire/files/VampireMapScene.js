@@ -1,7 +1,8 @@
 class VampireMapScene extends MapScene {
     constructor() {
         super('VampireMapScene');
-        this.plotNames = { 'false-trail': 'False trail', 'corrupt-mayor': 'Corrupt mayor' };
+        this.plotNames = { 'false-trail': 'False trail', 'corrupt-mayor': 'Corrupt mayor', 'thief': 'Thief' };
+        this.plotLabels = { 'false-trail': 'Trail', 'corrupt-mayor': 'Mayor', 'thief': 'Thief' };
     }
 
     create() {
@@ -13,8 +14,9 @@ class VampireMapScene extends MapScene {
     createPanel() {
         const panel = super.createPanel();
         panel.journalBottom = 540;
-        this.trailButton = new Button(this, 1061, 566, 134, '', () => this.togglePlot('false-trail'));
-        this.mayorButton = new Button(this, 1199, 566, 134, '', () => this.togglePlot('corrupt-mayor'));
+        this.trailButton = new Button(this, 1038, 566, 88, '', () => this.togglePlot('false-trail'));
+        this.mayorButton = new Button(this, 1130, 566, 88, '', () => this.togglePlot('corrupt-mayor'));
+        this.thiefButton = new Button(this, 1222, 566, 88, '', () => this.togglePlot('thief'));
         this.feedButton = new Button(this, 1061, 618, 134, 'Feed here', () => this.submit(() => this.hunt.submitVampireTurn({ feeds: true })));
         this.guardButton = new Button(this, 1199, 618, 134, '', () => this.toggleGuard());
         return panel;
@@ -44,7 +46,7 @@ class VampireMapScene extends MapScene {
         if (!this.plotKind || !this.hunt.canPlot(this.plotKind, hunter)) {
             return;
         }
-        if (this.plotKind === 'corrupt-mayor') {
+        if (this.plotKind !== 'false-trail') {
             this.startPlot({ kind: this.plotKind, hunterKey: hunter.key });
         } else {
             this.selected = hunter;
@@ -106,6 +108,13 @@ class VampireMapScene extends MapScene {
         this.refreshActions();
     }
 
+    placeTokens(animated) {
+        super.placeTokens(animated);
+        for (const { hunter, token } of this.tokens) {
+            token.setVisible(hunter.isAlive() && this.hunt.seesHunter(hunter));
+        }
+    }
+
     placeVampire() {
         const spot = this.vampireSpot();
         this.vampireToken.setVisible(spot !== null);
@@ -117,9 +126,9 @@ class VampireMapScene extends MapScene {
 
     refreshActions() {
         const isMyTurn = this.hunt.phase === 'vampire';
-        for (const [kind, button] of [['false-trail', this.trailButton], ['corrupt-mayor', this.mayorButton]]) {
+        for (const [kind, button] of [['false-trail', this.trailButton], ['corrupt-mayor', this.mayorButton], ['thief', this.thiefButton]]) {
             const isPossible = isMyTurn && this.hunt.livingHunters().some(hunter => this.hunt.canPlot(kind, hunter));
-            button.setLabel(this.plotKind === kind ? 'Cancel' : this.plotNames[kind]).setEnabled(isPossible);
+            button.setLabel(this.plotKind === kind ? 'Cancel' : this.plotLabels[kind]).setEnabled(isPossible);
         }
         this.feedButton.setEnabled(isMyTurn && !this.isLeaving() && this.hunt.vampireCanFeed());
         this.guardButton.setLabel(this.leavesGuard ? 'Zombie: stays' : 'Zombie: comes').setEnabled(this.canLeaveGuard());
@@ -164,7 +173,9 @@ class VampireMapScene extends MapScene {
             return this.describePlot();
         }
         if (this.hunt.phase === 'vampire') {
-            return this.hunt.isNight() ? 'Night. Go to a ringed city, stay, or feed where you are.' : 'Day. You must sleep, but you can still plot.';
+            const range = this.hunt.vampireSightRange();
+            const sight = `You see hunters up to ${range} ${range === 1 ? 'road' : 'roads'} away.`;
+            return this.hunt.isNight() ? `Night. Go to a ringed city, stay, or feed where you are. ${sight}` : `Day. You must sleep, but you can still plot. ${sight}`;
         }
         const hints = {
             lair: 'Choose your lair: one of the ringed cities, at least 3 roads from every hunter.',
@@ -180,6 +191,7 @@ class VampireMapScene extends MapScene {
             return `${name}: choose a ringed city. ${this.selected.name} will have to hurry there.`;
         }
         const victims = this.hunt.livingHunters().filter(hunter => this.hunt.canPlot(this.plotKind, hunter)).map(hunter => hunter.name);
-        return `${name}: click a hunter (${victims.join(', ')}).`;
+        const effect = this.plotKind === 'thief' ? ' The thief steals a silver bullet, crucifix, holy water or peg for good.' : '';
+        return `${name}: click a hunter (${victims.join(', ')}).${effect}`;
     }
 }

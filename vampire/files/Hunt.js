@@ -12,9 +12,19 @@ class Hunt {
         this.trailMemory = 6;
         this.zombieInterval = 5;
         this.maxZombies = 3;
-        this.regenerationShare = 0.1;
+        this.scareFightsLeft = 3;
+        this.vampireDaySight = 1;
+        this.vampireNightSight = 3;
+        this.guardSightByDay = 1;
+        this.healingEveryDays = 3;
+        this.extraBleedingTurns = { 'van-helsing': 1 };
+        this.healingPerTime = 1;
+        this.healingAfterFight = 3;
         this.dawnsBetweenRumours = 1;
-        this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2 };
+        this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2, 'thief': 0 };
+        this.thiefTurns = [30, 55];
+        this.valuableChips = ['silver-bullet', 'crucifix', 'holy-water', 'peg'];
+        this.chipCatalog = new ChipCatalog();
         this.arrestTurns = 4;
         this.turnsBetweenPlots = 12;
         this.lureRange = { nearest: 4, farthest: 6 };
@@ -34,13 +44,13 @@ class Hunt {
         this.plotPointsSpent = 0;
         this.nextPlotTurn = 0;
         this.lastPlotVictim = null;
+        this.thievesHired = 0;
         this.guards = {};
         this.knownGuards = new Set();
         this.foughtThisTurn = new Set();
-        this.foughtToday = new Set();
         this.fleeingKeys = new Set();
         this.fedTonight = false;
-        this.hunterCities = { 'van-helsing': 'vienna', 'billy': 'bucharest', 'holmwood': 'lwow' };
+        this.hunterCities = { 'van-helsing': 'vienna', 'zdenek': 'bucharest', 'holmwood': 'lwow' };
         this.startCities = Object.values(this.hunterCities);
         this.vampireCity = null;
         this.visits = {};
@@ -88,8 +98,8 @@ class Hunt {
         return this.vampireIsHuman() ? Object.keys(this.guards) : [...this.knownGuards];
     }
 
-    record(text, kind = 'news') {
-        this.journal.push({ turn: this.turn, text: text, kind: kind });
+    record(text, kind = 'news', isForHuntersOnly = false) {
+        this.journal.push({ turn: this.turn, text: text, kind: kind, isForHuntersOnly: isForHuntersOnly });
     }
 
     cityName(key) {
@@ -118,6 +128,43 @@ class Hunt {
 
     isLured(hunter) {
         return this.plot !== null && this.plot.kind === 'false-trail' && this.plot.hunterKey === hunter.key;
+    }
+
+    seesHunter(hunter) {
+        return this.vampireCity === null || this.cityMap.roadDistances(this.vampireCity)[this.hunterAt(hunter)] <= this.vampireSightRange();
+    }
+
+    vampireSightRange() {
+        return this.isNight() ? this.vampireNightSight : this.vampireDaySight;
+    }
+
+    citiesSeenByHunters(range) {
+        const seen = new Map();
+        for (const hunter of this.activeHunters()) {
+            for (const city of this.cityMap.citiesWithin(this.hunterAt(hunter), range)) {
+                seen.set(city, [...(seen.get(city) || []), hunter]);
+            }
+        }
+        return seen;
+    }
+
+    spotGuards() {
+        if (this.isNight()) {
+            return;
+        }
+        for (const [city, watchers] of this.citiesSeenByHunters(this.guardSightByDay)) {
+            if (!(city in this.guards)) {
+                this.knownGuards.delete(city);
+            } else if (!this.knownGuards.has(city)) {
+                this.knownGuards.add(city);
+                const names = watchers.map(hunter => hunter.name).join(' and ');
+                this.record(`${names} ${watchers.length === 1 ? 'sees' : 'see'} a zombie guarding ${this.cityName(city)}.`, 'clue');
+            }
+        }
+    }
+
+    visibleHunters() {
+        return this.activeHunters().filter(hunter => this.seesHunter(hunter));
     }
 
     livingHunters() {
@@ -177,6 +224,10 @@ class Hunt {
         this.turn += 1;
         this.foughtThisTurn.clear();
         this.releasePrisoner();
+        this.bleedHunters();
+        if (this.phase === 'over') {
+            return;
+        }
         if (this.vampireIsHuman()) {
             this.phase = 'vampire';
             return;
@@ -196,6 +247,7 @@ class Hunt {
             this.playVampireNight(action);
         }
         this.visits[this.vampireCity] = this.turn;
+        this.spotGuards();
         this.letHuntersAct();
     }
 
@@ -207,6 +259,38 @@ class Hunt {
             this.submitMoves(this.hunterGuide.chooseMoves());
         } else if (this.phase === 'fleeing') {
             this.submitFlight(this.hunterGuide.chooseFlight());
+        }
+    }
+
+    bleedHunters() {
+        for (const hunter of this.livingHunters().filter(candidate => candidate.bleedingPerTurn() > 0)) {
+            const loss = hunter.bleed();
+            if (hunter.isAlive()) {
+                this.record(`${hunter.name} bleeds from the bites and loses ${loss} HP.`, 'danger');
+            } else {
+                this.record(`${hunter.name} bleeds to death.`, 'danger');
+                this.forgetPlotAgainst(hunter);
+            }
+        }
+        if (this.livingHunters().length === 0) {
+            this.finish('hunters-dead');
+        }
+    }
+
+    forgetPlotAgainst(hunter) {
+        if (this.plot && this.plot.hunterKey === hunter.key) {
+            this.plot = null;
+        }
+    }
+
+    woundBitten(fight) {
+        for (const [key, bites] of Object.entries(fight.bites)) {
+            const hunter = this.findHunter(key);
+            if (hunter.isAlive()) {
+                const turns = bites + (this.extraBleedingTurns[key] ?? 0);
+                hunter.addWound(turns);
+                this.record(`${hunter.name} was bitten ${bites === 1 ? 'once' : `${bites} times`}. He will lose 1 more HP each turn for ${turns === 1 ? 'the next turn' : `the next ${turns} turns`}.`, 'danger');
+            }
         }
     }
 
@@ -222,9 +306,30 @@ class Hunt {
     }
 
     canPlot(kind, hunter) {
-        return this.plot === null && this.turn >= this.nextPlotTurn && this.plotPoints() >= this.plotCosts[kind]
+        return this.plot === null && this.turn >= this.nextPlotTurn && this.seesHunter(hunter) && this.plotPoints() >= this.plotCosts[kind]
             && hunter.isAlive() && hunter.key !== this.lastPlotVictim
-            && (kind !== 'corrupt-mayor' || this.hunterAt(hunter) in this.visits);
+            && (kind !== 'corrupt-mayor' || this.hunterAt(hunter) in this.visits)
+            && (kind !== 'thief' || (this.thiefIsAvailable() && this.valuablesOf(hunter).length > 0));
+    }
+
+    thiefIsAvailable() {
+        return this.thievesHired < this.thiefTurns.length && this.turn >= this.thiefTurns[this.thievesHired];
+    }
+
+    thievesLeft() {
+        return this.thiefTurns.length - this.thievesHired;
+    }
+
+    valuablesOf(hunter) {
+        return this.chipCatalog.chipsFor(hunter).filter(chip => this.valuableChips.includes(chip.key));
+    }
+
+    hireThief(hunter) {
+        const valuables = this.valuablesOf(hunter);
+        const stolen = valuables[Math.floor(this.random() * valuables.length)];
+        hunter.loseChip(stolen.key);
+        this.thievesHired += 1;
+        this.record(`A thief hired by the vampire robs ${hunter.name} in ${this.cityName(this.hunterAt(hunter))}! The ${stolen.name.toLowerCase()} is gone for good.`, 'danger');
     }
 
     lureCities(hunter) {
@@ -243,7 +348,9 @@ class Hunt {
         this.plotPointsSpent += this.plotCosts[choice.kind];
         this.nextPlotTurn = this.turn + this.turnsBetweenPlots;
         this.lastPlotVictim = hunter.key;
-        if (choice.kind === 'false-trail') {
+        if (choice.kind === 'thief') {
+            this.hireThief(hunter);
+        } else if (choice.kind === 'false-trail') {
             this.plot = { kind: choice.kind, hunterKey: hunter.key, city: choice.city };
             this.record(`A false trail! ${hunter.name} must hurry to ${this.cityName(choice.city)}.`, 'danger');
         } else {
@@ -367,6 +474,7 @@ class Hunt {
             }
         });
         movers.forEach(hunter => this.lookForTrail(hunter));
+        this.spotGuards();
     }
 
     freePrisonerIn(city, rescuer) {
@@ -387,7 +495,7 @@ class Hunt {
         this.sightings[city] = lastVisit;
         const age = this.turn - lastVisit;
         const when = age === 0 ? 'this very turn' : `${age} ${age === 1 ? 'turn' : 'turns'} ago`;
-        this.record(`${hunter.name} finds a trail in ${this.cityName(city)}: the vampire was here ${when}.`, 'clue');
+        this.record(`${hunter.name} finds a trail in ${this.cityName(city)}: the vampire was here ${when}.`, 'clue', true);
     }
 
     startEncounter(isAmbush) {
@@ -407,12 +515,14 @@ class Hunt {
             this.settleGuard(fight);
         } else {
             this.zombieCount = fight.zombies.length;
-            this.foughtToday.add(this.vampire.key);
+            this.vampire.allowHealing(this.healingAfterFight);
+            this.spendScare(fight);
         }
         for (const hunter of this.encounter.hunters) {
             this.foughtThisTurn.add(hunter.key);
-            this.foughtToday.add(hunter.key);
+            hunter.allowHealing(this.healingAfterFight);
         }
+        this.woundBitten(fight);
         if (!this.vampire.isAlive()) {
             this.finish('vampire-killed');
             return;
@@ -433,6 +543,15 @@ class Hunt {
         } else {
             this.settleFight();
         }
+    }
+
+    spendScare(fight) {
+        if (fight.scared.length === 0) {
+            return;
+        }
+        this.scareFightsLeft -= 1;
+        const names = fight.scared.map(key => this.findHunter(key).name).join(' and ');
+        this.record(`The vampire scared ${names} out of the fight. He can scare in ${this.scareFightsLeft} more ${this.scareFightsLeft === 1 ? 'fight' : 'fights'}.`, 'danger');
     }
 
     settleGuard(fight) {
@@ -486,6 +605,7 @@ class Hunt {
         this.takeGuardBack();
         this.visits[this.vampireCity] = this.turn;
         this.record('The vampire slips away to a city 1 or 2 roads from there.');
+        this.spotGuards();
         if (this.retreatsAfterAmbush) {
             this.phase = 'moving';
             this.letHuntersAct();
@@ -500,9 +620,8 @@ class Hunt {
             this.finish('time-up');
             return;
         }
-        if (this.turn % this.zombieInterval === 0 && this.servantCount() < this.maxZombies) {
-            this.zombieCount += 1;
-            this.record(`A zombie rises to serve the vampire. He now has ${this.servantCount()}.`, 'danger');
+        if (this.turn % this.zombieInterval === 0) {
+            this.raiseZombie();
         }
         if (this.isLastTurnOfNight()) {
             this.breakDawn();
@@ -510,12 +629,24 @@ class Hunt {
         this.nextTurn();
     }
 
+    raiseZombie() {
+        if (this.servantCount() >= this.maxZombies || !this.fedSince(this.turn - this.zombieInterval)) {
+            return;
+        }
+        this.zombieCount += 1;
+        this.record(`A zombie rises to serve the vampire. He now has ${this.servantCount()}.`, 'danger');
+    }
+
+    fedSince(turn) {
+        return Object.values(this.turnedCities).some(fedTurn => fedTurn > turn);
+    }
+
     breakDawn() {
         this.reportVictim();
         this.spreadRumour();
-        this.livingHunters().forEach(hunter => this.regenerate(hunter));
-        this.regenerate(this.vampire);
-        this.foughtToday.clear();
+        if (this.dayNumber() % this.healingEveryDays === 0) {
+            this.healWounds();
+        }
         this.fedTonight = false;
     }
 
@@ -540,15 +671,15 @@ class Hunt {
         }
     }
 
-    regenerate(combatant) {
-        if (this.foughtToday.has(combatant.key)) {
-            return;
+    healWounds() {
+        const patients = this.livingHunters().filter(hunter => !hunter.infected && hunter.healingRoom() > 0);
+        this.livingHunters().forEach(hunter => { hunter.infected = false; });
+        if (patients.length > 0) {
+            const mostHurt = patients.reduce((worst, hunter) => hunter.maxHp - hunter.hp > worst.maxHp - worst.hp ? hunter : worst);
+            mostHurt.heal(this.healingPerTime);
+            this.record(`${mostHurt.name}, the most hurt, heals ${this.healingPerTime} HP.`);
         }
-        if (combatant.infected) {
-            combatant.infected = false;
-            return;
-        }
-        combatant.changeHp(Math.floor(combatant.maxHp * this.regenerationShare));
+        this.vampire.heal(this.healingPerTime);
     }
 
     requirePhase(phase) {

@@ -279,7 +279,7 @@ def work_shirt(portrait):
             p.stroke([(x + offset, y) for x, y in brace], 1, 1, '#d8a468', 0.6, 0.4, area)
 
 
-def billy():
+def zdenek():
     portrait = Portrait(29, '#f2c39c', '#96583c', jaw=84, chin=402, cheek=93, hollow=0.08)
     p = portrait.painter
     portrait.backdrop('#6a3820', '#140906', (110, 330), 430)
@@ -313,7 +313,7 @@ def billy():
     for center, tip in zip((188, 206, 226, 246, 266, 286, 302), ((164, 200), (190, 196), (218, 182), (242, 196), (272, 182), (296, 198), (318, 204))):
         p.strands([(center - 16, 130), (center, 112), (center + 16, 130)], [(tip[0] - 7, tip[1] - 9), tip, (tip[0] + 7, tip[1] - 9)], 210, ginger, 2, 9, 4, 0.85)
     p.stroke([(176, 120), (206, 108), (244, 104)], 3, 3, '#ffc884', 0.4, 6, area, 14)
-    portrait.finish('billy')
+    portrait.finish('zdenek')
 
 
 def holmwood():
@@ -469,5 +469,5 @@ def vampire():
 
 
 if __name__ == '__main__':
-    for draw_portrait in (van_helsing, billy, holmwood, vampire):
+    for draw_portrait in (van_helsing, zdenek, holmwood, vampire):
         draw_portrait()

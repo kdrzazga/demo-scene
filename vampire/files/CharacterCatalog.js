@@ -4,10 +4,10 @@ class CharacterCatalog {
         const noHeavyWeapons = { 'pike': 0, 'axe': 0 };
         this.hunters = [
             { key: 'van-helsing', name: 'Van Helsing', maxHp: 10, chipCopies: noHeavyWeapons },
-            { key: 'billy', name: 'Billy', maxHp: 16, chipCopies: { ...noPriestChips, 'silver-bullet': 0, 'hunter-dodge': 1 } },
-            { key: 'holmwood', name: 'Lord Holmwood', maxHp: 12, chipCopies: { ...noPriestChips, ...noHeavyWeapons, 'silver-bullet': 2 } }
+            { key: 'zdenek', name: 'Zdenek', maxHp: 24, chipCopies: { ...noPriestChips, 'silver-bullet': 0, 'hunter-dodge': 1 } },
+            { key: 'holmwood', name: 'Lord Holmwood', maxHp: 20, chipCopies: { ...noPriestChips, ...noHeavyWeapons, 'silver-bullet': 2 } }
         ];
-        this.vampire = { key: 'vampire', name: 'The Vampire', maxHp: 45, chipCopies: {} };
+        this.vampire = { key: 'vampire', name: 'The Vampire', maxHp: 58, chipCopies: {} };
     }
 
     all() {

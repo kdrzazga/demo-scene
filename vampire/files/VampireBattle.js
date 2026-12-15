@@ -1,6 +1,8 @@
 class VampireBattle {
     createFight(random) {
-        return new Fight(this.fightingHunters(), this.vampire, this.isNight, this.zombieCount, random);
+        const fight = new Fight(this.fightingHunters(), this.vampire, this.isNight, this.zombieCount, random);
+        fight.limitScares(this.scareFightsLeft);
+        return fight;
     }
 
     fightScene() {

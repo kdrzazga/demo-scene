@@ -5,6 +5,7 @@ class EncounterSetup extends VampireBattle {
         this.vampire = hunt.vampire;
         this.isNight = hunt.isNight();
         this.zombieCount = hunt.zombieCount;
+        this.scareFightsLeft = hunt.scareFightsLeft;
         this.humanSide = hunt.humanSide;
         this.nextScene = hunt.vampireIsHuman() ? 'VampireMapScene' : 'MapScene';
         this.finishLabel = 'Back to the map';
