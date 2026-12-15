@@ -3,8 +3,8 @@ class VampireMind {
         this.fight = fight;
         this.random = random;
         this.rehearsals = 800;
-        this.hunterTeamHp = 54;
-        this.biteLoss = 2;
+        this.hunterTeamHp = new CharacterCatalog(fight.ruleset).hunters.reduce((sum, hunter) => sum + hunter.maxHp, 0);
+        this.biteLoss = fight.ruleset.bitesBleed ? 2 : 0;
         this.knockOutValue = 0.15;
         this.infectionValue = 0.015;
         this.pride = 0.3;

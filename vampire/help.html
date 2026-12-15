@@ -33,6 +33,13 @@
         .hunter-loss { color: #8fb8ff; }
         .blocked { display: block; color: #e2bf74; font-size: 11px; }
         .legend span { margin-right: 18px; }
+        .tag { display: inline-block; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+        .tag.classic { background: #2c3a4f; color: #bcd3f2; border: 1px solid #5b7aa3; }
+        .tag.new { background: #4f2c2c; color: #ffd0b0; border: 1px solid #b0604a; }
+        .variant { border-left: 3px solid #4b1a20; padding-left: 12px; margin: 10px 0; }
+        .variant.classic { border-color: #5b7aa3; }
+        .variant.new { border-color: #b0604a; }
+        .versions { background: #150a0e; border: 1px solid #4b1a20; border-radius: 8px; padding: 10px 14px; }
     </style>
 </head>
 <body>
@@ -40,6 +47,7 @@
     <h1>VAMPIRE</h1>
     <p class="subtitle">How to play</p>
     <nav><a href="#chips">Chips</a><a href="#matrices">Who beats what</a><a href="#rules">Rules</a></nav>
+    <p class="versions">There are two versions of the rules. Choose one with <strong>Rules</strong> on the start screen. Text marked <span class="tag classic">Classic</span> applies only to the Classic rules, text marked <span class="tag new">New</span> only to the New rules. Everything unmarked applies to both.</p>
 
     <h2 id="chips">Chips</h2>
     <p>Fights are played with chips. <strong>Every chip can be used once per fight.</strong> Some chips come in several copies, and each copy counts as a separate chip. All chips come back after the fight.</p>
@@ -56,12 +64,21 @@
         <li>The vampire loses HP to every hunter, targeted or not. Only the hunters he targets lose HP.</li>
         <li><strong>blocked</strong> in the vampire's Escape column means that hunter stops him from escaping. In the hunter's Escape row, it means the hunter cannot get away.</li>
         <li>Fog's effect on the hunters' damage is already included.</li>
-        <li>Scare has no column: the other hunters hit him as in the Claw column, and lose nothing.</li>
+        <li><span class="tag new">New</span> Whenever they hurt him at all, the crucifix always deals 6, holy water 5 and the peg 7. The silver bullet deals 3 times the Classic damage.</li>
+        <li><span class="tag new">New</span> Scare has no column: the other hunters hit him as in the Claw column, and lose nothing.</li>
     </ul>
-    <h4>Night</h4>
-    <div class="matrix-wrap" id="night-matrix"></div>
-    <h4>Day</h4>
-    <div class="matrix-wrap" id="day-matrix"></div>
+    <div class="variant classic">
+        <h4><span class="tag classic">Classic</span> Night</h4>
+        <div class="matrix-wrap" id="night-matrix-classic"></div>
+        <h4><span class="tag classic">Classic</span> Day</h4>
+        <div class="matrix-wrap" id="day-matrix-classic"></div>
+    </div>
+    <div class="variant new">
+        <h4><span class="tag new">New</span> Night</h4>
+        <div class="matrix-wrap" id="night-matrix-new"></div>
+        <h4><span class="tag new">New</span> Day</h4>
+        <div class="matrix-wrap" id="day-matrix-new"></div>
+    </div>
 
     <h2 id="rules">Rules</h2>
 
@@ -85,8 +102,12 @@
         <li>The other hunters move, openly. If one ends a move in the vampire's city, they fight.</li>
         <li>Hunters look for fresh trails.</li>
     </ol>
-    <p><strong>At dawn</strong>, after the third night turn, the hunters hear about victims and rumours. Every 3rd dawn there is also healing, see below.</p>
-    <p><strong>Healing</strong> is slow.</p>
+    <p><strong>At dawn</strong>, after the third night turn, the hunters hear about victims and rumours. Then comes healing.</p>
+    <div class="variant classic">
+        <p><span class="tag classic">Classic</span> <strong>Regeneration.</strong> At every dawn, everyone who did not fight since the previous dawn heals 10% of their maximum HP, rounded down. A hunter infected by rats misses the next regeneration.</p>
+    </div>
+    <div class="variant new">
+    <p><span class="tag new">New</span> <strong>Healing</strong> is slow.</p>
     <ul>
         <li>Every 3rd day, at dawn, the <strong>most hurt hunter</strong> (the one missing the most HP) heals <strong>1 HP</strong>. Only one hunter heals.</li>
         <li>Every 3rd night, at the same dawn, the <strong>vampire</strong> heals <strong>1 HP</strong>.</li>
@@ -94,6 +115,7 @@
         <li><strong>Nobody heals back to full HP.</strong> Healing stops 1 HP below the maximum.</li>
         <li>A hunter infected by rats can't be chosen at the next healing.</li>
     </ul>
+    </div>
 
     <h4>Movement and feeding</h4>
     <table>
@@ -115,13 +137,18 @@
         <tr><th>Rumours</th><td>Every dawn</td><td>Which of the 5 regions he is in</td></tr>
         <tr><th>Fresh trail</th><td>A hunter ends a move in a city where he was within the last 6 turns</td><td>How many turns ago he was there</td></tr>
     </table>
-    <p><strong>Sight</strong> depends on the time of day:</p>
+    <div class="variant classic">
+        <p><span class="tag classic">Classic</span> <strong>Sight.</strong> The vampire sees every hunter, wherever they are. Hunters find a guard zombie only by ending a move in its city.</p>
+    </div>
+    <div class="variant new">
+    <p><span class="tag new">New</span> <strong>Sight</strong> depends on the time of day:</p>
     <table>
         <tr><th></th><th>Day turn</th><th>Night turn</th></tr>
         <tr><th>Hunters see guard zombies</th><td>Up to 1 road away</td><td>Not at all</td></tr>
         <tr><th>The vampire sees hunters</th><td>Up to 1 road away</td><td>Up to 3 roads away</td></tr>
     </table>
     <p>Hunters never see the vampire himself: they find him only through clues and fights. Hunters the vampire doesn't see are hidden from him, and he can plot only against a hunter he sees.</p>
+    </div>
 
     <h4>Fights</h4>
     <p>A fight starts when hunters and the vampire are in the same city. Every hunter there takes part. A fight lasts up to <strong>two clashes</strong> of <strong>three actions</strong>.</p>
@@ -137,8 +164,8 @@
         <li>Afterwards the vampire secretly moves 1-2 roads away, even by day. A hunter who fled moves 1 road.</li>
     </ul>
     <p><strong>Escape.</strong> The vampire's escape takes him out of the fight unless at least one hunter's chip blocks it. A hunter's escape takes only that hunter out, unless one of the vampire's attacks on that hunter blocks it.</p>
-    <p><strong>Scare.</strong> Scare drives its target out of the fight. That hunter loses no HP, deals no damage that action, and moves 1 road away like a hunter who fled. The other hunters hit the vampire as if he had played claw. It works only while 2 or more hunters are in the fight. He has 2 scare chips in a fight, and can scare in 3 fights per game. A fight counts if he scared at least once in it.</p>
-    <p><strong>Bites.</strong> Each time teeth make a hunter lose HP, that hunter is bitten. After the fight, a hunter bitten N times loses 1 HP at the start of each of the next N turns. Bites from several fights add up: bitten 3 times on turn X, he loses 1 HP on turns X+1, X+2 and X+3. Bitten once more on turn X+2, he loses 2 HP on turn X+3. <strong>Van Helsing bleeds 1 turn longer</strong>: bitten once, he loses 1 HP on each of the next 2 turns; bitten 3 times, on each of the next 4. Bleeding can kill.</p>
+    <p class="variant new"><span class="tag new">New</span> <strong>Scare.</strong> Scare drives its target out of the fight. That hunter loses no HP, deals no damage that action, and moves 1 road away like a hunter who fled. The other hunters hit the vampire as if he had played claw. It works only while 2 or more hunters are in the fight. He has 2 scare chips in a fight, and can scare in 3 fights per game. A fight counts if he scared at least once in it.</p>
+    <p class="variant new"><span class="tag new">New</span> <strong>Bites.</strong> Each time teeth make a hunter lose HP, that hunter is bitten. After the fight, a hunter bitten N times loses 1 HP at the start of each of the next N turns. Bites from several fights add up: bitten 3 times on turn X, he loses 1 HP on turns X+1, X+2 and X+3. Bitten once more on turn X+2, he loses 2 HP on turn X+3. <strong>Van Helsing bleeds 1 turn longer</strong>: bitten once, he loses 1 HP on each of the next 2 turns; bitten 3 times, on each of the next 4. Bleeding can kill.</p>
     <p><strong>Instant kill.</strong> By day, each hunter who plays the peg against strength has a 2% chance to kill the vampire at once, whatever his HP. It never works at night.</p>
 
     <h4>Plots</h4>
@@ -146,21 +173,22 @@
     <table>
         <tr><th>Plot</th><th>Cost</th><th>Effect</th></tr>
         <tr><th>False trail</th><td>1</td><td>He names a city 4-6 roads from one hunter. That hunter must travel there as fast as possible. They are free on arrival, or if a fight starts.</td></tr>
-        <tr><th>Thief</th><td>0</td><td>A thief steals one valuable chip from a hunter for the rest of the game: a silver bullet, the crucifix, holy water or the peg, at random from what they still have. Only twice per game: the first thief from turn 30, the second from turn 55.</td></tr>
+        <tr><th><span class="tag new">New</span> Thief</th><td>0</td><td>A thief steals one valuable chip from a hunter for the rest of the game: a silver bullet, the crucifix, holy water or the peg, at random from what they still have. Only twice per game: the first thief from turn 30, the second from turn 55.</td></tr>
         <tr><th>Corrupt mayor</th><td>2</td><td>A hunter is jailed for 4 turns in the city they are in. The vampire must have visited that city earlier.</td></tr>
     </table>
     <ul>
         <li>Only one plot can run at a time, and a new one can start no sooner than 12 turns after the previous one.</li>
-        <li>The thief acts at once, but still counts for the 12-turn wait and the victim rule.</li>
+        <li><span class="tag new">New</span> The thief acts at once, but still counts for the 12-turn wait and the victim rule.</li>
         <li>The same hunter can't be the victim twice in a row.</li>
         <li>A jailed hunter can't move, fight or be attacked. Another hunter who arrives in that city frees them.</li>
     </ul>
 
     <h4>Zombies</h4>
-    <p>After every 5th turn the vampire gains a zombie with 2 HP, but only if he fed at least once during those 5 turns. He has at most 3 at once, guards included.</p>
+    <p class="variant classic"><span class="tag classic">Classic</span> After every 5th turn the vampire gains a zombie with 2 HP. He has at most 3 at once, guards included.</p>
+    <p class="variant new"><span class="tag new">New</span> After every 5th turn the vampire gains a zombie with 2 HP, but only if he fed at least once during those 5 turns. He has at most 3 at once, guards included.</p>
     <ul>
         <li><strong>With the vampire</strong>, in each clash, each zombie stands next to one hunter he chooses. That hunter's chips hit the zombie instead of the vampire until it is destroyed.</li>
-        <li><strong>As a guard</strong>, a zombie he leaves behind stays secret until a hunter sees it by day from 1 road away, or ends a move there. The hunters must fight it for one clash. It deals 1 damage per action to one hunter, unless they play dodge, crucifix or escape. If he returns, the guard joins him again.</li>
+        <li><strong>As a guard</strong>, a zombie he leaves behind stays secret until a hunter ends a move there (<span class="tag new">New</span> or sees it by day from 1 road away). The hunters must fight it for one clash. It deals 1 damage per action to one hunter, unless they play dodge, crucifix or escape. If he returns, the guard joins him again.</li>
     </ul>
     <table>
         <tr><th>Hunter's chip</th><th>Effect on a zombie</th></tr>
@@ -176,6 +204,7 @@
     <h4>Map</h4>
     <p>40 cities in 5 regions: Transylvania, Black Sea, Balkans, Danube and North, joined by 70 roads. Railway lines are drawn on the map. Each line counts as one day move.</p>
 </main>
+<script src="files/Ruleset.js"></script>
 <script src="files/CharacterCatalog.js"></script>
 <script src="files/ChipCatalog.js"></script>
 <script src="files/FightMatrix.js"></script>

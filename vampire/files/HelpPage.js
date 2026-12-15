@@ -1,9 +1,12 @@
 class HelpPage {
     constructor(page) {
         this.page = page;
-        this.chipCatalog = new ChipCatalog();
-        this.characterCatalog = new CharacterCatalog();
-        this.matrix = new FightMatrix();
+        this.classic = new Ruleset('classic');
+        this.modern = new Ruleset('new');
+        this.chipCatalog = new ChipCatalog(this.modern);
+        this.classicChips = new ChipCatalog(this.classic);
+        this.characterCatalog = new CharacterCatalog(this.modern);
+        this.classicCharacters = new CharacterCatalog(this.classic);
         this.characterNotes = {
             'van-helsing': 'A priest. The only one with crucifix and holy water. No pike or axe.',
             'zdenek': 'A strong boy. The only one with pike and axe. Cannot shoot, so no silver bullet. Only 1 dodge.',
@@ -18,12 +21,19 @@ class HelpPage {
         this.fill('hunter-chips', this.hunterChips().map(chip => this.chipCard(chip, this.describeOwners(chip))).join(''));
         this.fill('vampire-chips', this.chipCatalog.vampireChips.map(chip => this.chipCard(chip, this.describeVampireChip(chip))).join(''));
         this.fill('zombie-chip', this.chipCard(this.chipCatalog.zombie, 'Gained after every 5th turn, at most 3. 2 HP each.'));
-        this.fill('night-matrix', this.matrixTable(true));
-        this.fill('day-matrix', this.matrixTable(false));
+        for (const ruleset of [this.classic, this.modern]) {
+            const matrix = new FightMatrix(ruleset);
+            this.fill(`night-matrix-${ruleset.kind}`, this.matrixTable(matrix, true));
+            this.fill(`day-matrix-${ruleset.kind}`, this.matrixTable(matrix, false));
+        }
     }
 
     fill(id, html) {
         this.page.getElementById(id).innerHTML = html;
+    }
+
+    tag(ruleset) {
+        return `<span class="tag ${ruleset.kind}">${ruleset.name}</span>`;
     }
 
     hunterChips() {
@@ -35,7 +45,18 @@ class HelpPage {
     }
 
     chipCard(chip, details) {
-        return `<div class="chip">${this.chipImage(chip.key, 'chip-image')}<div><h3>${chip.name}</h3><p>${chip.description}</p><p class="details">${details}</p></div></div>`;
+        return `<div class="chip">${this.chipImage(chip.key, 'chip-image')}<div><h3>${chip.name}</h3>${this.describeChip(chip)}<p class="details">${details}</p></div></div>`;
+    }
+
+    describeChip(chip) {
+        const classicChip = this.classicChips.find(chip.key);
+        if (!classicChip) {
+            return `<p>${this.tag(this.modern)} ${chip.description}</p>`;
+        }
+        if (classicChip.description === chip.description) {
+            return `<p>${chip.description}</p>`;
+        }
+        return `<p>${this.tag(this.classic)} ${classicChip.description}</p><p>${this.tag(this.modern)} ${chip.description}</p>`;
     }
 
     copiesFor(character, chip) {
@@ -53,20 +74,24 @@ class HelpPage {
     }
 
     characterTable() {
-        const rows = this.characterCatalog.all().map(character => {
-            const chips = character === this.characterCatalog.vampire ? this.chipCatalog.vampireChips : this.hunterChips();
+        const rows = this.characterCatalog.all().map((character, index) => {
+            const isVampire = character === this.characterCatalog.vampire;
+            const chips = isVampire ? this.classicChips.vampireChips : this.hunterChips();
             const chipCount = chips.reduce((sum, chip) => sum + this.copiesFor(character, chip), 0);
+            const scareNote = isVampire ? ` (${this.tag(this.modern)} +2 scare)` : '';
+            const classicHp = this.classicCharacters.all()[index].maxHp;
             return `<tr><td><img class="portrait" src="resources/portraits/small/${character.key}.png" alt=""></td><th>${character.name}</th>`
-                + `<td>${character.maxHp}</td><td>${chipCount}</td><td>${this.characterNotes[character.key]}</td></tr>`;
+                + `<td>${classicHp}</td><td>${character.maxHp}</td><td>${chipCount}${scareNote}</td><td>${this.characterNotes[character.key]}</td></tr>`;
         });
-        return `<table><tr><th></th><th>Character</th><th>HP</th><th>Chips</th><th></th></tr>${rows.join('')}</table>`;
+        const header = `<tr><th></th><th>Character</th><th>HP ${this.tag(this.classic)}</th><th>HP ${this.tag(this.modern)}</th><th>Chips</th><th></th></tr>`;
+        return `<table>${header}${rows.join('')}</table>`;
     }
 
-    matrixTable(isNight) {
-        const columns = isNight ? this.matrix.nightColumns : this.matrix.dayColumns;
+    matrixTable(matrix, isNight) {
+        const columns = isNight ? matrix.nightColumns : matrix.dayColumns;
         const header = columns.map(key => `<th>${this.chipImage(key, 'mini')}<br>${this.chipCatalog.find(key).name}</th>`).join('');
         const rows = this.hunterChips().map(chip => {
-            const cells = columns.map(column => this.matrixCell(this.matrix.lookup(isNight, chip.key, column)));
+            const cells = columns.map(column => this.matrixCell(matrix.lookup(isNight, chip.key, column)));
             return `<tr><th class="row-name">${this.chipImage(chip.key, 'mini')} ${chip.name}</th>${cells.join('')}</tr>`;
         });
         return `<table class="matrix"><tr><th>Hunter / Vampire</th>${header}</tr>${rows.join('')}</table>`;

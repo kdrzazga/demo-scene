@@ -1,5 +1,6 @@
 class Hunt {
-    constructor(cityMap, hunters, vampire, random, humanSide = 'hunters') {
+    constructor(cityMap, hunters, vampire, random, humanSide = 'hunters', ruleset = new Ruleset('new')) {
+        this.ruleset = ruleset;
         this.cityMap = cityMap;
         this.hunters = hunters;
         this.vampire = vampire;
@@ -12,19 +13,20 @@ class Hunt {
         this.trailMemory = 6;
         this.zombieInterval = 5;
         this.maxZombies = 3;
-        this.scareFightsLeft = 3;
-        this.vampireDaySight = 1;
-        this.vampireNightSight = 3;
-        this.guardSightByDay = 1;
+        this.scareFightsLeft = ruleset.scareFights;
+        this.vampireDaySight = ruleset.vampireDaySight;
+        this.vampireNightSight = ruleset.vampireNightSight;
+        this.guardSightByDay = ruleset.guardSightByDay;
+        this.regenerationShare = 0.1;
         this.healingEveryDays = 3;
-        this.extraBleedingTurns = { 'van-helsing': 1 };
+        this.extraBleedingTurns = ruleset.extraBleedingTurns;
         this.healingPerTime = 1;
         this.healingAfterFight = 3;
         this.dawnsBetweenRumours = 1;
         this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2, 'thief': 0 };
-        this.thiefTurns = [30, 55];
+        this.thiefTurns = ruleset.thiefTurns;
         this.valuableChips = ['silver-bullet', 'crucifix', 'holy-water', 'peg'];
-        this.chipCatalog = new ChipCatalog();
+        this.chipCatalog = new ChipCatalog(ruleset);
         this.arrestTurns = 4;
         this.turnsBetweenPlots = 12;
         this.lureRange = { nearest: 4, farthest: 6 };
@@ -48,6 +50,7 @@ class Hunt {
         this.guards = {};
         this.knownGuards = new Set();
         this.foughtThisTurn = new Set();
+        this.foughtToday = new Set();
         this.fleeingKeys = new Set();
         this.fedTonight = false;
         this.hunterCities = { 'van-helsing': 'vienna', 'zdenek': 'bucharest', 'holmwood': 'lwow' };
@@ -149,7 +152,7 @@ class Hunt {
     }
 
     spotGuards() {
-        if (this.isNight()) {
+        if (this.isNight() || this.guardSightByDay === null) {
             return;
         }
         for (const [city, watchers] of this.citiesSeenByHunters(this.guardSightByDay)) {
@@ -284,6 +287,9 @@ class Hunt {
     }
 
     woundBitten(fight) {
+        if (!this.ruleset.bitesBleed) {
+            return;
+        }
         for (const [key, bites] of Object.entries(fight.bites)) {
             const hunter = this.findHunter(key);
             if (hunter.isAlive()) {
@@ -516,11 +522,13 @@ class Hunt {
         } else {
             this.zombieCount = fight.zombies.length;
             this.vampire.allowHealing(this.healingAfterFight);
+            this.foughtToday.add(this.vampire.key);
             this.spendScare(fight);
         }
         for (const hunter of this.encounter.hunters) {
             this.foughtThisTurn.add(hunter.key);
             hunter.allowHealing(this.healingAfterFight);
+            this.foughtToday.add(hunter.key);
         }
         this.woundBitten(fight);
         if (!this.vampire.isAlive()) {
@@ -630,7 +638,8 @@ class Hunt {
     }
 
     raiseZombie() {
-        if (this.servantCount() >= this.maxZombies || !this.fedSince(this.turn - this.zombieInterval)) {
+        const isHungry = this.ruleset.zombiesNeedFeeding && !this.fedSince(this.turn - this.zombieInterval);
+        if (this.servantCount() >= this.maxZombies || isHungry) {
             return;
         }
         this.zombieCount += 1;
@@ -644,9 +653,13 @@ class Hunt {
     breakDawn() {
         this.reportVictim();
         this.spreadRumour();
-        if (this.dayNumber() % this.healingEveryDays === 0) {
+        if (!this.ruleset.slowHealing) {
+            this.livingHunters().forEach(hunter => this.regenerate(hunter));
+            this.regenerate(this.vampire);
+        } else if (this.dayNumber() % this.healingEveryDays === 0) {
             this.healWounds();
         }
+        this.foughtToday.clear();
         this.fedTonight = false;
     }
 
@@ -669,6 +682,17 @@ class Hunt {
             this.chronicle[this.turn].region = this.rumour;
             this.record(`Dawn. Rumours say the vampire is in ${this.cityMap.regionName(this.vampireCity)}.`, 'clue');
         }
+    }
+
+    regenerate(combatant) {
+        if (this.foughtToday.has(combatant.key)) {
+            return;
+        }
+        if (combatant.infected) {
+            combatant.infected = false;
+            return;
+        }
+        combatant.changeHp(Math.floor(combatant.maxHp * this.regenerationShare));
     }
 
     healWounds() {

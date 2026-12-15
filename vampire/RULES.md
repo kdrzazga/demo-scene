@@ -4,6 +4,15 @@ Draft 1. A board game for one vampire against three vampire hunters, one of them
 
 Rules marked **[new]** were added while writing this rulebook, to close a gap. They have not been discussed or tested.
 
+**Two versions.** This rulebook describes the **New** rules. The game also offers the **Classic** rules (chosen with Rules on the start screen), which differ only in these points:
+
+- Hunters have 10, 16 and 12 HP, the vampire 45.
+- At every dawn, everyone who did not fight since the previous dawn regenerates 10% of maximum HP, rounded down. A hunter infected by rats misses the next regeneration.
+- The fight matrices are used as listed: no fixed damage for crucifix, holy water and peg, and no tripled silver bullet.
+- No scare chip, no bleeding bites, no thief.
+- The vampire sees every hunter. Hunters find a guard only by ending a move in its city.
+- A zombie rises after every 5th turn whether or not the vampire fed.
+
 ## 1. Goal
 
 **The vampire wins** as soon as he has turned 6 cities or all three hunters are dead, or if he is still alive after 10 days.

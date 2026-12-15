@@ -17,6 +17,7 @@ class VampireMapScene extends MapScene {
         this.trailButton = new Button(this, 1038, 566, 88, '', () => this.togglePlot('false-trail'));
         this.mayorButton = new Button(this, 1130, 566, 88, '', () => this.togglePlot('corrupt-mayor'));
         this.thiefButton = new Button(this, 1222, 566, 88, '', () => this.togglePlot('thief'));
+        this.thiefButton.setVisible(this.hunt.thiefTurns.length > 0);
         this.feedButton = new Button(this, 1061, 618, 134, 'Feed here', () => this.submit(() => this.hunt.submitVampireTurn({ feeds: true })));
         this.guardButton = new Button(this, 1199, 618, 134, '', () => this.toggleGuard());
         return panel;
@@ -174,7 +175,7 @@ class VampireMapScene extends MapScene {
         }
         if (this.hunt.phase === 'vampire') {
             const range = this.hunt.vampireSightRange();
-            const sight = `You see hunters up to ${range} ${range === 1 ? 'road' : 'roads'} away.`;
+            const sight = range === Infinity ? 'You see every hunter.' : `You see hunters up to ${range} ${range === 1 ? 'road' : 'roads'} away.`;
             return this.hunt.isNight() ? `Night. Go to a ringed city, stay, or feed where you are. ${sight}` : `Day. You must sleep, but you can still plot. ${sight}`;
         }
         const hints = {

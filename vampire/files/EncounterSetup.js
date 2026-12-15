@@ -2,6 +2,7 @@ class EncounterSetup extends VampireBattle {
     constructor(hunt) {
         super();
         this.hunt = hunt;
+        this.ruleset = hunt.ruleset;
         this.vampire = hunt.vampire;
         this.isNight = hunt.isNight();
         this.zombieCount = hunt.zombieCount;

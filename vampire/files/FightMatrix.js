@@ -1,5 +1,5 @@
 class FightMatrix {
-    constructor() {
+    constructor(ruleset = new Ruleset('new')) {
         this.nightColumns = ['strength', 'claw', 'teeth', 'wolves', 'rats', 'bats', 'fog', 'vampire-dodge', 'vampire-escape'];
         this.dayColumns = ['strength', 'claw', 'teeth', 'wolves', 'rats', 'bats', 'vampire-dodge', 'vampire-escape'];
         this.nightRows = {
@@ -26,8 +26,8 @@ class FightMatrix {
             'pike': '3/1 3/1 2/2 4/1 0/2 0/1 0/0 1/0:leaves',
             'axe': '4/3 4/2 4/3 3/1 2/1 1/1 0/0 1/0:leaves'
         };
-        this.fixedVampireLoss = { 'crucifix': 6, 'holy-water': 5, 'peg': 7 };
-        this.vampireLossMultipliers = { 'silver-bullet': 3 };
+        this.fixedVampireLoss = ruleset.fixedVampireLoss;
+        this.vampireLossMultipliers = ruleset.vampireLossMultipliers;
         this.scareColumn = 'scare';
         this.scareLossesLike = 'claw';
         this.night = this.parse(this.nightColumns, this.nightRows);

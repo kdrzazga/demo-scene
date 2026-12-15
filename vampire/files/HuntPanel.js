@@ -62,9 +62,11 @@ class HuntPanel {
 
     describeVampire() {
         if (!this.hunt.vampireIsHuman()) {
-            return `Zombies: ${this.hunt.servantCount()}, scare fights left: ${this.hunt.scareFightsLeft}`;
+            const scares = this.hunt.ruleset.hasScare ? `, scare fights left: ${this.hunt.scareFightsLeft}` : '';
+            return `Zombies: ${this.hunt.servantCount()}${scares}`;
         }
-        return `Zombies: ${this.hunt.zombieCount}, guards: ${Object.keys(this.hunt.guards).length}, plot points: ${this.hunt.plotPoints()}, scare fights: ${this.hunt.scareFightsLeft}, thieves: ${this.hunt.thievesLeft()}`;
+        const extras = this.hunt.ruleset.hasScare ? `, scare fights: ${this.hunt.scareFightsLeft}, thieves: ${this.hunt.thievesLeft()}` : '';
+        return `Zombies: ${this.hunt.zombieCount}, guards: ${Object.keys(this.hunt.guards).length}, plot points: ${this.hunt.plotPoints()}${extras}`;
     }
 
     describeHunter(hunter, cityKey) {

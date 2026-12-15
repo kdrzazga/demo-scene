@@ -1,11 +1,12 @@
 class Fight {
-    constructor(hunters, vampire, isNight, zombieCount, random) {
+    constructor(hunters, vampire, isNight, zombieCount, random, ruleset = new Ruleset('new')) {
+        this.ruleset = ruleset;
         this.hunters = hunters;
         this.vampire = vampire;
         this.isNight = isNight;
         this.random = random;
-        this.matrix = new FightMatrix();
-        this.chipCatalog = new ChipCatalog();
+        this.matrix = new FightMatrix(ruleset);
+        this.chipCatalog = new ChipCatalog(ruleset);
         this.maxClashes = 2;
         this.actionsPerClash = 3;
         this.zombieMaxHp = 2;
@@ -265,7 +266,7 @@ class Fight {
             }
             if (result.hunterLoss > 0 && report.vampireChip === 'teeth') {
                 report.healing = this.teethHealing;
-                result.bitten = true;
+                result.bitten = this.ruleset.bitesBleed;
                 this.bites[result.hunter.key] = (this.bites[result.hunter.key] || 0) + 1;
             }
         }

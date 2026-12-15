@@ -17,9 +17,10 @@ class MapChecks {
         }
     }
 
-    newHunt(humanSide = 'hunters') {
-        const characters = new CharacterCatalog();
-        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide);
+    newHunt(humanSide = 'hunters', rulesetKind = 'new') {
+        const ruleset = new Ruleset(rulesetKind);
+        const characters = new CharacterCatalog(ruleset);
+        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide, ruleset);
     }
 
     vampireHuntAt(turn, city) {
@@ -30,8 +31,8 @@ class MapChecks {
         return hunt;
     }
 
-    huntAt(turn, vampireCity) {
-        const hunt = this.newHunt();
+    huntAt(turn, vampireCity, rulesetKind = 'new') {
+        const hunt = this.newHunt('hunters', rulesetKind);
         hunt.turn = turn;
         hunt.vampireCity = vampireCity;
         hunt.visits = { [vampireCity]: turn };
@@ -66,6 +67,31 @@ class MapChecks {
         this.checkComputerHunters();
         this.checkScares();
         this.checkThief();
+        this.checkClassicRules();
+    }
+
+    checkClassicRules() {
+        const hunt = this.huntAt(6, 'skopje', 'classic');
+        const [vanHelsing, zdenek, holmwood] = hunt.hunters;
+        this.check('Classic: hunters have 10, 16 and 12 HP, the vampire 45', [vanHelsing, zdenek, holmwood, hunt.vampire].map(character => character.maxHp).join() === '10,16,12,45');
+        vanHelsing.changeHp(-5);
+        zdenek.changeHp(-5);
+        hunt.vampire.hp = 30;
+        hunt.foughtToday.add('zdenek');
+        hunt.submitMoves({});
+        this.check('Classic: everyone who did not fight regenerates 10% at every dawn', vanHelsing.hp === 6 && zdenek.hp === 11 && hunt.vampire.hp === 34);
+        const hungry = this.huntAt(5, 'skopje', 'classic');
+        hungry.submitMoves({});
+        this.check('Classic: a zombie rises even if he did not feed', hungry.zombieCount === 1);
+        const sighted = this.huntAt(30, 'constanta', 'classic');
+        this.check('Classic: the vampire sees every hunter', sighted.hunters.every(hunter => sighted.seesHunter(hunter)));
+        sighted.turnedCities = { nis: 4, sofia: 5 };
+        this.check('Classic: there is no thief', !sighted.canPlot('thief', sighted.hunters[0]) && sighted.thievesLeft() === 0);
+        const fight = new Fight(sighted.hunters, sighted.vampire, true, 0, Math.random, sighted.ruleset);
+        this.check('Classic: the vampire has no scare chip', !fight.chipKinds(sighted.vampire).includes('scare'));
+        this.check('Classic: the peg deals the listed damage', fight.matrix.lookup(true, 'peg', 'strength').vampireLoss === 4);
+        sighted.woundBitten({ bites: { zdenek: 3 } });
+        this.check('Classic: bites do not bleed', sighted.hunters[1].bleedingPerTurn() === 0);
     }
 
     checkThief() {
