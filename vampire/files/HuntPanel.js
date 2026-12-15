@@ -62,15 +62,26 @@ class HuntPanel {
 
     describeVampire() {
         if (!this.hunt.vampireIsHuman()) {
-            return `Zombies: ${this.hunt.servantCount()}`;
+            const scares = this.hunt.ruleset.hasScare ? `, scare fights left: ${this.hunt.scareFightsLeft}` : '';
+            return `Zombies: ${this.hunt.servantCount()}${scares}`;
         }
-        return `Zombies: ${this.hunt.zombieCount}, guards: ${Object.keys(this.hunt.guards).length}, plot points: ${this.hunt.plotPoints()}`;
+        const extras = this.hunt.ruleset.hasScare ? `, scare fights: ${this.hunt.scareFightsLeft}, thieves: ${this.hunt.thievesLeft()}` : '';
+        return `Zombies: ${this.hunt.zombieCount}, guards: ${Object.keys(this.hunt.guards).length}, plot points: ${this.hunt.plotPoints()}${extras}`;
     }
 
     describeHunter(hunter, cityKey) {
+        const bleeding = hunter.bleedingPerTurn();
+        const place = this.describePlace(hunter, cityKey);
+        return hunter.isAlive() && bleeding > 0 ? `${place}, bleeds ${bleeding}` : place;
+    }
+
+    describePlace(hunter, cityKey) {
         const city = this.hunt.cityName(cityKey);
         if (!hunter.isAlive()) {
             return `Died in ${city}`;
+        }
+        if (this.hunt.vampireIsHuman() && !this.hunt.seesHunter(hunter)) {
+            return 'Out of sight';
         }
         if (this.hunt.inJail(hunter)) {
             return `In jail in ${city} until turn ${this.hunt.plot.releaseTurn}`;
@@ -85,7 +96,8 @@ class HuntPanel {
         this.journalTexts.forEach(text => text.destroy());
         this.journalTexts = [];
         let y = this.journalTop;
-        for (const entry of [...this.hunt.journal].reverse()) {
+        const entries = this.hunt.journal.filter(entry => !(entry.isForHuntersOnly && this.hunt.vampireIsHuman()));
+        for (const entry of entries.reverse()) {
             const style = { ...this.styles.make(13, this.kindColors[entry.kind]), wordWrap: { width: this.width } };
             const text = this.scene.add.text(this.left, y, `${entry.turn}. ${entry.text}`, style);
             if (y + text.height > this.journalBottom) {

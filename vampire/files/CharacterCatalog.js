@@ -1,13 +1,13 @@
 class CharacterCatalog {
-    constructor() {
+    constructor(ruleset = new Ruleset('new')) {
         const noPriestChips = { 'crucifix': 0, 'holy-water': 0 };
         const noHeavyWeapons = { 'pike': 0, 'axe': 0 };
         this.hunters = [
-            { key: 'van-helsing', name: 'Van Helsing', maxHp: 10, chipCopies: noHeavyWeapons },
-            { key: 'billy', name: 'Billy', maxHp: 16, chipCopies: { ...noPriestChips, 'silver-bullet': 0, 'hunter-dodge': 1 } },
-            { key: 'holmwood', name: 'Lord Holmwood', maxHp: 12, chipCopies: { ...noPriestChips, ...noHeavyWeapons, 'silver-bullet': 2 } }
+            { key: 'van-helsing', name: 'Van Helsing', maxHp: ruleset.hunterHp['van-helsing'], chipCopies: noHeavyWeapons },
+            { key: 'zdenek', name: 'Zdenek', maxHp: ruleset.hunterHp['zdenek'], chipCopies: { ...noPriestChips, 'silver-bullet': 0, 'hunter-dodge': 1 } },
+            { key: 'holmwood', name: 'Lord Holmwood', maxHp: ruleset.hunterHp['holmwood'], chipCopies: { ...noPriestChips, ...noHeavyWeapons, 'silver-bullet': 2 } }
         ];
-        this.vampire = { key: 'vampire', name: 'The Vampire', maxHp: 45, chipCopies: {} };
+        this.vampire = { key: 'vampire', name: 'The Vampire', maxHp: ruleset.vampireHp, chipCopies: {} };
     }
 
     all() {

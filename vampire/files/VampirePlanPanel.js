@@ -35,7 +35,7 @@ class VampirePlanPanel extends VampirePanel {
         if (key && index < this.slots.length) {
             this.slots[index].show(this.chipCatalog.find(key));
             this.slots[index].setAlpha(0.7);
-            this.targetTexts[index].setText('Attack\nwhom?');
+            this.targetTexts[index].setText(key === 'scare' ? 'Scare\nwhom?' : 'Attack\nwhom?');
         }
     }
 
@@ -49,7 +49,7 @@ class VampirePlanPanel extends VampirePanel {
 
     copiesToPlan(key) {
         const waiting = this.plan.slice(this.playedActions).filter(choice => choice.chip === key).length;
-        return this.fight.copiesLeft(this.fight.vampire, key) - waiting;
+        return this.fight.playableCopies(this.fight.vampire, key) - waiting;
     }
 
     refreshChips() {

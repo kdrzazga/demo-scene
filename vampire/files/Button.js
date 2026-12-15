@@ -26,6 +26,12 @@ class Button {
         return this;
     }
 
+    setVisible(visible) {
+        this.box.setVisible(visible);
+        this.text.setVisible(visible);
+        return this;
+    }
+
     setEnabled(enabled) {
         this.enabled = enabled;
         this.text.setAlpha(enabled ? 1 : 0.4);

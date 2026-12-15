@@ -1,21 +1,25 @@
 class Fight {
-    constructor(hunters, vampire, isNight, zombieCount, random) {
+    constructor(hunters, vampire, isNight, zombieCount, random, ruleset = new Ruleset('new')) {
+        this.ruleset = ruleset;
         this.hunters = hunters;
         this.vampire = vampire;
         this.isNight = isNight;
         this.random = random;
-        this.matrix = new FightMatrix();
-        this.chipCatalog = new ChipCatalog();
+        this.matrix = new FightMatrix(ruleset);
+        this.chipCatalog = new ChipCatalog(ruleset);
         this.maxClashes = 2;
         this.actionsPerClash = 3;
         this.zombieMaxHp = 2;
         this.teethHealing = 2;
         this.stakeChance = 0.02;
+        this.scareMinHunters = 2;
+        this.scared = [];
         this.clashNumber = 1;
         this.actionNumber = 1;
         this.hunterPlans = null;
         this.vampirePlan = null;
         this.outcome = null;
+        this.bites = {};
         this.previousVampireChip = null;
         this.presentKeys = new Set(hunters.map(hunter => hunter.key));
         this.chipsLeft = {};
@@ -43,7 +47,21 @@ class Fight {
     }
 
     availableChips(combatant) {
-        return this.chipKinds(combatant).filter(chip => this.copiesLeft(combatant, chip) > 0);
+        return this.chipKinds(combatant).filter(chip => this.playableCopies(combatant, chip) > 0);
+    }
+
+    playableCopies(combatant, chip) {
+        return chip === 'scare' && !this.scareWorks() ? 0 : this.copiesLeft(combatant, chip);
+    }
+
+    scareWorks() {
+        return this.activeHunters().length >= this.scareMinHunters;
+    }
+
+    limitScares(scareFightsLeft) {
+        if (this.vampire.key in this.chipsLeft && 'scare' in this.chipsLeft[this.vampire.key]) {
+            this.chipsLeft[this.vampire.key].scare = scareFightsLeft > 0 ? this.copiesLeft(this.vampire, 'scare') : 0;
+        }
     }
 
     targetCount(vampireChip) {
@@ -101,6 +119,7 @@ class Fight {
             vampireEscaped: false,
             escapeBlockers: [],
             zombiesKilled: 0,
+            scareWorks: vampireChoice.chip === 'scare' && this.scareWorks(),
             outcome: null
         };
         for (const hunter of this.activeHunters()) {
@@ -142,6 +161,9 @@ class Fight {
             this.validateChips(hunter, hunterPlans[hunter.key]);
         }
         this.validateChips(this.vampire, vampirePlan.map(choice => choice.chip));
+        if (vampirePlan.some(choice => choice.chip === 'scare') && !this.scareWorks()) {
+            throw new Error('The vampire can scare only 2 or more hunters');
+        }
         vampirePlan.forEach(choice => this.validateTargets(choice));
     }
 
@@ -164,19 +186,24 @@ class Fight {
         const cell = this.matrix.lookup(this.isNight, chip, vampireChoice.chip);
         const targeted = vampireChoice.targets.includes(hunter.key);
         const zombie = this.chipCanBeIntercepted(chip) ? this.zombieBlocking(hunter) : null;
+        const scared = report.scareWorks && targeted;
         const result = {
             hunter: hunter,
             chip: chip,
             targeted: targeted,
-            vampireLoss: this.vampireLossFrom(chip, cell, zombie),
+            vampireLoss: scared ? 0 : this.vampireLossFrom(chip, cell, zombie),
             hunterLoss: targeted ? cell.hunterLoss : 0,
-            zombie: zombie,
-            fled: false,
+            zombie: scared ? null : zombie,
+            fled: scared,
+            scared: scared,
             fleeBlocked: false,
             knockedOut: false,
-            infected: false
+            infected: false,
+            bitten: false
         };
-        if (chip === 'hunter-escape') {
+        if (scared) {
+            this.scared.push(hunter.key);
+        } else if (chip === 'hunter-escape') {
             result.fleeBlocked = targeted && cell.escapeBlocked;
             result.fled = !result.fleeBlocked;
         }
@@ -239,6 +266,8 @@ class Fight {
             }
             if (result.hunterLoss > 0 && report.vampireChip === 'teeth') {
                 report.healing = this.teethHealing;
+                result.bitten = this.ruleset.bitesBleed;
+                this.bites[result.hunter.key] = (this.bites[result.hunter.key] || 0) + 1;
             }
         }
         this.vampire.changeHp(report.staked ? -this.vampire.hp : report.healing - report.vampireLoss);

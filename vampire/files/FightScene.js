@@ -24,6 +24,7 @@ class FightScene extends Phaser.Scene {
             onChoose: () => this.refreshButton()
         };
         this.createPanels(hunters);
+        new HelpButton(this, 1256, 24);
         this.beginClash();
     }
 

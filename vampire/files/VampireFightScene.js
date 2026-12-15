@@ -108,7 +108,8 @@ class VampireFightScene extends FightScene {
         if (this.aimedChip) {
             const missing = this.fight.targetCount(this.aimedChip) - this.aimedKeys.length;
             const name = this.narrator.chipCatalog.find(this.aimedChip).name;
-            return `${name}: click the portrait of ${missing} ${missing === 1 ? 'hunter' : 'hunters'} to attack.`;
+            const verb = this.aimedChip === 'scare' ? 'drive out of the fight' : 'attack';
+            return `${name}: click the portrait of ${missing} ${missing === 1 ? 'hunter' : 'hunters'} to ${verb}.`;
         }
         const lines = ['Choose three of your chips, in the order you want to play them.', 'Click a chip in a slot to take it back.'];
         if (this.fight.zombies.length > 0) {

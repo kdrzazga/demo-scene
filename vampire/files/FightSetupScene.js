@@ -21,6 +21,7 @@ class FightSetupScene extends Phaser.Scene {
         }
         this.setup = this.registry.get('fightSetup');
         this.refreshers = [];
+        new HelpButton(this, 1244, 38);
         this.add.text(640, 38, 'PREPARE THE FIGHT', this.styles.make(26, this.styles.gold)).setOrigin(0.5);
         this.add.text(640, 588, 'Choose who fights, day or night, and how many zombies protect the vampire.', this.styles.make(16)).setOrigin(0.5);
         this.setup.hunters.forEach((hunter, index) => this.addHunter(hunter, this.firstHunterX + index * this.hunterSpacing));

@@ -426,6 +426,32 @@ def fog():
     chip.finish('fog')
 
 
+def scare():
+    chip = vampire_chip(18)
+    chip.paint(chip.field, chip.radial('#3a0a10', '#050102', (128, 112), 110), 0.9)
+    for radius, opacity in ((92, 0.25), (74, 0.35), (56, 0.5)):
+        ring = chip.mask(ellipse(128, 112, radius, radius * 0.8, count=120)) - chip.mask(ellipse(128, 112, radius - 4, radius * 0.8 - 4, count=120))
+        chip.paint(ring.clip(0, 1), '#ff4a3a', opacity, chip.field)
+    for side in (-1, 1):
+        x = 128 + side * 28
+        brow = [(x - side * 26, 88), (x + side * 22, 98), (x + side * 20, 104), (x - side * 24, 96)]
+        chip.flat([brow], '#120205', 1, 0.8)
+        chip.glow(ellipse(x, 112, 26, 14), '#ff2a1a', 0.8, 10)
+        eye = [(x - side * 22, 108), (x, 104), (x + side * 18, 114), (x, 120)]
+        chip.flat([smooth(eye, True)], '#ffd2a0', 1, 0.6)
+        chip.flat([ellipse(x, 112, 5, 7)], '#b00010', 1, 0.4)
+        chip.flat([ellipse(x, 112, 2, 4)], '#0a0000', 1, 0.2)
+    for angle in (-30, -10, 10, 30):
+        for side in (-1, 1):
+            spike = transform([(-3, 0), (3, 0), (0, -18)], 128 + side * 86, 112, 1, side * 90 + angle)
+            chip.flat([spike], '#ff7a4a', 0.55, 1)
+    figure = smooth([(184, 150), (194, 146), (198, 156), (192, 176), (200, 196), (194, 198), (186, 180), (178, 196), (172, 194), (180, 172), (174, 160)], True)
+    chip.flat([figure], '#e8d8c8', 0.85, 0.8)
+    chip.flat([ellipse(190, 140, 6, 6)], '#e8d8c8', 0.85, 0.6)
+    chip.target_pips(1)
+    chip.finish('scare')
+
+
 def hunter_back():
     chip = hunter_chip(30)
     for angle in range(0, 360, 45):
@@ -475,7 +501,7 @@ def zombie():
 
 if __name__ == '__main__':
     for draw_chip in (crucifix, peg, silver_bullet, holy_water, knife, sword, pike, axe, hunter_escape, hunter_back,
-                      strength, claw, teeth, wolves, rats, bats, fog, vampire_escape, vampire_back, zombie):
+                      strength, claw, teeth, wolves, rats, bats, fog, scare, vampire_escape, vampire_back, zombie):
         draw_chip()
     dodge(hunter_chip(9), gentleman, '#bcd8ee', 'hunter-dodge')
     dodge(vampire_chip(19), nobleman, '#ff9a9a', 'vampire-dodge')

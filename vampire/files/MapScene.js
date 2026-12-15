@@ -17,6 +17,7 @@ class MapScene extends Phaser.Scene {
         this.tokens = this.hunt.hunters.map(hunter => ({ hunter: hunter, token: new MapToken(this, hunter.key, this.tokenSize, () => this.select(hunter)) }));
         this.vampireToken = new MapToken(this, 'vampire', this.tokenSize + 8, null);
         this.panel = this.createPanel();
+        new HelpButton(this, 1252, 27);
         this.hint = this.add.text(490, 694, '', { ...this.styles.make(16, '#ffffff'), backgroundColor: '#150a0e', padding: { x: 10, y: 4 } }).setOrigin(0.5).setDepth(8);
         this.beginPlanning(false);
     }

@@ -1,12 +1,14 @@
 class FightSetup extends VampireBattle {
     constructor() {
         super();
-        const characters = new CharacterCatalog();
+        this.ruleset = new Ruleset('new');
+        const characters = new CharacterCatalog(this.ruleset);
         this.hunters = characters.hunters.map(profile => new Combatant(profile));
         this.vampire = new Combatant(characters.vampire);
         this.fightingKeys = new Set(this.hunters.map(hunter => hunter.key));
         this.isNight = true;
         this.zombieCount = 0;
+        this.scareFightsLeft = 1;
         this.maxZombies = 3;
         this.humanSide = 'hunters';
         this.nextScene = 'FightSetupScene';

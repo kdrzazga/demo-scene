@@ -36,6 +36,9 @@ class FightNarrator {
 
     hunterLine(result) {
         const parts = [`${result.hunter.name}: ${this.chipCatalog.find(result.chip).name}`];
+        if (result.scared) {
+            parts.push('flees in terror');
+        }
         if (result.zombie) {
             parts.push('stopped by a zombie');
         }
@@ -45,9 +48,12 @@ class FightNarrator {
         if (result.infected) {
             parts.push('infected');
         }
+        if (result.bitten) {
+            parts.push('bitten');
+        }
         if (result.knockedOut) {
             parts.push('is dead');
-        } else if (result.fled) {
+        } else if (result.fled && !result.scared) {
             parts.push('gets away');
         } else if (result.fleeBlocked) {
             parts.push('cannot get away');

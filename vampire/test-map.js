@@ -17,9 +17,10 @@ class MapChecks {
         }
     }
 
-    newHunt(humanSide = 'hunters') {
-        const characters = new CharacterCatalog();
-        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide);
+    newHunt(humanSide = 'hunters', rulesetKind = 'new') {
+        const ruleset = new Ruleset(rulesetKind);
+        const characters = new CharacterCatalog(ruleset);
+        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide, ruleset);
     }
 
     vampireHuntAt(turn, city) {
@@ -30,8 +31,8 @@ class MapChecks {
         return hunt;
     }
 
-    huntAt(turn, vampireCity) {
-        const hunt = this.newHunt();
+    huntAt(turn, vampireCity, rulesetKind = 'new') {
+        const hunt = this.newHunt('hunters', rulesetKind);
         hunt.turn = turn;
         hunt.vampireCity = vampireCity;
         hunt.visits = { [vampireCity]: turn };
@@ -41,7 +42,7 @@ class MapChecks {
     }
 
     fakeFight(hunt, standing, zombieCount = 0) {
-        return { zombies: Array.from({ length: zombieCount }, () => ({ hp: 2 })), activeHunters: () => standing };
+        return { zombies: Array.from({ length: zombieCount }, () => ({ hp: 2 })), activeHunters: () => standing, bites: {}, scared: [] };
     }
 
     keysOf(hunters) {
@@ -59,8 +60,73 @@ class MapChecks {
         this.checkDawn();
         this.checkEndings();
         this.checkWholeHunts();
+        this.checkBites();
+        this.checkSight();
+        this.checkGuardSight();
         this.checkHumanVampire();
         this.checkComputerHunters();
+        this.checkScares();
+        this.checkThief();
+        this.checkClassicRules();
+    }
+
+    checkClassicRules() {
+        const hunt = this.huntAt(6, 'skopje', 'classic');
+        const [vanHelsing, zdenek, holmwood] = hunt.hunters;
+        this.check('Classic: hunters have 10, 16 and 12 HP, the vampire 45', [vanHelsing, zdenek, holmwood, hunt.vampire].map(character => character.maxHp).join() === '10,16,12,45');
+        vanHelsing.changeHp(-5);
+        zdenek.changeHp(-5);
+        hunt.vampire.hp = 30;
+        hunt.foughtToday.add('zdenek');
+        hunt.submitMoves({});
+        this.check('Classic: everyone who did not fight regenerates 10% at every dawn', vanHelsing.hp === 6 && zdenek.hp === 11 && hunt.vampire.hp === 34);
+        const hungry = this.huntAt(5, 'skopje', 'classic');
+        hungry.submitMoves({});
+        this.check('Classic: a zombie rises even if he did not feed', hungry.zombieCount === 1);
+        const sighted = this.huntAt(30, 'constanta', 'classic');
+        this.check('Classic: the vampire sees every hunter', sighted.hunters.every(hunter => sighted.seesHunter(hunter)));
+        sighted.turnedCities = { nis: 4, sofia: 5 };
+        this.check('Classic: there is no thief', !sighted.canPlot('thief', sighted.hunters[0]) && sighted.thievesLeft() === 0);
+        const fight = new Fight(sighted.hunters, sighted.vampire, true, 0, Math.random, sighted.ruleset);
+        this.check('Classic: the vampire has no scare chip', !fight.chipKinds(sighted.vampire).includes('scare'));
+        this.check('Classic: the peg deals the listed damage', fight.matrix.lookup(true, 'peg', 'strength').vampireLoss === 4);
+        sighted.woundBitten({ bites: { zdenek: 3 } });
+        this.check('Classic: bites do not bleed', sighted.hunters[1].bleedingPerTurn() === 0);
+    }
+
+    checkThief() {
+        const hunt = this.huntWithPlotPoints();
+        const [vanHelsing, zdenek] = hunt.hunters;
+        this.check('no thief before turn 30', !hunt.canPlot('thief', vanHelsing));
+        hunt.turn = 30;
+        hunt.random = () => 0;
+        hunt.startPlot({ kind: 'thief', hunterKey: 'van-helsing' });
+        const robbedFight = new Fight([vanHelsing], hunt.vampire, true, 0, Math.random);
+        this.check('the thief steals a valuable chip for good', robbedFight.copiesLeft(vanHelsing, 'crucifix') === 0 && robbedFight.copiesLeft(vanHelsing, 'holy-water') === 1);
+        this.check('a thief costs no plot points', hunt.plotPoints() === 2);
+        hunt.nextPlotTurn = 0;
+        this.check('the second thief waits for turn 55', !hunt.canPlot('thief', zdenek));
+        hunt.turn = 55;
+        hunt.startPlot({ kind: 'thief', hunterKey: 'zdenek' });
+        this.check('Zdenek can lose his peg', hunt.valuablesOf(zdenek).length === 0);
+        hunt.nextPlotTurn = 0;
+        hunt.lastPlotVictim = null;
+        this.check('only two thieves per game', !hunt.canPlot('thief', vanHelsing) && hunt.thievesLeft() === 0);
+    }
+
+    checkScares() {
+        const hunt = this.huntAt(3, 'craiova');
+        hunt.guide.chooseNightAction = () => ({ feeds: false, city: 'bucharest' });
+        hunt.submitMoves({});
+        this.check('the vampire can scare in 3 fights', hunt.scareFightsLeft === 3);
+        hunt.scareFightsLeft = 0;
+        const spent = new EncounterSetup(hunt).createFight(Math.random);
+        this.check('no scare chip after 3 fights with scares', spent.copiesLeft(spent.vampire, 'scare') === 0);
+        hunt.scareFightsLeft = 3;
+        const fresh = new EncounterSetup(hunt).createFight(Math.random);
+        this.check('two scare chips per fight', fresh.copiesLeft(fresh.vampire, 'scare') === 2);
+        hunt.finishFight({ ...this.fakeFight(hunt, []), scared: ['zdenek', 'holmwood'] });
+        this.check('a fight with two scares uses one of the 3 fights', hunt.scareFightsLeft === 2);
     }
 
     checkMap() {
@@ -137,9 +203,9 @@ class MapChecks {
         const ambushed = hunt.hunters[1];
         this.check('the vampire can attack a hunter by night', hunt.phase === 'fighting' && hunt.encounter.isAmbush);
         hunt.finishFight(this.fakeFight(hunt, []));
-        this.check('a hunter who fled chooses a nearby city', hunt.phase === 'fleeing' && this.keysOf(hunt.movers()) === 'billy');
+        this.check('a hunter who fled chooses a nearby city', hunt.phase === 'fleeing' && this.keysOf(hunt.movers()) === 'zdenek');
         this.check('a hunter who fled cannot stay', this.isRejected(() => hunt.submitFlight({})));
-        hunt.submitFlight({ billy: 'ploiesti' });
+        hunt.submitFlight({ zdenek: 'ploiesti' });
         this.check('the other hunters still move after an attack', hunt.phase === 'moving' && hunt.turn === 4 && !hunt.movers().includes(ambushed) && hunt.movers().length === 2);
         this.check('he never hides in a hunter\'s city', hunt.huntersIn(hunt.vampireCity).length === 0);
     }
@@ -147,24 +213,26 @@ class MapChecks {
     huntWithPlotPoints() {
         const hunt = this.huntAt(8, 'skopje');
         hunt.turnedCities = { nis: 4, sofia: 5 };
+        hunt.vampireDaySight = 99;
+        hunt.vampireNightSight = 99;
         return hunt;
     }
 
     checkPlots() {
         let hunt = this.huntWithPlotPoints();
-        let [vanHelsing, billy] = hunt.hunters;
+        let [vanHelsing, zdenek] = hunt.hunters;
         this.check('a false trail leads 4 to 6 roads away', this.isRejected(() => hunt.startPlot({ kind: 'false-trail', hunterKey: 'van-helsing', city: 'budapest' })));
         hunt.startPlot({ kind: 'false-trail', hunterKey: 'van-helsing', city: 'belgrade' });
         this.check('a lured hunter must take the fastest way', hunt.destinationsFor(vanHelsing).sort().join() === 'pecs,zagreb');
-        this.check('only one plot can run at a time', !hunt.canPlot('false-trail', billy));
+        this.check('only one plot can run at a time', !hunt.canPlot('false-trail', zdenek));
         hunt.submitMoves({});
         const isStillLured = hunt.isLured(vanHelsing);
         hunt.submitMoves({});
         this.check('a lured hunter is free on arrival', isStillLured && hunt.plot === null && hunt.hunterAt(vanHelsing) === 'belgrade');
-        this.check('the next plot must wait 12 turns', hunt.nextPlotTurn === 20 && !hunt.canPlot('false-trail', billy));
+        this.check('the next plot must wait 12 turns', hunt.nextPlotTurn === 20 && !hunt.canPlot('false-trail', zdenek));
         hunt.nextPlotTurn = 0;
-        this.check('nobody is the victim twice in a row', !hunt.canPlot('false-trail', vanHelsing) && hunt.canPlot('false-trail', billy));
-        this.check('a plot costs points', hunt.plotPoints() === 1 && !hunt.canPlot('corrupt-mayor', billy));
+        this.check('nobody is the victim twice in a row', !hunt.canPlot('false-trail', vanHelsing) && hunt.canPlot('false-trail', zdenek));
+        this.check('a plot costs points', hunt.plotPoints() === 1 && !hunt.canPlot('corrupt-mayor', zdenek));
 
         hunt = this.huntWithPlotPoints();
         vanHelsing = hunt.hunters[0];
@@ -181,9 +249,9 @@ class MapChecks {
 
         hunt = this.huntWithPlotPoints();
         hunt.visits.vienna = 1;
-        hunt.hunterCities.billy = 'brno';
+        hunt.hunterCities.zdenek = 'brno';
         hunt.startPlot({ kind: 'corrupt-mayor', hunterKey: 'van-helsing' });
-        hunt.submitMoves({ billy: 'vienna' });
+        hunt.submitMoves({ zdenek: 'vienna' });
         this.check('another hunter frees the prisoner', hunt.plot === null && hunt.movers().length === 3);
     }
 
@@ -237,27 +305,53 @@ class MapChecks {
         this.check('guards count towards his 3 zombies', hunt.servantCount() === 3);
 
         hunt = this.huntAt(8, 'budapest');
-        hunt.hunterCities.billy = 'szeged';
+        hunt.hunterCities.zdenek = 'szeged';
         hunt.guards = { brno: 2 };
-        hunt.submitMoves({ 'van-helsing': 'brno', billy: 'budapest' });
+        hunt.submitMoves({ 'van-helsing': 'brno', zdenek: 'budapest' });
         hunt.finishFight(this.playGuardFight(hunt, () => ['sword', 'knife', 'knife']));
         this.check('a guard fight and a vampire fight can share a turn', hunt.phase === 'fighting' && hunt.encounter.kind === 'vampire' && hunt.turn === 8);
     }
 
     checkDawn() {
         const hunt = this.huntAt(6, 'skopje');
-        const [vanHelsing, billy, holmwood] = hunt.hunters;
-        hunt.hunters.forEach(hunter => hunter.changeHp(-5));
+        hunt.hunters.forEach(hunter => { hunter.changeHp(-5); hunter.allowHealing(3); });
         hunt.vampire.hp = 20;
-        hunt.foughtToday.add('billy');
-        holmwood.infected = true;
+        hunt.vampire.allowHealing(3);
         hunt.submitMoves({});
-        this.check('at dawn hunters regain 1 HP and the vampire 4', vanHelsing.hp === 6 && hunt.vampire.hp === 24);
-        this.check('no regeneration after a fight or rats', billy.hp === 11 && holmwood.hp === 7 && !holmwood.infected);
+        this.check('no healing on the 1st and 2nd dawn', hunt.hunters.every(hunter => hunter.hp === hunter.maxHp - 5) && hunt.vampire.hp === 20);
+        const healing = this.huntAt(18, 'skopje');
+        const [vanHelsing, zdenek, holmwood] = healing.hunters;
+        vanHelsing.changeHp(-3);
+        zdenek.changeHp(-8);
+        holmwood.changeHp(-12);
+        healing.hunters.forEach(hunter => hunter.allowHealing(3));
+        holmwood.infected = true;
+        healing.vampire.hp = 20;
+        healing.vampire.allowHealing(3);
+        healing.submitMoves({});
+        this.check('every 3rd dawn the most hurt hunter heals 1 HP', zdenek.hp === 17 && vanHelsing.hp === 7);
+        this.check('an infected hunter misses that healing', holmwood.hp === 8 && !holmwood.infected);
+        this.check('every 3rd dawn the vampire heals 1 HP', healing.vampire.hp === 21);
+        const combatant = new Combatant(new CharacterCatalog().vampire);
+        combatant.hp = 40;
+        combatant.allowHealing(3);
+        const healed = [1, 1, 1, 1].map(() => combatant.heal(1)).join();
+        this.check('at most 3 HP heal after a fight', healed === '1,1,1,0' && combatant.hp === 43);
+        combatant.hp = combatant.maxHp - 1;
+        combatant.allowHealing(3);
+        this.check('healing never reaches full HP', combatant.heal(1) === 0 && combatant.hp === combatant.maxHp - 1);
+        const untouched = new Combatant(new CharacterCatalog().vampire);
+        untouched.hp = 30;
+        this.check('no healing without a fight', untouched.heal(1) === 0);
         this.check('a rumour names his region at dawn', hunt.rumour === 'balkans');
         const later = this.huntAt(5, 'skopje');
+        later.turnedCities.sarajevo = 3;
         later.submitMoves({});
-        this.check('a zombie joins him after the 5th turn', later.zombieCount === 1);
+        this.check('a zombie joins him after the 5th turn if he fed', later.zombieCount === 1);
+        const hungry = this.huntAt(10, 'skopje');
+        hungry.turnedCities.sarajevo = 5;
+        hungry.submitMoves({});
+        this.check('no zombie rises if he did not feed in those 5 turns', hungry.zombieCount === 0);
     }
 
     checkEndings() {
@@ -319,6 +413,72 @@ class MapChecks {
         }));
     }
 
+    checkSight() {
+        const hunt = this.huntAt(4, 'brno');
+        hunt.turnedCities = { nis: 4, sofia: 5 };
+        const [vanHelsing, zdenek, holmwood] = hunt.hunters;
+        this.check('at night the vampire sees hunters up to 3 roads away', hunt.seesHunter(vanHelsing) && hunt.seesHunter(holmwood) && !hunt.seesHunter(zdenek)
+            && this.keysOf(hunt.visibleHunters()) === 'van-helsing,holmwood');
+        this.check('he plots only against hunters he sees', hunt.canPlot('false-trail', vanHelsing) && !hunt.canPlot('false-trail', zdenek));
+        hunt.turn = 8;
+        this.check('by day he sees only 1 road away', hunt.seesHunter(vanHelsing) && !hunt.seesHunter(holmwood));
+        hunt.turn = 9;
+        hunt.spotGuards();
+        this.check('hunters never spot the vampire himself', !('brno' in hunt.sightings));
+        hunt.vampireCity = 'targu-mures';
+        this.check('the computer vampire ignores hunters out of sight', hunt.visibleHunters().length === 0 && hunt.guide.roadsToHunters('targu-mures') === Infinity);
+    }
+
+    checkGuardSight() {
+        const hunt = this.huntAt(7, 'skopje');
+        hunt.guards = { brno: 2, pecs: 2 };
+        hunt.spotGuards();
+        this.check('by day hunters see guards 1 road away', hunt.knownGuards.has('brno') && !hunt.knownGuards.has('pecs'));
+        delete hunt.guards.brno;
+        hunt.spotGuards();
+        this.check('and see when a guard is gone', !hunt.knownGuards.has('brno'));
+        hunt.guards.brno = 2;
+        hunt.turn = 4;
+        hunt.spotGuards();
+        this.check('but not at night', !hunt.knownGuards.has('brno'));
+    }
+
+    checkBites() {
+        const hunt = this.huntAt(2, 'skopje');
+        const zdenek = hunt.hunters[1];
+        const biteFight = bites => ({ ...this.fakeFight(hunt, [zdenek]), bites: { zdenek: bites } });
+        const fightAgain = bites => {
+            hunt.phase = 'fighting';
+            hunt.encounter = { kind: 'vampire', city: 'skopje', hunters: [zdenek], isAmbush: true };
+            hunt.finishFight(biteFight(bites));
+        };
+        const hpEachTurn = [];
+        const playTurn = () => {
+            hunt.turn += 1;
+            hunt.foughtThisTurn.clear();
+            hunt.bleedHunters();
+            hpEachTurn.push(zdenek.hp);
+        };
+        fightAgain(3);
+        playTurn();
+        playTurn();
+        fightAgain(1);
+        playTurn();
+        playTurn();
+        playTurn();
+        this.check('each bite makes a hunter bleed 1 HP a turn, and wounds add up', hpEachTurn.join() === '23,22,20,20,20');
+        const priestHunt = this.huntAt(2, 'skopje');
+        const vanHelsing = priestHunt.hunters[0];
+        priestHunt.phase = 'fighting';
+        priestHunt.encounter = { kind: 'vampire', city: 'skopje', hunters: [vanHelsing], isAmbush: true };
+        priestHunt.finishFight({ ...this.fakeFight(priestHunt, [vanHelsing]), bites: { 'van-helsing': 3 } });
+        this.check('Van Helsing bleeds 1 turn longer: 3 bites, 4 turns', vanHelsing.wounds.join() === '4');
+        zdenek.hp = 1;
+        zdenek.addWound(2);
+        hunt.bleedHunters();
+        this.check('a hunter can bleed to death', !zdenek.isAlive() && hunt.livingHunters().length === 2);
+    }
+
     checkHumanVampire() {
         let hunt = this.newHunt('vampire');
         this.check('a human vampire chooses his lair', hunt.phase === 'lair' && this.isRejected(() => hunt.submitLair('brno')));
@@ -332,11 +492,11 @@ class MapChecks {
         this.check('a human vampire can feed by night', hunt.turnedCities.skopje === 4 && hunt.phase === 'vampire' && hunt.turn === 5);
 
         hunt = this.vampireHuntAt(4, 'skopje');
-        const billy = hunt.hunters[1];
-        hunt.hunterCities.billy = 'nis';
+        const zdenek = hunt.hunters[1];
+        hunt.hunterCities.zdenek = 'nis';
         hunt.submitVampireTurn({ feeds: false, city: 'nis', leavesGuard: false });
         this.check('a human vampire can attack a hunter', hunt.phase === 'fighting' && hunt.encounter.isAmbush);
-        hunt.finishFight(this.fakeFight(hunt, [billy]));
+        hunt.finishFight(this.fakeFight(hunt, [zdenek]));
         this.check('after a fight he chooses where to flee', hunt.phase === 'retreating' && this.isRejected(() => hunt.submitRetreat('nis')));
         hunt.submitRetreat('sofia');
         this.check('then the other hunters move', hunt.vampireCity === 'sofia' && hunt.phase === 'vampire' && hunt.turn === 5);

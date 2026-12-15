@@ -222,6 +222,6 @@ if __name__ == '__main__':
     MapPainting().run()
     gold = ('#ffe6a0', '#8a5a1c')
     paint_token('van-helsing', 360, 375, 215, gold)
-    paint_token('billy', 360, 375, 235, gold)
+    paint_token('zdenek', 360, 375, 235, gold)
     paint_token('holmwood', 360, 375, 215, gold)
     paint_token('vampire', 360, 375, 215, ('#ff8078', '#5a0a10'))
