@@ -10,9 +10,7 @@
 .const NAME_CELL_ROWS = 2
 .const NAME_SLOT_COLUMNS = 13
 .const NAMES_PER_KOALA_ROW = 3
-.const NAMES_PICTURE = $a000
-.const NAMES_PICTURE_SCREEN = NAMES_PICTURE + 8000
-.const NAMES_PICTURE_COLOR = NAMES_PICTURE + 9000
+.const PACKED_NAMES = $4800
 .const NAME_SCENE_BITMAP = $6000
 .const NAME_SCENE_SCREEN = $4400
 .const NAME_SCENE_COLOR = $d800
@@ -167,6 +165,42 @@
 .eval nameWidths.lock()
 .const NAME_GROUP_COUNT = groupCount
 
+.var packedSourceCells = List()
+.var packedNameAddresses = List()
+.var packedNamesEnd = PACKED_NAMES
+.for (var index = 0; index < nameWidths.size(); index++) {
+    .eval packedSourceCells.add(index < NAME_COUNT ? nameSlotCell(index) : (THANKS_SOURCE_ROW + (index - NAME_COUNT) * NAME_CELL_ROWS) * 40)
+    .eval packedNameAddresses.add(packedNamesEnd)
+    .eval packedNamesEnd = packedNamesEnd + nameWidths.get(index) * NAME_CELL_ROWS * 10
+}
+.eval packedSourceCells.lock()
+.eval packedNameAddresses.lock()
+
+.macro PackedNames() {
+    .for (var index = 0; index < nameWidths.size(); index++) {
+        .for (var row = 0; row < NAME_CELL_ROWS; row++) {
+            .var firstCell = packedSourceCells.get(index) + row * 40
+            .fill nameWidths.get(index) * 8, namesPicture.getBitmap(firstCell * 8 + i)
+            .fill nameWidths.get(index), namesPicture.getScreenRam(firstCell + i)
+            .fill nameWidths.get(index), namesPicture.getColorRam(firstCell + i)
+        }
+    }
+}
+
+.macro TakePackedBytes(byteCount, target) {
+    lda packedAddress
+    sta target + 1
+    lda packedAddress + 1
+    sta target + 2
+    clc
+    lda packedAddress
+    adc byteCount
+    sta packedAddress
+    bcc !+
+    inc packedAddress + 1
+!:
+}
+
 .macro CellToBitmapAddress(cell, base, target) {
     lda cell
     sta target + 1
@@ -256,10 +290,10 @@ groupProcessed:
 
 pasteName:
 	ldy placementName, x
-	lda nameSourceCellLow, y
-	sta sourceCell
-	lda nameSourceCellHigh, y
-	sta sourceCell + 1
+	lda packedNameLow, y
+	sta packedAddress
+	lda packedNameHigh, y
+	sta packedAddress + 1
 	lda nameCellCount, y
 	sta cellCount
 	asl
@@ -273,10 +307,10 @@ pasteName:
 	lda #NAME_CELL_ROWS
 	sta nameRowsLeft
 pasteNameRow:
-	:CellToBitmapAddress(sourceCell, NAMES_PICTURE, readNameBitmap)
+	:TakePackedBytes(bitmapByteCount, readNameBitmap)
+	:TakePackedBytes(cellCount, readNameScreen)
+	:TakePackedBytes(cellCount, readNameColor)
 	:CellToBitmapAddress(targetCell, NAME_SCENE_BITMAP, writeNameBitmap)
-	:CellToAddress(sourceCell, NAMES_PICTURE_SCREEN, readNameScreen)
-	:CellToAddress(sourceCell, NAMES_PICTURE_COLOR, readNameColor)
 	:CellToAddress(targetCell, NAME_SCENE_SCREEN, writeNameScreen)
 	:CellToAddress(targetCell, NAME_SCENE_COLOR, writeNameColor)
 	lda pasteMode
@@ -316,12 +350,6 @@ writeNameColor:
 	bne !-
 nameRowDone:
 	clc
-	lda sourceCell
-	adc #40
-	sta sourceCell
-	bcc !+
-	inc sourceCell + 1
-!:	clc
 	lda targetCell
 	adc #40
 	sta targetCell
@@ -346,7 +374,7 @@ currentPlacement:
 	.byte 0
 groupEndPlacement:
 	.byte 0
-sourceCell:
+packedAddress:
 	.word 0
 targetCell:
 	.word 0
@@ -361,12 +389,10 @@ nameGroupStarts:
 	.fill groupStarts.size(), groupStarts.get(i)
 nameCellCount:
 	.fill NAME_COUNT + THANKS_LINES, nameWidths.get(i)
-nameSourceCellLow:
-	.fill NAME_COUNT, <nameSlotCell(i)
-	.fill THANKS_LINES, <((THANKS_SOURCE_ROW + i * NAME_CELL_ROWS) * 40)
-nameSourceCellHigh:
-	.fill NAME_COUNT, >nameSlotCell(i)
-	.fill THANKS_LINES, >((THANKS_SOURCE_ROW + i * NAME_CELL_ROWS) * 40)
+packedNameLow:
+	.fill packedNameAddresses.size(), <packedNameAddresses.get(i)
+packedNameHigh:
+	.fill packedNameAddresses.size(), >packedNameAddresses.get(i)
 placementName:
 	.fill placementNames.size(), placementNames.get(i)
 placementCellLow:

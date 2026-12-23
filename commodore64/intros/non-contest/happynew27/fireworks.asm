@@ -1,3 +1,4 @@
+#define SINGLE_FILE
 #import "krissz-screen.asm"
 #import "kna-sprites.asm"
 
@@ -7,7 +8,7 @@
 .var champagne = LoadBinary("champagne.kla", BF_KOALA)
 .var commodore = LoadBinary("logo.kla", BF_KOALA)
 
-.const CODE_START = $2000
+.const CODE_START = $c000
 
 BasicUpstart2(start)
 *=CODE_START "Code"
@@ -56,33 +57,14 @@ BasicUpstart2(start)
 .const COMMODORE_SCENE_FRAMES = FIRST_CAPTION_FRAMES + (LOGO_CAPTION_TOTAL - 1) * CAPTION_INTERVAL_FRAMES + FULL_CAPTION_HOLD_FRAMES
 .const CAPTION_RECORD_HEADER_SIZE = 8
 .const MUSIC_PLAYBACK_FRAMES = 79 * FRAMES_PER_SECOND
-.var nextProgramName = "ANNIVERSARY"
-.const NEXT_PROGRAM_FILE = "anniversary.prg"
-.var nextProgramMusic = LoadSid("Aspiration.sid")
-.const NEXT_PROGRAM_START = nextProgramMusic.location + nextProgramMusic.size
-.const NEXT_PROGRAM_MUSIC_PAGES = ceil(nextProgramMusic.size / 256)
-.var nextProgram = LoadBinary(NEXT_PROGRAM_FILE)
-.assert "anniversary.prg must load right above Aspiration", nextProgram.uget(0) + nextProgram.uget(1) * 256, NEXT_PROGRAM_START
-.const LOADER_START = $c000
+.var anniversaryMusic = LoadSid("Aspiration.sid")
+.const ANNIVERSARY_MUSIC_PAGES = ceil(anniversaryMusic.size / 256)
+.const ALPHABET_GLYPHS = $2000
+.const ANNIVERSARY_CODE = $5440
+.const ANNIVERSARY_MUSIC_COPY = $9500
 .const CIA2_INTERRUPT_CONTROL = $dd0d
 .const ALL_INTERRUPTS_OFF = $7f
 .const ALL_VIC_INTERRUPTS_ACKNOWLEDGED = $ff
-.const LAST_USED_DEVICE = $ba
-.const KERNAL_MESSAGES_MODE = $9d
-.const CURSOR_BLINK_DISABLED = $cc
-.const LOADING_DELAY_FRAMES = 5 * FRAMES_PER_SECOND
-.const LOADING_MUSIC_RASTER_LINE = $ff
-.const LOADING_RASTER_INTERRUPT_ON = $01
-.const DEFAULT_DISK_DEVICE = 8
-.const LOGICAL_FILE = 1
-.const LOAD_TO_FILE_ADDRESS = 1
-.const LOAD_NOT_VERIFY = 0
-.const KERNAL_RESTORE_VECTORS = $fd15
-.const KERNAL_INIT_IO = $fda3
-.const KERNAL_SET_FILE_PARAMETERS = $ffba
-.const KERNAL_SET_FILE_NAME = $ffbd
-.const KERNAL_LOAD = $ffd5
-.const RESET_VECTOR = $fffc
 
 .const KOALA_SCREEN_SIZE = 1000
 .const KOALA_BITMAP_SIZE = 8000
@@ -131,7 +113,7 @@ BasicUpstart2(start)
 .const COMMODORE_TRAVEL_RADIUS = 112
 .const COMMODORE_TRAVEL_TURNS = 2
 .const CHAMPAGNE_PATH = CHAMPAGNE_BANK + COLORS_IN_BANK + $400
-.const COMMODORE_PATH = COMMODORE_BANK + $1000
+.const COMMODORE_PATH = COMMODORE_BANK + COLORS_IN_BANK + $400
 
 .function champagneLeftAt(frame, frames) {
     .var angle = toRadians(CHAMPAGNE_REST_ANGLE + 360 * CHAMPAGNE_LOOPS * frame / (frames - 1))
@@ -320,7 +302,7 @@ stayInPictures:
     lda musicFramesLeft
     ora musicFramesLeft + 1
     bne stayInPictures
-    jmp loadNextProgram
+    jmp startAnniversary
 
 startFrameInterrupt:
     sei
@@ -1128,38 +1110,7 @@ logoPathLastsLow: .byte <champagnePathLast, <commodorePathLast
 logoPathLastsHigh: .byte >champagnePathLast, >commodorePathLast
 
 
-.assert "Code must end below the champagne bank", * <= CHAMPAGNE_BANK, true
-
-*=DRAWING_CHARS "Drawing screen codes"
-    .fill KRISSZ_SCREEN_SIZE, drawing.get(KRISSZ_CHARSET_SIZE + i)
-*=DRAWING_COLORS "Drawing colors"
-    .fill KRISSZ_SCREEN_SIZE, drawing.get(KRISSZ_CHARSET_SIZE + KRISSZ_SCREEN_SIZE + i)
-.assert "Drawing must end below the music", * <= music.location, true
-
-*=music.location "Music"
-    .fill music.size, music.getData(i)
-.assert "Music must end below the code", * <= CODE_START, true
-
-:PictureBank(CHAMPAGNE_BANK, champagne)
-:PictureBank(COMMODORE_BANK, commodore)
-
-*=CHAMPAGNE_PATH "Champagne logo path"
-    :ChampagnePath(CHAMPAGNE_SCENE_FRAMES)
-.label champagnePathLast = * - LOGO_RECORD_SIZE
-.assert "Champagne logo path must end below the champagne bitmap", * <= CHAMPAGNE_BANK + BITMAP_IN_BANK, true
-*=COMMODORE_PATH "Commodore logo path"
-    :CommodorePath(COMMODORE_SCENE_FRAMES)
-.label commodorePathLast = * - LOGO_RECORD_SIZE
-.assert "Commodore logo path must end below the Commodore bitmap", * <= COMMODORE_BANK + BITMAP_IN_BANK, true
-
-.const LOGO_CAPTION_BITMAP = COMMODORE_BANK + BITMAP_IN_BANK
-*=COMMODORE_BANK + COLORS_IN_BANK + $400 "Logo captions"
-#import "logo_captions.asm"
-.assert "Logo captions must end below the Commodore bitmap", * <= LOGO_CAPTION_BITMAP, true
-.assert "LOGO_CAPTION_TOTAL must match logo_captions.asm", LOGO_CAPTION_COUNT, LOGO_CAPTION_TOTAL
-
-*=LOADER_START "Next program loader"
-loadNextProgram:
+startAnniversary:
     sei
     lda #ALL_INTERRUPTS_OFF
     sta CIA1_INTERRUPT_CONTROL
@@ -1178,92 +1129,44 @@ silenceSid:
     dex
     bpl silenceSid
     ldx #0
-copyNextProgramMusic:
-    .for (var page = 0; page < NEXT_PROGRAM_MUSIC_PAGES; page++) {
-        lda nextProgramMusicData + page * 256,x
-        sta nextProgramMusic.location + page * 256,x
+copyAnniversaryMusic:
+    .for (var page = 0; page < ANNIVERSARY_MUSIC_PAGES; page++) {
+        lda ANNIVERSARY_MUSIC_COPY + page * 256,x
+        sta anniversaryMusic.location + page * 256,x
     }
     inx
-    bne copyNextProgramMusic
-    jsr KERNAL_RESTORE_VECTORS
-    jsr KERNAL_INIT_IO
-    jsr showChampagne
-    :DrawLoadingCaption(CHAMPAGNE_BANK + BITMAP_IN_BANK, CHAMPAGNE_BANK + SCREEN_IN_BANK)
-    lda #PICTURE_SCREEN_AND_BITMAP
-    sta MEMORY_SETUP
-    lda #MULTICOLOR_MODE
-    sta HORIZONTAL_CONTROL
-    lda #PICTURE_BORDER_COLOR
-    sta BORDER
-    lda #BITMAP_MODE
-    sta SCREEN_CONTROL
-    jsr startLoadingMusic
-    ldx #LOADING_DELAY_FRAMES
-waitForLoadingFrame:
-    lda loadingFramesShown
-sameLoadingFrame:
-    cmp loadingFramesShown
-    beq sameLoadingFrame
-    dex
-    bne waitForLoadingFrame
-    lda #0
-    sta KERNAL_MESSAGES_MODE
-    lda #1
-    sta CURSOR_BLINK_DISABLED
-    lda #nextProgramName.size()
-    ldx #<nextProgramNameText
-    ldy #>nextProgramNameText
-    jsr KERNAL_SET_FILE_NAME
-    ldx LAST_USED_DEVICE
-    bne deviceKnown
-    ldx #DEFAULT_DISK_DEVICE
-deviceKnown:
-    lda #LOGICAL_FILE
-    ldy #LOAD_TO_FILE_ADDRESS
-    jsr KERNAL_SET_FILE_PARAMETERS
-    lda #LOAD_NOT_VERIFY
-    jsr KERNAL_LOAD
-    bcc nextProgramLoaded
-    jmp (RESET_VECTOR)
-nextProgramLoaded:
-    jmp NEXT_PROGRAM_START
+    bne copyAnniversaryMusic
+    jmp anniversary.entry
 
-startLoadingMusic:
-    lda #ALL_INTERRUPTS_OFF
-    sta CIA1_INTERRUPT_CONTROL
-    lda CIA1_INTERRUPT_CONTROL
-    lda #nextProgramMusic.startSong - 1
-    jsr nextProgramMusic.init
-    lda #<loadingMusicInterrupt
-    sta IRQ_VECTOR
-    lda #>loadingMusicInterrupt
-    sta IRQ_VECTOR + 1
-    lda #LOADING_MUSIC_RASTER_LINE
-    sta RASTER
-    lda #LOADING_RASTER_INTERRUPT_ON
-    sta INTERRUPT_ENABLE
-    lda #ALL_VIC_INTERRUPTS_ACKNOWLEDGED
-    sta INTERRUPT_STATUS
-    cli
-    rts
+.const LOGO_CAPTION_BITMAP = COMMODORE_BANK + BITMAP_IN_BANK
+#import "logo_captions.asm"
+.assert "LOGO_CAPTION_TOTAL must match logo_captions.asm", LOGO_CAPTION_COUNT, LOGO_CAPTION_TOTAL
+.assert "Code and logo captions must end below the I/O area", * <= $d000, true
 
-loadingMusicInterrupt:
-    asl INTERRUPT_STATUS
-    inc loadingFramesShown
-    jsr nextProgramMusic.play
-    jmp IRQ_EXIT
+*=DRAWING_CHARS "Drawing screen codes"
+    .fill KRISSZ_SCREEN_SIZE, drawing.get(KRISSZ_CHARSET_SIZE + i)
+*=DRAWING_COLORS "Drawing colors"
+    .fill KRISSZ_SCREEN_SIZE, drawing.get(KRISSZ_CHARSET_SIZE + KRISSZ_SCREEN_SIZE + i)
+.assert "Drawing must end below the music", * <= music.location, true
 
-loadingFramesShown:
-    .byte 0
-nextProgramNameText:
-    .encoding "petscii_upper"
-    .text nextProgramName
-#import "loading_caption.asm"
-nextProgramMusicData:
-    .fill nextProgramMusic.size, nextProgramMusic.getData(i)
-.assert "Loader and Aspiration must end below the I/O area", * <= $d000, true
+*=music.location "Music"
+    .fill music.size, music.getData(i)
+.assert "Music must end below the alphabet glyphs", * <= ALPHABET_GLYPHS, true
 
-.disk [filename="happynew27.d64", name="HAPPY NEW 2027", id="27"] {
-    [name="HAPPYNEW27", type="prg", segments="Default"],
-    [name=nextProgramName, type="prg", prgFiles=NEXT_PROGRAM_FILE],
-}
+:PictureBank(CHAMPAGNE_BANK, champagne)
+:PictureBank(COMMODORE_BANK, commodore)
+
+*=CHAMPAGNE_PATH "Champagne logo path"
+    :ChampagnePath(CHAMPAGNE_SCENE_FRAMES)
+.label champagnePathLast = * - LOGO_RECORD_SIZE
+.assert "Champagne logo path must end below the anniversary code", * <= ANNIVERSARY_CODE, true
+*=COMMODORE_PATH "Commodore logo path"
+    :CommodorePath(COMMODORE_SCENE_FRAMES)
+.label commodorePathLast = * - LOGO_RECORD_SIZE
+.assert "Commodore logo path must end below the anniversary music", * <= ANNIVERSARY_MUSIC_COPY, true
+
+*=ANNIVERSARY_MUSIC_COPY "Anniversary music"
+    .fill anniversaryMusic.size, anniversaryMusic.getData(i)
+.assert "Anniversary music must end below the Commodore bitmap", * <= COMMODORE_BANK + BITMAP_IN_BANK, true
+
+#import "anniversary.asm"

@@ -1,6 +1,7 @@
 .const CAPTION_GAP_LEFT = 12
 .const CAPTION_GAP_RIGHT = 32
 .const FIRST_CAPTIONS_FRAMES = 350
+.const SECOND_CAPTIONS_FRAMES = 350
 .const INTRO_SCREEN_DATA = $2800
 .const INTRO_COLOR_DATA = $2be8
 
@@ -79,6 +80,10 @@ showSecondCaptions:
     .for (var i = 0; i < secondCaptions.size(); i++) {
         :WriteCaption(secondCaptions.get(i))
     }
+    lda #<SECOND_CAPTIONS_FRAMES
+    sta captionTimer
+    lda #>SECOND_CAPTIONS_FRAMES
+    sta captionTimer + 1
     rts
 
 tickCaptions:
@@ -92,9 +97,15 @@ tickCaptions:
     lda captionTimer
     ora captionTimer + 1
     bne captionsDone
+    inc captionsShown
+    lda captionsShown
+    cmp #1
+    bne captionsDone
     jsr showSecondCaptions
 captionsDone:
     rts
 
 captionTimer:
     .word 0
+captionsShown:
+    .byte 0

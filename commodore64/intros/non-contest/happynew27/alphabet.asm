@@ -237,4 +237,12 @@ alphabetBitmapColumnOffsetsHigh:.fill ALPHABET_SCREEN_COLUMNS, >(i * 8)
 alphabetScreenRowsLow:          .fill ALPHABET_SCREEN_ROWS, <(ALPHABET_SCREEN + i * ALPHABET_SCREEN_COLUMNS)
 alphabetScreenRowsHigh:         .fill ALPHABET_SCREEN_ROWS, >(ALPHABET_SCREEN + i * ALPHABET_SCREEN_COLUMNS)
 
+#if SINGLE_FILE
+.label alphabetCodeEnd = *
+*=ALPHABET_GLYPHS "Alphabet glyphs"
 #import "alphabet_glyphs.asm"
+.assert "Alphabet glyphs must end below the champagne bank", * <= CHAMPAGNE_BANK, true
+*=alphabetCodeEnd "Anniversary scroller"
+#else
+#import "alphabet_glyphs.asm"
+#endif

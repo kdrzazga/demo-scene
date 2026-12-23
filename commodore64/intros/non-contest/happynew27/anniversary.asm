@@ -1,6 +1,8 @@
 .const ALPHABET_BITMAP = $6000
 .const ALPHABET_SCREEN = $4400
 
+.filenamespace anniversary
+
 .const SECOND_BUFFER_OFFSET = $40
 .const SECOND_BITMAP = ALPHABET_BITMAP + SECOND_BUFFER_OFFSET * 256
 .const SECOND_SCREEN = ALPHABET_SCREEN + SECOND_BUFFER_OFFSET * 256
@@ -43,17 +45,18 @@
 .const BOTTOM_ROW = 24
 .const ROWS_TO_CLEAR_SCREEN = 25
 
-.const MESSAGE = @"YEAR 2027\nIS ALSO A\n45 TH\nJUBILEE\nOF OUR\nBELOVED\nCOMMODORE\n64\n\nLET US\nENJOY AND\nCELEBRATE\n\nKUDOZ TO\nCREATORS\n\nAL\nCHARPENTIER\nBOB\nYANNES\nCHUCK\nWINTERBLE"
+.const MESSAGE = @"YEAR 2027\nIS ALSO A\n45 TH\nJUBILEE\nOF OUR\nBELOVED\nCOMMODORE\n64\n\nLET US\nENJOY AND\nCELEBRATE\n\nKUDOZ TO\nCREATORS\n\nAL\nCHARPENTIER\nBOB\nYANNES\nCHUCK\nWINTERBLE\nAND\nOTHERS"
 
 .var music = LoadSid("Aspiration.sid")
 
-#if STANDALONE
+#if SINGLE_FILE
+*=ANNIVERSARY_CODE "Anniversary"
+#else
 BasicUpstart2(start)
 *=music.location "Music"
     .fill music.size, music.getData(i)
-#endif
-
 *=music.location + music.size "Anniversary"
+#endif
 entry:
     jmp start
 #import "alphabet.asm"
@@ -114,10 +117,8 @@ start:
     sta SCREEN_CONTROL
     lda #ALPHABET_PAPER
     sta BORDER
-#if STANDALONE
     lda #music.startSong - 1
     jsr music.init
-#endif
     lda #CIA_INTERRUPTS_OFF
     sta CIA1_INTERRUPT_CONTROL
     lda CIA1_INTERRUPT_CONTROL
@@ -301,4 +302,9 @@ messageLineStart:   .word 0
 message:
     AlphabetCaptionText(MESSAGE)
 
+#if SINGLE_FILE
+.assert "Anniversary must start above the first buffer screen", entry >= ALPHABET_SCREEN + SCREEN_PAGES * 256, true
+.assert "Anniversary must end below the first buffer bitmap", * <= ALPHABET_BITMAP, true
+#else
 .assert "Anniversary must end below the first buffer screen", * <= ALPHABET_SCREEN, true
+#endif

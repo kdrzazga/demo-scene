@@ -505,14 +505,10 @@ waitForSnowToSettle:
 	lda snowActive
 	bne waitForSnowToSettle
 	jsr showFirstCaptions
-	jsr loadMainScene
-waitForSecondCaptions:
-	sei
-	lda captionTimer
-	ora captionTimer + 1
-	cli
-	cmp #0
-	bne waitForSecondCaptions
+waitForCaptions:
+	lda captionsShown
+	cmp #2
+	bne waitForCaptions
 	jsr showMainScene
 mainLoop:
 	jsr cycleNames
@@ -787,8 +783,17 @@ scrollText:
 .assert "Demo must end below the Koala picture", * <= KOALA_START, true
 .assert "Demo code must end below the main scene sprites", * <= MAIN_SCENE_SPRITES, true
 
+*=PACKED_NAMES "Packed names"
+	:PackedNames()
+.assert "Packed names must match their address table", *, packedNamesEnd
+.assert "Packed names must start above the main scene screen", PACKED_NAMES >= MAIN_SCENE_SCREEN + $400, true
+.assert "Packed names must end below the Koala picture", * <= KOALA_START, true
+
+*=KOALA_START "Scene picture"
+	.import binary "SCENE.kla", 2
+.assert "Scene picture must be a complete Koala", *, KOALA_END
+.assert "Program must end below the BASIC ROM", * <= $a000, true
+
 .disk [filename="demo.d64", name="KA+ XMAS 27", id="KA"] {
 	[name="KA+XMAS-27", type="prg", segments="Default"],
-	[name="SCENE", type="seq", prgFiles="SCENE.kla"],
-	[name="NAMES", type="seq", prgFiles="NAMES.kla"],
 }
