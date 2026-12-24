@@ -1,0 +1,13 @@
+{
+  "vsid": "D:\\GTK3VICE-3.8-win64\\bin\\vsid.exe",
+  "ffmpeg": "D:\\ffmpeg\\bin\\ffmpeg.exe",
+  "song_lengths": "",
+  "output_folder": "D:\\code\\demo-scene\\tools\\sid2mp3\\mp3s",
+  "format": "mp3",
+  "bitrate": "192k",
+  "chip": "auto",
+  "songs": "default",
+  "detect_length": true,
+  "fallback_length": "3:00",
+  "fade": "5"
+}
