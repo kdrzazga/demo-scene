@@ -1,0 +1,153 @@
+class BattleScene extends PartyScene {
+    constructor(key = 'BattleScene') {
+        super(key);
+        this.arrangingPrompt = 'Monsters! Click a mercenary to change rows.';
+        this.victoryText = 'The chamber is clear';
+        this.mood = 'battle';
+    }
+
+    create() {
+        this.expedition = this.currentExpedition();
+        this.battle = this.createBattle();
+        this.selectedChoice = null;
+        this.createStage(this.battle.monsters, new TurnOrderBar(this, 26, 1280));
+        this.hangStalactite();
+        this.openFight();
+    }
+
+    hangStalactite() {
+        const monster = this.battle.chamber.monsterUnderStalactite();
+        if (!monster) return;
+        this.stalactiteView = new StalactiteView(this, this.views.get(monster).container.x);
+        this.rollLog.add('A cracked stalactite hangs over the monsters. Only Lovelas could hit it.');
+    }
+
+    createBattle() {
+        const chamber = this.expedition.chamber;
+        return new Battle(this.expedition.livingHeroes(), chamber.livingMonsters(), this.expedition.dice, chamber);
+    }
+
+    openFight() {
+        this.offerArranging();
+    }
+
+    fighterInFocus() {
+        return this.battle.order.length === 0 ? this.battle.heroes[0] : this.battle.currentFighter();
+    }
+
+    clickFighter(fighter) {
+        if (this.phase === 'arranging') this.switchRow(fighter);
+        else if (this.phase === 'choosing') this.chooseTarget(fighter);
+        else this.hurryPlayback();
+    }
+
+    offerArranging() {
+        this.phase = 'arranging';
+        this.actionBar.show(this.arrangingPrompt, [
+            { label: 'Begin the fight', onClick: () => this.playEvents(() => this.battle.start()) },
+            ...this.corkChoices(() => this.offerArranging())
+        ]);
+        this.showInPanel(this.fighterInFocus());
+    }
+
+    async playEvents(takeAction) {
+        this.startPlaying();
+        for (const event of takeAction()) await this.animator.play(event);
+        while (!this.battle.outcome && !this.battle.currentFighter().isHero) {
+            for (const event of this.battle.playMonsterTurn()) await this.animator.play(event);
+        }
+        if (this.battle.outcome) this.showOutcome();
+        else this.offerActions();
+    }
+
+    offerActions() {
+        this.phase = 'choosing';
+        this.showInPanel(this.battle.currentFighter());
+        this.choices = [
+            ...this.battle.availableWeapons().map(weapon => this.weaponChoice(weapon)),
+            ...this.battle.availableAbilities().map(ability => this.abilityChoice(ability))
+        ];
+        this.select(this.choices.find(choice => choice.isAttack) ?? null);
+    }
+
+    weaponChoice(weapon) {
+        const attacksLeft = this.battle.weaponInUse ? this.battle.attacksLeft : weapon.attacks;
+        return {
+            label: attacksLeft > 1 ? `${weapon.name} (${attacksLeft} attacks)` : weapon.name,
+            isAttack: true,
+            isHostile: true,
+            targets: this.battle.targetsFor(this.battle.currentFighter(), weapon),
+            act: target => this.battle.attack(weapon, target)
+        };
+    }
+
+    abilityChoice(ability) {
+        return {
+            label: `${ability.label} (${ability.uses})`,
+            isAttack: false,
+            isHostile: ability.isHostile,
+            hasFixedTarget: ability.hasFixedTarget,
+            hitsAll: ability.key.startsWith('bomb'),
+            targets: ability.targets,
+            act: target => this.battle.useAbility(ability.key, target)
+        };
+    }
+
+    select(choice) {
+        this.selectedChoice = choice;
+        this.markTargets(choice?.targets ?? [], choice?.isHostile ? 0xf0705a : 0x9ed18a);
+        this.showChoices();
+    }
+
+    showChoices() {
+        const buttons = this.choices.map(choice => ({
+            label: choice.label,
+            isSelected: choice === this.selectedChoice,
+            onClick: () => this.pressChoice(choice)
+        }));
+        if (this.battle.canDefend()) {
+            buttons.push({ label: 'Defend', onClick: () => this.playEvents(() => this.battle.defend()) });
+        } else {
+            buttons.push({ label: 'End turn', onClick: () => this.playEvents(() => this.battle.endTurn()) });
+        }
+        this.actionBar.show(this.promptFor(this.selectedChoice), buttons);
+    }
+
+    promptFor(choice) {
+        const fighter = this.battle.currentFighter();
+        const name = this.battle.isInFrontRow(fighter) && this.battle.isBlocked(fighter) ? `${fighter.name} (no room for melee)` : fighter.name;
+        if (!choice) return `${name}: choose an action`;
+        if (choice.hitsAll) return `${name}: click any marked enemy, all get hit`;
+        return choice.isHostile ? `${name}: click an enemy` : `${name}: click who receives it`;
+    }
+
+    pressChoice(choice) {
+        const actor = this.battle.currentFighter();
+        const affectsOnlyActor = !choice.isAttack && choice.targets.length === 1 && choice.targets[0] === actor;
+        if (affectsOnlyActor || choice.hasFixedTarget) this.playEvents(() => choice.act(choice.targets[0]));
+        else this.select(choice);
+    }
+
+    chooseTarget(fighter) {
+        const choice = this.selectedChoice;
+        if (choice && choice.targets.includes(fighter)) this.playEvents(() => choice.act(fighter));
+    }
+
+    showOutcome() {
+        this.expedition.endBattle();
+        if (this.battle.outcome === 'victory') this.showVictory();
+        else this.showDefeat();
+    }
+
+    showVictory() {
+        this.phase = 'finished';
+        this.showBanner(this.victoryText, new TextStyles().gold);
+        this.actionBar.show(this.describeSurvivors(), [
+            { label: 'Continue', onClick: () => this.leaveBattlefield() }
+        ]);
+    }
+
+    leaveBattlefield() {
+        this.scene.start('ChamberScene', {});
+    }
+}
