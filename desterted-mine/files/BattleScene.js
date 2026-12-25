@@ -67,7 +67,17 @@ class BattleScene extends PartyScene {
             ...this.battle.availableWeapons().map(weapon => this.weaponChoice(weapon)),
             ...this.battle.availableAbilities().map(ability => this.abilityChoice(ability))
         ];
+        this.closeScrolls();
+    }
+
+    closeScrolls() {
+        this.isReadingScrolls = false;
         this.select(this.choices.find(choice => choice.isAttack) ?? null);
+    }
+
+    openScrolls() {
+        this.isReadingScrolls = true;
+        this.select(null);
     }
 
     weaponChoice(weapon) {
@@ -75,6 +85,7 @@ class BattleScene extends PartyScene {
         return {
             label: attacksLeft > 1 ? `${weapon.name} (${attacksLeft} attacks)` : weapon.name,
             isAttack: true,
+            group: null,
             isHostile: true,
             targets: this.battle.targetsFor(this.battle.currentFighter(), weapon),
             act: target => this.battle.attack(weapon, target)
@@ -85,6 +96,7 @@ class BattleScene extends PartyScene {
         return {
             label: `${ability.label} (${ability.uses})`,
             isAttack: false,
+            group: ability.group,
             isHostile: ability.isHostile,
             hasFixedTarget: ability.hasFixedTarget,
             hitsAll: ability.key.startsWith('bomb'),
@@ -100,11 +112,18 @@ class BattleScene extends PartyScene {
     }
 
     showChoices() {
-        const buttons = this.choices.map(choice => ({
+        const isScroll = choice => choice.group === 'scroll';
+        const buttons = this.choices.filter(choice => isScroll(choice) === this.isReadingScrolls).map(choice => ({
             label: choice.label,
             isSelected: choice === this.selectedChoice,
             onClick: () => this.pressChoice(choice)
         }));
+        if (this.isReadingScrolls) {
+            buttons.push({ label: 'Back', onClick: () => this.closeScrolls() });
+            this.actionBar.show(this.promptFor(this.selectedChoice), buttons);
+            return;
+        }
+        if (this.choices.some(isScroll)) buttons.push({ label: 'Scrolls', onClick: () => this.openScrolls() });
         if (this.battle.canDefend()) {
             buttons.push({ label: 'Defend', onClick: () => this.playEvents(() => this.battle.defend()) });
         } else {
@@ -134,9 +153,18 @@ class BattleScene extends PartyScene {
     }
 
     showOutcome() {
-        this.expedition.endBattle();
-        if (this.battle.outcome === 'victory') this.showVictory();
+        const isWon = this.battle.outcome === 'victory';
+        const rewarded = this.expedition.endBattle(isWon);
+        if (rewarded) this.showHonorableBonus(rewarded);
+        if (isWon) this.showVictory();
         else this.showDefeat();
+    }
+
+    showHonorableBonus(hero) {
+        this.rollLog.add(`Honorable fight bonus! ${hero.name} now has strength ${hero.strength}.`);
+        this.views.get(hero).floatText('+3 strength', new TextStyles().gold);
+        this.soundBoard.play('heal');
+        this.showInPanel(hero);
     }
 
     showVictory() {

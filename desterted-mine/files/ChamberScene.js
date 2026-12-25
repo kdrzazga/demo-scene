@@ -37,11 +37,16 @@ class ChamberScene extends CampScene {
             await this.animator.wait(900);
             return this.meetMonsters();
         }
-        await this.rollSmallDie('Monsters?', 3, chamber.monsterRoll, chamber.hasMonsters() ? 'Monsters!' : 'No monsters', !chamber.hasMonsters());
-        if (chamber.hasMonsters()) return this.meetMonsters();
+        const isAmbushed = chamber.monsterRoll === 1;
+        const quietVerdict = chamber.hasMonsters() ? 'Only rats' : 'No monsters';
+        await this.rollSmallDie('Monsters?', 3, chamber.monsterRoll, isAmbushed ? 'Monsters!' : quietVerdict, !isAmbushed);
+        if (isAmbushed) return this.meetMonsters();
         await this.rollSmallDie('Trap?', 10, chamber.trapRoll, chamber.hasTrap ? 'A trap!' : 'The chamber is quiet', !chamber.hasTrap);
         if (chamber.hasTrap) await this.playTrap();
-        return false;
+        if (!chamber.hasMonsters() || this.expedition.isLost()) return false;
+        this.rollLog.add('The rats of the Deep shaft have smelled you.');
+        await this.animator.wait(900);
+        return this.meetMonsters();
     }
 
     async revisit() {

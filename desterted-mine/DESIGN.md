@@ -95,6 +95,11 @@ Koshalek Opaleck comes from `KrasnoludBoss.pdf.old` and Gobelin Skavanger from `
 | Zawisza, Koshalek | **Second Wind:** regains 1d10+5 HP. | Once per game |
 | Zawisza, (P)Alladyn | **Knight's armour:** stops arrow, stone and gas traps. | Passive |
 | (P)Alladyn | **Holy water:** heals 1d4+2 HP. He is also the only one who can read the black scroll. | 5 portions |
+| (P)Alladyn | **Scrolls on friends. Magic shield:** +2 AC for the whole fight, once per hero. | 3 scrolls |
+| (P)Alladyn | **Scrolls on enemies**, each takes his turn and always works. **Weaken:** 25% less damage for the whole fight. The dragon's fire is the exception: only his bites get weaker. | 2 scrolls |
+| | **Slow:** the enemy acts last for the rest of the fight. If it has already acted, this starts next round. | 4 scrolls |
+| | **Paralyze:** the enemy loses 2 turns. Does not work on bosses. | 2 scrolls |
+| Zawisza | **Honorable fight bonus:** every 3rd fight he wins gives +3 strength for good. His strength starts at 18 (+4), so 21 gives +1 to hit and damage, 24 gives +3, 27 gives +4 and 30 gives +6. | No cap |
 | Lump | **Rat poison:** coats a weapon; the next hit also deals 1d4 per turn for 3 turns. | 3 portions |
 | Lovelas | **Produce Flame:** on an Arcana test (d20-1, DC 10) lights the chamber. The party searches with advantage and trolls stop regenerating. Works in a fight too, where it takes his turn. | One attempt per chamber |
 | Kuba | **Scroll of invisibility:** cannot be targeted until he attacks, and that attack has advantage. | 3 scrolls |
@@ -314,6 +319,8 @@ HP does not come back, so damage adds up over the whole mine.
 | **2. Ore gallery** | 4 swarms of rats; or 7 lemures; or 3 swarms of insects; or 3 imps, 3 kobolds and a skeleton; or 4 lemures and 2 swarms of rats | Chamber 3: **the ogre** and 3 kobolds. After him: 6 imps; or 3 swarms of quippers if flooded; or 4 imps and 3 lemures | 7 imps |
 | **3. Deep shaft** | 6 imps; or 2 flameskulls; or 4 imps, 3 kobolds and a skeleton; or a flameskull and 6 skeletons | Basilisk and 3 imps; or troll and 3 imps | **Chimera** |
 
+**Rats in the Deep shaft:** every 2nd chamber also holds 1-2 swarms of rats, on top of whatever is rolled. If no monsters are rolled, a trap is still possible, and then the rats come. They keep pace with the growing strength of Zawisza and (P)Alladyn's scrolls.
+
 The skeletons near the entrance are earlier teams Durgin hired. **[new]** Ending C pays this off.
 
 I first suggested cutting the chimera as too strong for a low-level party. The sheets show the heroes are level 4 and 5, so with weakened breath it works as the finale of the mine.
@@ -369,9 +376,9 @@ The dwarves shoot as long as the dragon lives. Once he falls, every melee fighte
 
 | Party | Wins |
 |---|---|
-| Fresh, straight from the tavern, no vials | 10-15% |
-| After clearing the mine, vials kept | about 65%, or 70% with the risen ogre |
-| After clearing the mine, vials sold to Durgin | 1-3% |
+| Fresh, straight from the tavern, no vials | about 10% |
+| After clearing the mine, vials kept | about 65-70% |
+| After clearing the mine, vials sold to Durgin | 5-10% |
 
 - So Durgin's offer in section 8 is a trap for anyone who wants to fight the dragon afterwards.
 - Vials spent in the mine keep people alive there, but are missing here.
@@ -414,6 +421,7 @@ The party can then leave (Ending A) or go to the unknown cave. Selling means fac
 
 - 1280 x 720, English text, Polish names kept as they are.
 - Dark, warm palette: torchlight on rock, with gold as the accent colour. Red, green and blue together are used **only** for the rings, so the ending reads at a glance.
+- The rock changes colour with every chamber: violet, red, brown, grey, then violet again. The mine entrance is brown, so entering a branch is a change too. A chamber looks the same when the party comes back.
 - Characters and monsters are drawn for this game. The cards in the D&D folder are published artwork, so they are used as reference and not copied into the repository.
 - Dice are always visible and animated, and can be sped up with a click.
 - A log at the bottom shows every roll.

@@ -40,8 +40,9 @@
     <script src="test-entrance.js"></script>
     <script src="test-story.js"></script>
     <script src="test-tricks.js"></script>
+    <script src="test-scrolls.js"></script>
     <script>
-        const results = [...new BattleRuleChecks().run(), ...new ExplorationRuleChecks().run(), ...new MonsterRuleChecks().run(), ...new EntranceRuleChecks().run(), ...new StoryRuleChecks().run(), ...new TrickRuleChecks().run()];
+        const results = [...new BattleRuleChecks().run(), ...new ExplorationRuleChecks().run(), ...new MonsterRuleChecks().run(), ...new EntranceRuleChecks().run(), ...new StoryRuleChecks().run(), ...new TrickRuleChecks().run(), ...new ScrollRuleChecks().run()];
         for (const result of results) {
             const line = document.createElement('div');
             line.className = result.passed ? 'pass' : 'fail';

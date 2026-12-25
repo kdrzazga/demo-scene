@@ -4,6 +4,9 @@ class AbilityBook {
         this.poisonTurns = 3;
         this.bombDamage = '2d6-2';
         this.stalactiteDifficulty = 2;
+        this.shieldBonus = 2;
+        this.weakenedShare = 0.75;
+        this.paralyzedTurns = 2;
         this.healingFormulas = {
             secondWind: '1d10+5',
             holyWater: '1d4+2',
@@ -45,6 +48,41 @@ class AbilityBook {
                 findOwner: hero => hero,
                 findTargets: hero => [hero],
                 apply: hero => this.lightChamber(hero)
+            },
+            {
+                key: 'magicShield',
+                label: 'Magic shield',
+                group: 'scroll',
+                findOwner: hero => hero,
+                findTargets: () => this.company.heroes.filter(hero => hero.isAlive() && hero.shieldBonus === 0),
+                apply: (hero, target) => this.castShield(hero, target)
+            },
+            {
+                key: 'weaken',
+                label: 'Weaken',
+                group: 'scroll',
+                isHostile: true,
+                findOwner: hero => hero,
+                findTargets: hero => this.company.visibleOpponentsOf(hero).filter(target => target.damageShare === 1),
+                apply: (hero, target) => this.castWeaken(hero, target)
+            },
+            {
+                key: 'slow',
+                label: 'Slow',
+                group: 'scroll',
+                isHostile: true,
+                findOwner: hero => hero,
+                findTargets: hero => this.company.visibleOpponentsOf(hero).filter(target => !target.isSlowed),
+                apply: (hero, target) => this.castSlow(hero, target)
+            },
+            {
+                key: 'paralyze',
+                label: 'Paralyze',
+                group: 'scroll',
+                isHostile: true,
+                findOwner: hero => hero,
+                findTargets: hero => this.company.visibleOpponentsOf(hero).filter(target => !target.isBoss && target.paralyzedTurns === 0),
+                apply: (hero, target) => this.castParalyze(hero, target)
             },
             {
                 key: 'whirlwind',
@@ -123,6 +161,7 @@ class AbilityBook {
             label: ability.label,
             isHostile: Boolean(ability.isHostile),
             hasFixedTarget: Boolean(ability.hasFixedTarget),
+            group: ability.group ?? null,
             owner,
             uses: this.countUses(ability, owner),
             targets: ability.findTargets(hero)
@@ -143,6 +182,30 @@ class AbilityBook {
     heal(key, label, user, target) {
         const amount = target.heal(this.company.dice.rollFormula(this.healingFormulas[key]));
         return { type: 'heal', user, target, label, amount, hpAfter: target.hp };
+    }
+
+    castShield(hero, target) {
+        target.shieldBonus = this.shieldBonus;
+        return this.describeSpell(hero, target, `+${this.shieldBonus} AC`, `Magic shield: ${target.name} has +${this.shieldBonus} AC until the fight ends`);
+    }
+
+    castWeaken(hero, target) {
+        target.damageShare = this.weakenedShare;
+        return this.describeSpell(hero, target, 'weakened', `Weaken: ${target.name} deals 25% less damage${target.breath?.ignoresWeaken ? ', but his fire burns as before' : ''}`);
+    }
+
+    castSlow(hero, target) {
+        this.company.slowDown(target);
+        return this.describeSpell(hero, target, 'slowed', `Slow: ${target.name} now acts last`);
+    }
+
+    castParalyze(hero, target) {
+        target.paralyzedTurns = this.paralyzedTurns;
+        return this.describeSpell(hero, target, 'paralyzed', `Paralyze: ${target.name} loses ${this.paralyzedTurns} turns`);
+    }
+
+    describeSpell(fighter, target, label, text) {
+        return { type: 'spell', fighter, target, label, text };
     }
 
     tossBomb(hero, side) {

@@ -1,10 +1,16 @@
 class CaveBackdrop {
-    constructor(scene, width, floorTop, floorBottom, seed) {
+    constructor(scene, width, floorTop, floorBottom, seed, shade = 'brown') {
         this.scene = scene;
         this.width = width;
         this.floorTop = floorTop;
         this.floorBottom = floorBottom;
         this.random = new Phaser.Math.RandomDataGenerator([String(seed)]);
+        this.shades = {
+            violet: { red: 0.95, green: 0.68, blue: 1.45 },
+            red: { red: 1.55, green: 0.62, blue: 0.58 },
+            grey: { red: 1.12, green: 1.16, blue: 1.24 }
+        };
+        this.shade = this.shades[shade] ?? null;
         this.graphics = scene.add.graphics();
         this.paintWall();
         this.paintFloor();
@@ -16,12 +22,20 @@ class CaveBackdrop {
         this.addTorch(870);
     }
 
+    rock(color) {
+        if (this.shade === null) return color;
+        const { r, g, b } = Phaser.Display.Color.IntegerToRGB(color);
+        const brightness = Math.max(r, g, b);
+        const channel = share => Math.min(255, Math.round(brightness * share));
+        return Phaser.Display.Color.GetColor(channel(this.shade.red), channel(this.shade.green), channel(this.shade.blue));
+    }
+
     paintWall() {
-        this.graphics.fillGradientStyle(0x0d0906, 0x0d0906, 0x2b2017, 0x2b2017, 1).fillRect(0, 0, this.width, this.floorTop);
+        this.graphics.fillGradientStyle(this.rock(0x0d0906), this.rock(0x0d0906), this.rock(0x2b2017), this.rock(0x2b2017), 1).fillRect(0, 0, this.width, this.floorTop);
         for (let stone = 0; stone < 90; stone++) {
             const x = this.random.between(0, this.width);
             const y = this.random.between(50, this.floorTop - 10);
-            this.graphics.fillStyle(this.random.pick([0x3a2c20, 0x1d150f, 0x33271c]), 0.55);
+            this.graphics.fillStyle(this.rock(this.random.pick([0x3a2c20, 0x1d150f, 0x33271c])), 0.55);
             this.graphics.fillEllipse(x, y, this.random.between(30, 90), this.random.between(14, 36));
         }
         for (let vein = 0; vein < 16; vein++) {
@@ -34,11 +48,11 @@ class CaveBackdrop {
 
     paintFloor() {
         const height = this.floorBottom - this.floorTop;
-        this.graphics.fillGradientStyle(0x33271b, 0x33271b, 0x1b140d, 0x1b140d, 1).fillRect(0, this.floorTop, this.width, height);
+        this.graphics.fillGradientStyle(this.rock(0x33271b), this.rock(0x33271b), this.rock(0x1b140d), this.rock(0x1b140d), 1).fillRect(0, this.floorTop, this.width, height);
         for (let pebble = 0; pebble < 120; pebble++) {
             const x = this.random.between(0, this.width);
             const y = this.random.between(this.floorTop + 6, this.floorBottom - 6);
-            this.graphics.fillStyle(this.random.pick([0x4a3a29, 0x241a12]), 0.7);
+            this.graphics.fillStyle(this.rock(this.random.pick([0x4a3a29, 0x241a12])), 0.7);
             this.graphics.fillEllipse(x, y, this.random.between(4, 18), this.random.between(2, 7));
         }
     }
@@ -48,7 +62,7 @@ class CaveBackdrop {
             const x = this.random.between(0, this.width);
             const halfWidth = this.random.between(6, 15);
             const tipY = this.random.between(82, 142);
-            this.graphics.fillStyle(this.random.pick([0x1a130d, 0x241a12, 0x2e2218]))
+            this.graphics.fillStyle(this.rock(this.random.pick([0x1a130d, 0x241a12, 0x2e2218])))
                 .fillTriangle(x - halfWidth, 60, x + halfWidth, 60, x + this.random.between(-3, 3), tipY);
         }
     }

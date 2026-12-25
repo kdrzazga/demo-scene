@@ -11,6 +11,8 @@ class Battle {
         this.sneakAttackFormula = '1d6';
         this.poisonFormula = '1d4';
         this.order = [];
+        this.slowedForNextRound = [];
+        this.monsters.forEach(monster => monster.clearSpells());
         this.turnIndex = 0;
         this.round = 1;
         this.fightersWhoActed = new Set();
@@ -214,7 +216,8 @@ class Battle {
         const breath = monster.breath;
         const targets = this.visibleOpponentsOf(monster).filter(opponent => opponent.row <= breath.lastRowReached);
         if (targets.length === 0) return [];
-        const fullDamage = this.dice.rollFormula(breath.damage);
+        const rolledDamage = this.dice.rollFormula(breath.damage);
+        const fullDamage = breath.ignoresWeaken ? rolledDamage : this.weakenedDamage(monster, rolledDamage);
         const hits = targets.map(target => {
             const check = this.dice.check(this.breathSaveBonus(target), breath.saveDifficulty);
             const damage = check.isSuccess ? Math.floor(fullDamage / 2) : fullDamage;
@@ -246,10 +249,10 @@ class Battle {
             const fighter = this.currentFighter();
             if (fighter.isStanding()) {
                 events.push(...this.prepareTurn(fighter));
-                if (fighter.losesTurn) {
+                if (fighter.losesTurn || fighter.paralyzedTurns > 0) {
                     events.push(this.loseTurn(fighter));
                 } else if (fighter.isAlive()) {
-                    events.push({ type: 'turn', fighter, round: this.round });
+                    events.push({ type: 'turn', fighter, round: this.round, order: [...this.order] });
                     return events;
                 }
             }
@@ -274,9 +277,22 @@ class Battle {
     }
 
     loseTurn(fighter) {
+        const isParalyzed = fighter.paralyzedTurns > 0;
+        if (isParalyzed) fighter.paralyzedTurns--;
         fighter.losesTurn = false;
         this.fightersWhoActed.add(fighter);
-        return { type: 'status', fighter, text: 'cannot move this turn' };
+        return { type: 'status', fighter, text: isParalyzed ? 'is paralyzed' : 'cannot move this turn' };
+    }
+
+    slowDown(target) {
+        target.isSlowed = true;
+        const hasYetToAct = this.order.indexOf(target) > this.turnIndex;
+        if (hasYetToAct) this.moveToEnd(target);
+        else this.slowedForNextRound.push(target);
+    }
+
+    moveToEnd(fighter) {
+        this.order = [...this.order.filter(other => other !== fighter), fighter];
     }
 
     advance() {
@@ -284,6 +300,8 @@ class Battle {
         if (this.turnIndex === this.order.length) {
             this.turnIndex = 0;
             this.round++;
+            this.slowedForNextRound.forEach(fighter => this.moveToEnd(fighter));
+            this.slowedForNextRound = [];
         }
     }
 
@@ -308,8 +326,9 @@ class Battle {
         let damage = 0;
         let isAbsorbed = false;
         if (isHit) {
-            damage = this.softenBySwarm(target, this.rollDamage(attacker, weapon, isAmbush, isCritical ? 2 : 1, notes), notes)
-                + this.rollVenom(weapon, target, notes);
+            damage = this.weakenedDamage(attacker,
+                this.softenBySwarm(target, this.rollDamage(attacker, weapon, isAmbush, isCritical ? 2 : 1, notes), notes)
+                + this.rollVenom(weapon, target, notes));
             isAbsorbed = this.wound(target, damage) === 0;
             this.applyWeaponPoison(attacker, target, notes);
         }
@@ -323,7 +342,7 @@ class Battle {
         const { rolls, natural } = this.dice.rollD20();
         const total = natural + target.dexterity;
         const isHit = total < weapon.saveDifficulty;
-        const damage = isHit ? this.dice.rollFormula(weapon.damage) : 0;
+        const damage = isHit ? this.weakenedDamage(attacker, this.dice.rollFormula(weapon.damage)) : 0;
         const isAbsorbed = isHit && this.wound(target, damage) === 0;
         return {
             type: 'save', attacker, target, weapon, rolls, natural, bonus: target.dexterity, total,
@@ -348,6 +367,10 @@ class Battle {
             notes.push('Sneak Attack');
         }
         return Math.max(1, damage);
+    }
+
+    weakenedDamage(attacker, damage) {
+        return attacker.damageShare === 1 ? damage : Math.max(1, Math.floor(damage * attacker.damageShare));
     }
 
     rollVenom(weapon, target, notes) {

@@ -15,6 +15,10 @@ class Hero extends Combatant {
         this.master = null;
         this.isNecromancer = false;
         this.criticalShare = 0.25;
+        this.strength = profile.strength ?? null;
+        this.honorableWins = 0;
+        this.winsPerBonus = 3;
+        this.strengthBonus = 3;
     }
 
     takeDamage(amount) {
@@ -55,6 +59,7 @@ class Hero extends Combatant {
         this.losesTurn = false;
         this.isPetrified = false;
         this.turnsTaken = 0;
+        this.clearSpells();
         this.wieldedWeapon = this.weapons[0];
     }
 
@@ -73,6 +78,25 @@ class Hero extends Combatant {
         this.supplies.holyWater = 0;
         this.weapons = this.weapons.map(weapon =>
             weapon.saveDifficulty ? { ...weapon, name: 'Dark Flame', damage: '2d6' } : weapon);
+        this.wieldedWeapon = this.weapons[0];
+    }
+
+    winHonorably() {
+        this.honorableWins++;
+        const isRewarded = this.honorableWins % this.winsPerBonus === 0;
+        if (isRewarded) this.gainStrength(this.strengthBonus);
+        return isRewarded;
+    }
+
+    gainStrength(amount) {
+        const modifierOf = strength => Math.floor((strength - 10) / 2);
+        const gain = modifierOf(this.strength + amount) - modifierOf(this.strength);
+        this.strength += amount;
+        this.weapons = this.weapons.map(weapon => ({
+            ...weapon,
+            attackBonus: weapon.attackBonus + gain,
+            damage: weapon.damage.replace(/\d+$/, bonus => Number(bonus) + gain)
+        }));
         this.wieldedWeapon = this.weapons[0];
     }
 

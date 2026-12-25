@@ -26,6 +26,23 @@ class Combatant {
         this.isPetrified = false;
         this.whirlwind = profile.whirlwind ?? null;
         this.turnsTaken = 0;
+        this.clearSpells();
+    }
+
+    clearSpells() {
+        this.shieldBonus = 0;
+        this.damageShare = 1;
+        this.isSlowed = false;
+        this.paralyzedTurns = 0;
+    }
+
+    describeSpells() {
+        return [
+            this.shieldBonus > 0 && `magic shield +${this.shieldBonus}`,
+            this.damageShare < 1 && 'weakened',
+            this.isSlowed && 'slowed',
+            this.paralyzedTurns > 0 && 'paralyzed'
+        ].filter(Boolean).join(', ');
     }
 
     isWhirlwindDue() {
@@ -47,7 +64,7 @@ class Combatant {
     }
 
     armorClass() {
-        return this.wieldedWeapon.armorClass ?? this.baseArmorClass;
+        return (this.wieldedWeapon.armorClass ?? this.baseArmorClass) + this.shieldBonus;
     }
 
     takeDamage(amount) {

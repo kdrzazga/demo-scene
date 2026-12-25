@@ -288,9 +288,11 @@ class Expedition {
         }
     }
 
-    endBattle() {
+    endBattle(isWon = false) {
         this.heroes.forEach(hero => hero.leaveBattle());
         this.recoverVials();
+        const honorable = this.livingHeroes().find(hero => hero.hasPassive('honorableFighter'));
+        return isWon && honorable?.winHonorably() ? honorable : null;
     }
 
     describePurse() {

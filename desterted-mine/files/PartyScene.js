@@ -9,6 +9,7 @@ class PartyScene extends Phaser.Scene {
         this.enemyRowX = { 1: 880 };
         this.stagger = 26;
         this.mood = 'cave';
+        this.chamberShades = ['violet', 'red', 'brown', 'grey'];
     }
 
     currentExpedition() {
@@ -49,7 +50,12 @@ class PartyScene extends Phaser.Scene {
     }
 
     createBackdrop(caveSeed) {
-        return new CaveBackdrop(this, 1280, 180, this.panelTop, caveSeed);
+        return new CaveBackdrop(this, 1280, 180, this.panelTop, caveSeed, this.chamberShade());
+    }
+
+    chamberShade() {
+        const chamber = this.expedition.chamber;
+        return chamber ? this.chamberShades[(chamber.number - 1) % this.chamberShades.length] : 'brown';
     }
 
     createViews(monsters) {

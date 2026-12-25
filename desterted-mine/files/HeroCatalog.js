@@ -18,7 +18,8 @@ class HeroCatalog {
                     { name: 'Longsword', isRanged: false, attackBonus: 7, damage: '1d8+4', attacks: 2 },
                     { name: 'Javelin', isRanged: true, attackBonus: 7, damage: '1d6+4', attacks: 1 }
                 ],
-                passives: ['knightsArmor'],
+                strength: 18,
+                passives: ['knightsArmor', 'honorableFighter'],
                 supplies: { secondWind: 1 }
             },
             {
@@ -39,7 +40,7 @@ class HeroCatalog {
                     { name: 'Sacred Flame', isRanged: true, saveDifficulty: 10, damage: '2d4', attacks: 1 }
                 ],
                 passives: ['knightsArmor', 'readsScroll'],
-                supplies: { holyWater: 5 }
+                supplies: { holyWater: 5, magicShield: 3, weaken: 2, slow: 4, paralyze: 2 }
             },
             {
                 key: 'lump',

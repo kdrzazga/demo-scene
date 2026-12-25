@@ -8,16 +8,32 @@ class TurnOrderBar {
 
     show(fighters) {
         const styles = new TextStyles();
-        const slotWidth = Math.min(126, (this.width - 20) / fighters.length);
-        const left = (this.width - slotWidth * (fighters.length - 1)) / 2;
+        const slotWidth = this.slotWidthFor(fighters.length);
         this.slots = fighters.map((fighter, index) => {
-            const x = left + index * slotWidth;
+            const x = this.slotX(index, fighters.length);
             const box = this.scene.add.rectangle(x, this.y, slotWidth - 6, 28, fighter.isHero ? 0x2e3a2a : 0x46241c)
                 .setStrokeStyle(1, 0x5a4630);
             const label = this.scene.add.text(x, this.y, fighter.name, styles.make(12, styles.white)).setOrigin(0.5);
             label.setScale(Math.min(1, (slotWidth - 12) / label.width));
             return { fighter, box, label };
         });
+    }
+
+    slotWidthFor(count) {
+        return Math.min(126, (this.width - 20) / count);
+    }
+
+    slotX(index, count) {
+        const slotWidth = this.slotWidthFor(count);
+        return (this.width - slotWidth * (count - 1)) / 2 + index * slotWidth;
+    }
+
+    arrange(fighters) {
+        for (const { fighter, box, label } of this.slots) {
+            const x = this.slotX(fighters.indexOf(fighter), fighters.length);
+            box.setX(x);
+            label.setX(x);
+        }
     }
 
     highlight(fighter) {

@@ -20,7 +20,9 @@ class FighterView {
         this.barBack = scene.add.rectangle(0, 7, this.barWidth, 6, 0x120c08).setStrokeStyle(1, 0x5a4630);
         this.barFill = scene.add.rectangle(-this.barWidth / 2, 7, this.barWidth, 4, 0x7fb069).setOrigin(0, 0.5);
         this.marker = scene.add.triangle(0, -this.image.displayHeight - 4, 0, 0, 16, 0, 8, 11, 0xf0705a).setVisible(false);
-        this.container.add([this.turnRing, this.image, this.barBack, this.barFill, this.name, this.marker]);
+        this.shieldGlow = scene.add.ellipse(0, -this.image.displayHeight / 2, this.image.displayHeight, this.image.displayHeight * 1.15, 0x8fc0ff, 0.12)
+            .setStrokeStyle(2, 0x8fc0ff, 0.7).setVisible(false);
+        this.container.add([this.turnRing, this.image, this.shieldGlow, this.barBack, this.barFill, this.name, this.marker]);
         this.hasBar = fighter.maxHp > 1;
         this.barBack.setVisible(this.hasBar);
         this.barFill.setVisible(this.hasBar);
@@ -79,6 +81,14 @@ class FighterView {
         else this.image.setTint(this.lastingTint);
     }
 
+    showSpells() {
+        if (!this.fighter.isStanding()) return;
+        this.shieldGlow.setVisible(this.fighter.shieldBonus > 0);
+        const weakenedTint = this.fighter.damageShare < 1 ? 0xb59ac8 : null;
+        this.lastingTint = this.fighter.paralyzedTurns > 0 ? 0x7fb4ff : weakenedTint;
+        this.applyLastingTint();
+    }
+
     turnToStone() {
         this.breathing.stop();
         this.lastingTint = 0x77777f;
@@ -110,6 +120,7 @@ class FighterView {
     }
 
     die() {
+        this.shieldGlow.setVisible(false);
         this.breathing.stop();
         this.setActive(false);
         this.setTargeted(false);

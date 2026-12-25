@@ -195,7 +195,7 @@ class Bestiary {
                         extraDamage: { formula: '1d4', kind: 'fire' }
                     }
                 ],
-                breath: { firstTurn: 1, everyTurns: 3, damage: '6d8', saveDifficulty: 13, lastRowReached: 2 }
+                breath: { firstTurn: 1, everyTurns: 3, damage: '6d8', saveDifficulty: 13, lastRowReached: 2, ignoresWeaken: true }
             }
         };
     }

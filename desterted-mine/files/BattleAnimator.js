@@ -11,7 +11,7 @@ class BattleAnimator {
         this.magicWeapons = ['Sacred Flame', 'Dark Flame'];
         this.isHurried = false;
         this.hurriedSpeed = 6;
-        this.projectileColors = { 'Sacred Flame': 0xffe08a, 'Dark Flame': 0xb070ff, 'Fire Ray': 0xff8a3c };
+        this.projectileColors = { 'Sacred Flame': 0xffe08a, 'Dark Flame': 0xb070ff, 'Fire Ray': 0xff8a3c, Scroll: 0xc8a0ff };
         this.players = {
             initiative: event => this.playInitiative(event),
             turn: event => this.playTurn(event),
@@ -28,6 +28,7 @@ class BattleAnimator {
             bomb: event => this.playBomb(event),
             assassinate: event => this.playAssassinate(event),
             stalactite: event => this.playStalactite(event),
+            spell: event => this.playSpell(event),
             outcome: event => this.playOutcome(event)
         };
     }
@@ -79,8 +80,12 @@ class BattleAnimator {
     }
 
     async playTurn(event) {
+        this.turnOrderBar.arrange(event.order);
         this.turnOrderBar.highlight(event.fighter);
-        for (const [fighter, view] of this.views) view.setActive(fighter === event.fighter);
+        for (const [fighter, view] of this.views) {
+            view.setActive(fighter === event.fighter);
+            view.showSpells();
+        }
         await this.wait(200);
     }
 
@@ -239,6 +244,16 @@ class BattleAnimator {
             onComplete: () => flames.forEach(flame => flame.destroy())
         });
         await this.wait(560);
+    }
+
+    async playSpell(event) {
+        const targetView = this.views.get(event.target);
+        this.tell(event);
+        this.soundBoard.play('magic');
+        if (event.target !== event.fighter) await this.flyProjectile(this.views.get(event.fighter), targetView, { name: 'Scroll' });
+        targetView.showSpells();
+        targetView.floatText(event.label, event.target.isHero ? this.styles.green : this.styles.gold);
+        await this.wait(700);
     }
 
     async playBomb(event) {

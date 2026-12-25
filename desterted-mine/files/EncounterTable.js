@@ -46,6 +46,8 @@ class EncounterTable {
             },
             deepShaft: {
                 name: 'Deep shaft',
+                ratsInEvery: 2,
+                ratsCount: '1d2',
                 shortestLength: 9,
                 early: [
                     { groups: [{ key: 'imp', count: 6 }] },
@@ -89,6 +91,12 @@ class EncounterTable {
         chamber.hasStalactite = Boolean(encounter.hasStalactite);
         chamber.monsters = encounter.groups
             .flatMap(group => this.bestiary.createGroup(group.key, this.rollCount(group.count)));
+    }
+
+    addRats(branchKey, chamber) {
+        const { ratsInEvery, ratsCount } = this.branches[branchKey];
+        if (!ratsInEvery || chamber.number % ratsInEvery !== 0) return;
+        chamber.monsters.push(...this.bestiary.createGroup('rats', ratsCount));
     }
 
     rollCount(count) {

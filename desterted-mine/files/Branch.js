@@ -34,6 +34,7 @@ class Branch {
             this.chamber.trapRoll = this.dice.roll(10);
             this.chamber.hasTrap = this.chamber.trapRoll <= this.highestTrapRoll;
         }
+        this.encounterTable.addRats(this.key, this.chamber);
         return this.chamber;
     }
 

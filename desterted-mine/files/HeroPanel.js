@@ -11,14 +11,20 @@ class HeroPanel {
         this.name.setText(fighter.name);
         this.description.setText(fighter.description);
         this.stats.setText(`HP ${shownHp} / ${fighter.maxHp}    AC ${fighter.armorClass()}`);
-        this.details.setText([...fighter.weapons.map(weapon => this.describe(weapon)), ...this.describeHero(fighter)]);
+        this.details.setText([...fighter.weapons.map(weapon => this.describe(weapon)), ...this.describeHero(fighter), ...this.describeSpells(fighter)]);
     }
 
     describeHero(fighter) {
         if (!fighter.isHero) return [];
         if (fighter.isServant) return [`Serves ${fighter.master.name}`];
-        const perception = `Perception ${fighter.perception < 0 ? '' : '+'}${fighter.perception}`;
+        const honor = fighter.hasPassive('honorableFighter') ? `, STR ${fighter.strength}, won ${fighter.honorableWins}` : '';
+        const perception = `Perception ${fighter.perception < 0 ? '' : '+'}${fighter.perception}${honor}`;
         return fighter.vials.length > 0 ? [perception, `Dragon's blood: ${fighter.describeVials()}`] : [perception];
+    }
+
+    describeSpells(fighter) {
+        const spells = fighter.describeSpells();
+        return spells ? [`Now: ${spells}`] : [];
     }
 
     describe(weapon) {

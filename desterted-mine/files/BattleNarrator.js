@@ -16,6 +16,7 @@ class BattleNarrator {
             bomb: event => `${event.attacker.name} tosses a bomb`,
             assassinate: event => `${event.attacker.name} assassinates ${event.target.name}. ${event.target.deathNote}`,
             stalactite: event => this.tellStalactite(event),
+            spell: event => `${event.fighter.name} reads a scroll. ${event.text}`,
             outcome: event => event.outcome === 'victory' ? 'The chamber is clear' : 'The fight is lost'
         };
     }
