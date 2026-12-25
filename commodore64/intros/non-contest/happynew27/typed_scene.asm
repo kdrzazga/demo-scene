@@ -9,6 +9,8 @@
 .const AND_COLORS = BLACK << 4 | WHITE
 .const AMIGA_COLORS = RED << 4 | WHITE
 .const PLUS_COLORS = BLACK << 4 | WHITE
+.const FILL_DELAY_AFTER_TYPING_FRAMES = 1 * FRAMES_PER_SECOND
+.const FILL_DELAY_IN_LAST_SCENE_FRAMES = 5 * FRAMES_PER_SECOND
 .const TYPED_SPRITE_POINTER = (TYPED_SPRITES - TYPED_BANK) / 64
 .const TYPED_SPRITE_PAGES = KNA_SPRITE_COUNT * 64 / 256
 .const HIRES_MODE = $c8
@@ -47,18 +49,6 @@
     .return TYPED_BITMAP + TYPED_LETTER_ROWS.get(letter) * BITMAP_ROW_BYTES + TYPED_LETTER_COLUMNS.get(letter) * 8
 }
 
-.macro ColorTypedRows(firstRow, endRow, colors) {
-    .const half = (endRow - firstRow) * SCREEN_COLUMNS / 2
-    .const firstCell = TYPED_SCREEN + firstRow * SCREEN_COLUMNS
-    ldx #half
-    lda #colors
-colorTypedCell:
-    sta firstCell - 1,x
-    sta firstCell + half - 1,x
-    dex
-    bne colorTypedCell
-}
-
 .const LOGO_FLIGHT_FRAMES = typedLetterFrame(AMIGA_FIRST_LETTER + 1) - typedLetterFrame(AND_LETTER + 1) - 1
 .const LOGO_FLIGHT_START_LEFT = commodoreLeftAt(typedLetterFrame(AND_LETTER + 1) - 1, COMMODORE_SCENE_FRAMES)
 
@@ -74,9 +64,7 @@ colorTypedCell:
 prepareTypedScene:
     lda #ALL_RAM
     sta PROCESSOR_PORT
-    :ColorTypedRows(TYPED_LINE_ROWS.get(0), TYPED_LINE_ROWS.get(1), KOMODA_COLORS)
-    :ColorTypedRows(TYPED_LINE_ROWS.get(1), TYPED_LINE_ROWS.get(2), AND_COLORS)
-    :ColorTypedRows(TYPED_LINE_ROWS.get(2), SCREEN_ROWS, AMIGA_COLORS)
+    jsr prepareTypedCells
     ldy #TYPED_PLUS_CELL_COUNT - 1
 colorPlusCell:
     ldx typedPlusCells,y
@@ -110,9 +98,9 @@ showTyped:
     lda typedLetterIntervals
     sta typedFramesLeft
     lda musicFramesLeft
-    cmp #<TYPED_SCENE_FRAMES
+    cmp #<LAST_TYPED_SCENE_MUSIC_FRAMES
     lda musicFramesLeft + 1
-    sbc #>TYPED_SCENE_FRAMES
+    sbc #>LAST_TYPED_SCENE_MUSIC_FRAMES
     bcs showTypedBank
 drawReadyCaption:
     ldx typedLettersShown
@@ -121,6 +109,9 @@ drawReadyCaption:
     lda typedLettersShown
     cmp #TYPED_LETTER_COUNT
     bne drawReadyCaption
+    lda #FILL_DELAY_IN_LAST_SCENE_FRAMES
+    sta typedFramesLeft
+    inc sceneFramesLeft + 1
     jsr placeLogoRightOfAnd
 showTypedBank:
     lda CIA2_BANK_SELECT
@@ -208,11 +199,13 @@ logoStays:
 
 tickTyping:
     ldx typedLettersShown
-    cpx #TYPED_LETTER_COUNT
+    cpx #TYPED_LETTER_COUNT + 1
     beq typingIdle
     dec typedFramesLeft
     bne typingIdle
     inc typedLettersShown
+    cpx #TYPED_LETTER_COUNT
+    beq requestFill
     lda typedLetterIntervals + 1,x
     sta typedFramesLeft
     cpx #AND_LETTER
@@ -221,6 +214,8 @@ tickTyping:
 logoKeepsMoving:
     cli
     jmp drawTypedLetter
+requestFill:
+    inc fillRequested
 typingIdle:
     rts
 
@@ -281,6 +276,7 @@ glyphCellDone:
     rts
 
 typedPagesToClear: .byte 0
+fillRequested: .byte 0
 musicCalls: .byte 0
 lastMusicBeat: .byte 0
 logoHopping: .byte 0
@@ -292,12 +288,13 @@ typedLettersShown: .byte 0
 typedFramesLeft: .byte 0
 glyphRow: .byte 0
 glyphRowMask: .byte 0
-typedLetterIntervals:
-    .fill TYPED_LETTER_COUNT, typedLetterFrame(i + 1) - typedLetterFrame(i)
-    .byte 0
 typedLetterGlyphs:
     .fill TYPED_LETTER_COUNT, TYPED_LETTER_GLYPHS.get(i)
 typedLetterBitmapsLow:
     .fill TYPED_LETTER_COUNT, <typedLetterBitmap(i)
 typedLetterBitmapsHigh:
     .fill TYPED_LETTER_COUNT, >typedLetterBitmap(i)
+bitmapRowsLow:
+    .fill SCREEN_ROWS + 1, <(TYPED_BITMAP + i * BITMAP_ROW_BYTES)
+bitmapRowsHigh:
+    .fill SCREEN_ROWS + 1, >(TYPED_BITMAP + i * BITMAP_ROW_BYTES)

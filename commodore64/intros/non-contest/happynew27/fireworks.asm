@@ -57,8 +57,8 @@ BasicUpstart2(start)
 .const COMMODORE_SCENE_FRAMES = FIRST_CAPTION_FRAMES + (LOGO_CAPTION_TOTAL - 1) * CAPTION_INTERVAL_FRAMES + FULL_CAPTION_HOLD_FRAMES
 .const TYPED_LETTERS_PER_SECOND = 3
 .const TYPED_LETTER_TOTAL = 13
-.const FULL_TYPED_HOLD_FRAMES = 2 * FRAMES_PER_SECOND
-.const TYPED_SCENE_FRAMES = round(TYPED_LETTER_TOTAL * FRAMES_PER_SECOND / TYPED_LETTERS_PER_SECOND) + FULL_TYPED_HOLD_FRAMES
+.const TYPED_SCENE_FRAMES = 590
+.const LAST_TYPED_SCENE_MUSIC_FRAMES = TYPED_SCENE_FRAMES + CHAMPAGNE_SCENE_FRAMES
 .const CAPTION_RECORD_HEADER_SIZE = 8
 .const MUSIC_PLAYBACK_FRAMES = 79 * FRAMES_PER_SECOND
 .var anniversaryMusic = LoadSid("Aspiration.sid")
@@ -108,8 +108,9 @@ BasicUpstart2(start)
 .const SPRITE_HEIGHT = 21
 .const SCREEN_LEFT_IN_SPRITE_COORDINATES = 24
 .const SCREEN_TOP_IN_SPRITE_COORDINATES = 50
-.const LOGO_RECORD_SIZE = KNA_SPRITE_COLUMNS + 2
-.const HIDDEN_IN_LEFT_BORDER = 0
+.const LOGO_RECORD_SIZE = 2
+.const logoHighBits = $2b
+.const logoColumnOffset = $2c
 .const LOGO_REST_LEFT = 192
 .const LOGO_REST_TOP = 170
 .const CHAMPAGNE_ELLIPSE_RADIUS_X = 28
@@ -125,6 +126,13 @@ BasicUpstart2(start)
 .const TYPED_GLYPHS_IN_CHAMPAGNE_BANK = $4200
 .const TYPED_GLYPHS_IN_COMMODORE_BANK = $8200
 .const TYPED_GLYPHS_BELOW_COMMODORE_BITMAP = $9dc0
+.const FILL_CODE = $5e20
+.const BORDER_CELLS = $4ec0
+.const DITHER_PATTERNS = $83a0
+.const DITHER_LEVEL_ROW_TABLES = $1fce
+.const DITHER_LEVELS_0 = $7f40
+.const DITHER_LEVELS_1 = $bf40
+.const DITHER_LEVELS_2 = $4370
 
 .function champagneLeftAt(frame, frames) {
     .var angle = toRadians(CHAMPAGNE_REST_ANGLE + 360 * CHAMPAGNE_LOOPS * frame / (frames - 1))
@@ -153,18 +161,9 @@ BasicUpstart2(start)
     .return COMMODORE_TRAVEL_CENTER_LEFT + round(COMMODORE_TRAVEL_RADIUS * cos(angle))
 }
 
-.function logoSpriteX(left, column) {
-    .return max(HIDDEN_IN_LEFT_BORDER, SCREEN_LEFT_IN_SPRITE_COORDINATES + left + column * SPRITE_WIDTH)
-}
-
 .macro LogoRecord(left, top) {
-    .var highBits = 0
-    .for (var column = 0; column < KNA_SPRITE_COLUMNS; column++) {
-        .var x = logoSpriteX(left, column)
-        .if (x > 255) .eval highBits = highBits | (1 << column) | (1 << (column + KNA_SPRITE_COLUMNS))
-        .byte <x
-    }
-    .byte highBits, SCREEN_TOP_IN_SPRITE_COORDINATES + top
+    .if (left < 0 || left > 255) .error "Logo left edge " + left + " does not fit in a byte"
+    .byte left, SCREEN_TOP_IN_SPRITE_COORDINATES + top
 }
 
 .macro ChampagnePath(frames) {
@@ -324,6 +323,11 @@ start:
     :WaitFrames(TYPING_DONE_BEFORE_PICTURES_FRAMES)
     jsr startPictures
 stayInPictures:
+    lda fillRequested
+    beq noFillRequested
+    dec fillRequested
+    jsr fillBackground
+noFillRequested:
     lda musicFramesLeft
     ora musicFramesLeft + 1
     bne stayInPictures
@@ -673,22 +677,36 @@ readLogoRecord:
     sta logoRecordBuffer,x
     dex
     bpl readLogoRecord
-    .for (var column = 0; column < KNA_SPRITE_COLUMNS; column++) {
-        lda logoRecordBuffer + column
-        sta SPRITE_X + column * 2
-        sta SPRITE_X + (column + KNA_SPRITE_COLUMNS) * 2
-    }
-    lda logoRecordBuffer + KNA_SPRITE_COLUMNS
-    sta SPRITE_X_HIGH_BITS
-    lda logoRecordBuffer + KNA_SPRITE_COLUMNS + 1
-    .for (var column = 0; column < KNA_SPRITE_COLUMNS; column++) {
-        sta SPRITE_Y + column * 2
-    }
+    lda #0
+    sta logoHighBits
+    ldx #(KNA_SPRITE_COLUMNS - 1) * 2
+placeLogoColumn:
+    txa
+    asl
+    asl
+    sta logoColumnOffset
+    asl
+    adc logoColumnOffset
+    adc #SCREEN_LEFT_IN_SPRITE_COORDINATES
+    adc logoRecordBuffer
+    sta SPRITE_X,x
+    sta SPRITE_X + KNA_SPRITE_COLUMNS * 2,x
+    rol logoHighBits
+    lda logoRecordBuffer + 1
+    sta SPRITE_Y,x
     clc
     adc #SPRITE_HEIGHT
-    .for (var column = 0; column < KNA_SPRITE_COLUMNS; column++) {
-        sta SPRITE_Y + (column + KNA_SPRITE_COLUMNS) * 2
-    }
+    sta SPRITE_Y + KNA_SPRITE_COLUMNS * 2,x
+    dex
+    dex
+    bpl placeLogoColumn
+    lda logoHighBits
+    asl
+    asl
+    asl
+    asl
+    ora logoHighBits
+    sta SPRITE_X_HIGH_BITS
     lda logoRecord
     cmp logoLastRecord
     bne nextLogoRecord
@@ -1245,5 +1263,7 @@ typedGlyph_o:
 typedGlyph_m:
     :TypedGlyphData_m()
 .assert "Typed glyphs must end below the Commodore bitmap", * <= COMMODORE_BANK + BITMAP_IN_BANK, true
+
+#import "dither_fill.asm"
 
 #import "anniversary.asm"
