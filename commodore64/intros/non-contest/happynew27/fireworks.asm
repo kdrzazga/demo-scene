@@ -55,6 +55,10 @@ BasicUpstart2(start)
 .const LOGO_CAPTION_TOTAL = 6
 .const FULL_CAPTION_HOLD_FRAMES = 5 * FRAMES_PER_SECOND
 .const COMMODORE_SCENE_FRAMES = FIRST_CAPTION_FRAMES + (LOGO_CAPTION_TOTAL - 1) * CAPTION_INTERVAL_FRAMES + FULL_CAPTION_HOLD_FRAMES
+.const TYPED_LETTERS_PER_SECOND = 3
+.const TYPED_LETTER_TOTAL = 13
+.const FULL_TYPED_HOLD_FRAMES = 2 * FRAMES_PER_SECOND
+.const TYPED_SCENE_FRAMES = round(TYPED_LETTER_TOTAL * FRAMES_PER_SECOND / TYPED_LETTERS_PER_SECOND) + FULL_TYPED_HOLD_FRAMES
 .const CAPTION_RECORD_HEADER_SIZE = 8
 .const MUSIC_PLAYBACK_FRAMES = 79 * FRAMES_PER_SECOND
 .var anniversaryMusic = LoadSid("Aspiration.sid")
@@ -63,6 +67,7 @@ BasicUpstart2(start)
 .const ANNIVERSARY_CODE = $5440
 .const ANNIVERSARY_MUSIC_COPY = $9500
 .const CIA2_INTERRUPT_CONTROL = $dd0d
+.const PROCESSOR_PORT = $01
 .const ALL_INTERRUPTS_OFF = $7f
 .const ALL_VIC_INTERRUPTS_ACKNOWLEDGED = $ff
 
@@ -86,6 +91,8 @@ BasicUpstart2(start)
 .const PICTURE_BORDER_COLOR = WHITE
 .const SCENE_CHAMPAGNE = 0
 .const SCENE_COMMODORE = 1
+.const SCENE_TYPED = 2
+.const SCENE_COUNT = 3
 
 .const SPRITE_X = $d000
 .const SPRITE_Y = $d001
@@ -114,6 +121,10 @@ BasicUpstart2(start)
 .const COMMODORE_TRAVEL_TURNS = 2
 .const CHAMPAGNE_PATH = CHAMPAGNE_BANK + COLORS_IN_BANK + $400
 .const COMMODORE_PATH = COMMODORE_BANK + COLORS_IN_BANK + $400
+.const TYPED_GLYPHS_BELOW_CHAMPAGNE = $3c80
+.const TYPED_GLYPHS_IN_CHAMPAGNE_BANK = $4200
+.const TYPED_GLYPHS_IN_COMMODORE_BANK = $8200
+.const TYPED_GLYPHS_BELOW_COMMODORE_BITMAP = $9dc0
 
 .function champagneLeftAt(frame, frames) {
     .var angle = toRadians(CHAMPAGNE_REST_ANGLE + 360 * CHAMPAGNE_LOOPS * frame / (frames - 1))
@@ -125,10 +136,20 @@ BasicUpstart2(start)
     .return LOGO_REST_TOP - CHAMPAGNE_ELLIPSE_RADIUS_Y + round(CHAMPAGNE_ELLIPSE_RADIUS_Y * sin(angle))
 }
 
+.function commodoreRestAngle() {
+    .return toDegrees(acos((LOGO_REST_LEFT - COMMODORE_TRAVEL_CENTER_LEFT) / COMMODORE_TRAVEL_RADIUS))
+}
+
+.function commodoreTravel() {
+    .return 360 * COMMODORE_TRAVEL_TURNS - 2 * commodoreRestAngle()
+}
+
+.function commodoreFrameAfterOneTurn(frames) {
+    .return round((frames - 1) * 360 / commodoreTravel())
+}
+
 .function commodoreLeftAt(frame, frames) {
-    .var restAngle = toDegrees(acos((LOGO_REST_LEFT - COMMODORE_TRAVEL_CENTER_LEFT) / COMMODORE_TRAVEL_RADIUS))
-    .var travel = 360 * COMMODORE_TRAVEL_TURNS - 2 * restAngle
-    .var angle = toRadians(restAngle + travel * frame / (frames - 1))
+    .var angle = toRadians(commodoreRestAngle() + commodoreTravel() * frame / (frames - 1))
     .return COMMODORE_TRAVEL_CENTER_LEFT + round(COMMODORE_TRAVEL_RADIUS * cos(angle))
 }
 
@@ -163,6 +184,10 @@ BasicUpstart2(start)
     and #VIC_BANK_MASK
     ora #bankBits
     sta CIA2_BANK_SELECT
+    lda #PICTURE_SCREEN_AND_BITMAP
+    sta MEMORY_SETUP
+    lda #MULTICOLOR_MODE
+    sta HORIZONTAL_CONTROL
     lda bank + BACKGROUND_IN_BANK
     sta BACKGROUND
     .for (var quarter = 0; quarter < 4; quarter++) {
@@ -373,14 +398,11 @@ startPictures:
     lda #0
     sta fireworksRunning
     sta SPRITES_ENABLED
+    jsr prepareTypedScene
     lda #SCENE_CHAMPAGNE
     sta currentScene
     jsr showCurrentScene
     jsr setupLogoSprites
-    lda #PICTURE_SCREEN_AND_BITMAP
-    sta MEMORY_SETUP
-    lda #MULTICOLOR_MODE
-    sta HORIZONTAL_CONTROL
     lda #PICTURE_BORDER_COLOR
     sta BORDER
     lda #BITMAP_MODE
@@ -433,6 +455,7 @@ pictureInterrupt:
     lda frameWorkRunning
     bne checkMusicTimer
     inc frameWorkRunning
+    jsr tickLogoHop
     jsr animateLogo
     jsr countSceneFrames
     jsr tickCaptions
@@ -441,6 +464,7 @@ checkMusicTimer:
     lda CIA1_INTERRUPT_CONTROL
     and #1
     beq pictureInterruptDone
+    inc musicCalls
     jsr music.play
 pictureInterruptDone:
     jmp IRQ_EXIT
@@ -466,9 +490,13 @@ decrementLowByte:
     lda sceneFramesLeft
     ora sceneFramesLeft + 1
     bne sceneContinues
-    lda currentScene
-    eor #1
-    sta currentScene
+    ldx currentScene
+    inx
+    cpx #SCENE_COUNT
+    bne nextSceneChosen
+    ldx #SCENE_CHAMPAGNE
+nextSceneChosen:
+    stx currentScene
     cli
     jmp showCurrentScene
 sceneContinues:
@@ -490,22 +518,32 @@ showCurrentScene:
     lda logoPathLastsHigh,x
     sta logoLastRecord + 1
     lda #0
+    sta logoHopping
     sta captionsShown
     lda #<FIRST_CAPTION_FRAMES
     sta captionFramesLeft
     lda #>FIRST_CAPTION_FRAMES
     sta captionFramesLeft + 1
     lda currentScene
-    bne showCommodoreScene
+    beq showChampagneScene
+    cmp #SCENE_COMMODORE
+    beq showCommodoreScene
+    jmp showTyped
+showChampagneScene:
     jsr showChampagne
     jmp clearLogoCaptions
 showCommodoreScene:
+    jsr startTypedClearing
     jmp showCommodore
 
 tickCaptions:
     lda currentScene
+    beq captionsIdle
     cmp #SCENE_COMMODORE
-    bne captionsIdle
+    beq tickLogoCaptions
+    jmp tickTyping
+tickLogoCaptions:
+    jsr clearTypedPage
     lda captionsShown
     cmp #logoCaptionsHigh - logoCaptionsLow
     beq captionsIdle
@@ -1090,8 +1128,8 @@ wishesText:
     .text wishes
 currentScene: .byte SCENE_CHAMPAGNE
 sceneFramesLeft: .word CHAMPAGNE_SCENE_FRAMES
-sceneFramesLow: .byte <CHAMPAGNE_SCENE_FRAMES, <COMMODORE_SCENE_FRAMES
-sceneFramesHigh: .byte >CHAMPAGNE_SCENE_FRAMES, >COMMODORE_SCENE_FRAMES
+sceneFramesLow: .byte <CHAMPAGNE_SCENE_FRAMES, <COMMODORE_SCENE_FRAMES, <TYPED_SCENE_FRAMES
+sceneFramesHigh: .byte >CHAMPAGNE_SCENE_FRAMES, >COMMODORE_SCENE_FRAMES, >TYPED_SCENE_FRAMES
 captionsShown: .byte 0
 frameWorkRunning: .byte 0
 musicFramesLeft: .word MUSIC_PLAYBACK_FRAMES
@@ -1104,10 +1142,10 @@ captionScreenValue: .byte 0
 captionColorValue: .byte 0
 logoLastRecord: .word CHAMPAGNE_PATH
 logoRecordBuffer: .fill LOGO_RECORD_SIZE, 0
-logoPathStartsLow: .byte <CHAMPAGNE_PATH, <COMMODORE_PATH
-logoPathStartsHigh: .byte >CHAMPAGNE_PATH, >COMMODORE_PATH
-logoPathLastsLow: .byte <champagnePathLast, <commodorePathLast
-logoPathLastsHigh: .byte >champagnePathLast, >commodorePathLast
+logoPathStartsLow: .byte <CHAMPAGNE_PATH, <COMMODORE_PATH, <COMMODORE_PATH
+logoPathStartsHigh: .byte >CHAMPAGNE_PATH, >COMMODORE_PATH, >COMMODORE_PATH
+logoPathLastsLow: .byte <champagnePathLast, <commodorePathLast, <typedPathLast
+logoPathLastsHigh: .byte >champagnePathLast, >commodorePathLast, >typedPathLast
 
 
 startAnniversary:
@@ -1141,7 +1179,12 @@ copyAnniversaryMusic:
 .const LOGO_CAPTION_BITMAP = COMMODORE_BANK + BITMAP_IN_BANK
 #import "logo_captions.asm"
 .assert "LOGO_CAPTION_TOTAL must match logo_captions.asm", LOGO_CAPTION_COUNT, LOGO_CAPTION_TOTAL
-.assert "Code and logo captions must end below the I/O area", * <= $d000, true
+#import "typed_caption.asm"
+.assert "TYPED_LETTER_TOTAL must match typed_caption.asm", TYPED_LETTER_COUNT, TYPED_LETTER_TOTAL
+#import "typed_scene.asm"
+typedGlyph_and:
+    :TypedGlyphData_and()
+.assert "Code and captions must end below the I/O area", * <= $d000, true
 
 *=DRAWING_CHARS "Drawing screen codes"
     .fill KRISSZ_SCREEN_SIZE, drawing.get(KRISSZ_CHARSET_SIZE + i)
@@ -1163,10 +1206,44 @@ copyAnniversaryMusic:
 *=COMMODORE_PATH "Commodore logo path"
     :CommodorePath(COMMODORE_SCENE_FRAMES)
 .label commodorePathLast = * - LOGO_RECORD_SIZE
+.label typedPathLast = COMMODORE_PATH + commodoreFrameAfterOneTurn(COMMODORE_SCENE_FRAMES) * LOGO_RECORD_SIZE
 .assert "Commodore logo path must end below the anniversary music", * <= ANNIVERSARY_MUSIC_COPY, true
 
 *=ANNIVERSARY_MUSIC_COPY "Anniversary music"
     .fill anniversaryMusic.size, anniversaryMusic.getData(i)
 .assert "Anniversary music must end below the Commodore bitmap", * <= COMMODORE_BANK + BITMAP_IN_BANK, true
+
+*=TYPED_GLYPHS_BELOW_CHAMPAGNE "Typed glyphs G I K"
+typedGlyph_g:
+    :TypedGlyphData_g()
+typedGlyph_i:
+    :TypedGlyphData_i()
+typedGlyph_k:
+    :TypedGlyphData_k()
+.assert "Typed glyphs must end below the champagne bank", * <= CHAMPAGNE_BANK, true
+
+*=TYPED_GLYPHS_IN_CHAMPAGNE_BANK "Typed glyph D and logo flight"
+typedGlyph_d:
+    :TypedGlyphData_d()
+logoFlight:
+    :LogoFlight()
+.label logoRightOfAnd = * - LOGO_RECORD_SIZE
+logoLeftOfAnd:
+    :LogoRecord(LOGO_LEFT_OF_AND, LOGO_BESIDE_AND_TOP)
+.assert "Typed glyphs must end below the champagne screen", * <= CHAMPAGNE_BANK + SCREEN_IN_BANK, true
+
+*=TYPED_GLYPHS_IN_COMMODORE_BANK "Typed glyphs A plus"
+typedGlyph_a:
+    :TypedGlyphData_a()
+typedGlyph_plus:
+    :TypedGlyphData_plus()
+.assert "Typed glyphs must end below the Commodore screen", * <= COMMODORE_BANK + SCREEN_IN_BANK, true
+
+*=TYPED_GLYPHS_BELOW_COMMODORE_BITMAP "Typed glyphs O M"
+typedGlyph_o:
+    :TypedGlyphData_o()
+typedGlyph_m:
+    :TypedGlyphData_m()
+.assert "Typed glyphs must end below the Commodore bitmap", * <= COMMODORE_BANK + BITMAP_IN_BANK, true
 
 #import "anniversary.asm"

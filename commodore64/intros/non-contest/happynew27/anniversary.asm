@@ -29,6 +29,13 @@
 .const FRAMES_PER_PIXEL = 2
 .const FRAMES_PER_SECOND = 50
 .const HOLD_BEFORE_RESET_FRAMES = 3 * FRAMES_PER_SECOND
+.const FRAMES_PER_ROW = 8 * FRAMES_PER_PIXEL
+.const FADE_BEFORE_RESET_FRAMES = 5 * FRAMES_PER_SECOND
+.const FADE_BLANK_ROWS = round((FADE_BEFORE_RESET_FRAMES - HOLD_BEFORE_RESET_FRAMES) / FRAMES_PER_ROW)
+.const FULL_VOLUME = 15
+.const FADED_VOLUME = floor(FULL_VOLUME * 10 / 100)
+.const LOWPASS_FILTER = $10
+.const FRAMES_PER_VOLUME_STEP = floor((FADE_BLANK_ROWS * FRAMES_PER_ROW + HOLD_BEFORE_RESET_FRAMES) / (FULL_VOLUME - FADED_VOLUME))
 .const SINGLE_COLOR_40_COLUMNS = $08
 .const SCREEN_0400_BITMAP_2000_IN_BANK = $18
 .const BANK_BITS_MASK = %11111100
@@ -178,6 +185,12 @@ prepareBackBuffer:
     lda messageFinished
     beq prepareBackBuffer
     lda blankRowsLeft
+    cmp #FADE_BLANK_ROWS
+    bne !fadeTimeChecked+
+    lda #FRAMES_PER_VOLUME_STEP
+    sta volumeStepFramesLeft
+!fadeTimeChecked:
+    lda blankRowsLeft
     bne prepareBackBuffer
     ldx #HOLD_BEFORE_RESET_FRAMES
 !waitForFrame:
@@ -248,6 +261,7 @@ scrollInterrupt:
     asl INTERRUPT_STATUS
     inc framesShown
     jsr music.play
+    jsr fadeVolume
     dec framesUntilPixel
     bne !exit+
     lda #FRAMES_PER_PIXEL
@@ -274,6 +288,23 @@ scrollInterrupt:
 !exit:
     jmp IRQ_EXIT
 
+fadeVolume:
+    lda volumeStepFramesLeft
+    beq !done+
+    dec volumeStepFramesLeft
+    bne !done+
+    dec volume
+    lda volume
+    ora #LOWPASS_FILTER
+    sta SID_VOLUME
+    lda volume
+    cmp #FADED_VOLUME
+    beq !done+
+    lda #FRAMES_PER_VOLUME_STEP
+    sta volumeStepFramesLeft
+!done:
+    rts
+
 showVisibleBuffer:
     lda CIA2_BANK_SELECT
     and #BANK_BITS_MASK
@@ -294,6 +325,8 @@ backBufferReady:    .byte 0
 fineScroll:         .byte 0
 framesUntilPixel:   .byte FRAMES_PER_PIXEL
 framesShown:        .byte 0
+volume:             .byte FULL_VOLUME
+volumeStepFramesLeft: .byte 0
 blankRowsLeft:      .byte 0
 messageFinished:    .byte 0
 messageGlyphSlice:  .byte 0
