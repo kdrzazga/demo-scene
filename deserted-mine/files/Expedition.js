@@ -19,6 +19,8 @@ class Expedition {
         this.guaranteedVials = 2;
         this.hasScroll = false;
         this.scrollDamage = 1;
+        this.inedibleKeys = ['skeleton'];
+        this.partyBurntOnEntry = ['dwarf-sg', 'lovelas', 'palladyn', 'zawisza'];
         this.objectionsLeft = 3;
         this.objectionsRaised = 0;
         this.hasScouted = false;
@@ -42,6 +44,15 @@ class Expedition {
 
     isBranchClear(branchKey) {
         return Boolean(this.branches[branchKey]?.isClear());
+    }
+
+    hasSkippedMine() {
+        return !this.branchKeys.some(key => this.isBranchClear(key));
+    }
+
+    isBurntOnEntry() {
+        const partyKeys = this.livingMercenaries().map(hero => hero.key).sort();
+        return this.hasSkippedMine() && partyKeys.join() === this.partyBurntOnEntry.join();
     }
 
     isMineClear() {
@@ -293,6 +304,23 @@ class Expedition {
         this.recoverVials();
         const honorable = this.livingHeroes().find(hero => hero.hasPassive('honorableFighter'));
         return isWon && honorable?.winHonorably() ? honorable : null;
+    }
+
+    hungryFeaster() {
+        return this.livingPeople().find(hero => hero.hasPassive('feastsOnCorpses') && hero.isWounded()) ?? null;
+    }
+
+    edibleAmong(fallen) {
+        return fallen.filter(fighter => !this.inedibleKeys.includes(fighter.key));
+    }
+
+    feast(feaster, corpses) {
+        const natural = this.dice.roll(4);
+        return { natural, amount: feaster.heal(natural + corpses.length) };
+    }
+
+    witnessesOf(feaster) {
+        return this.livingPeople().filter(hero => hero !== feaster);
     }
 
     describePurse() {

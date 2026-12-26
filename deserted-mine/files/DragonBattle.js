@@ -4,6 +4,7 @@ class DragonBattle extends Battle {
         this.dragon = dragon;
         this.traitors = traitors;
         this.crossfireSavePenalty = 2;
+        this.suddenFireDamage = '3d6';
         this.hasSpottedRings = hasSpottedRings;
         this.isBaronCalled = false;
         this.chamber.isLightTried = true;
@@ -12,10 +13,24 @@ class DragonBattle extends Battle {
     start() {
         if (this.hasSpottedRings) return super.start();
         const entries = this.heroes
-            .filter(hero => hero.isMercenary)
+            .filter(hero => hero.isMercenary && hero.isAlive())
             .map(hero => ({ hero, check: hero.lookForRings(this.dice) }));
         this.hasSpottedRings = entries.some(entry => entry.check.isSuccess);
         return [{ type: 'rings', entries, hasSpottedRings: this.hasSpottedRings }, ...super.start()];
+    }
+
+    breatheSuddenly() {
+        const hits = this.heroes.map(target => {
+            const damage = this.dice.rollFormula(this.suddenFireDamage);
+            const isAbsorbed = this.wound(target, damage) === 0;
+            return { target, check: null, damage, isAbsorbed, hpAfter: target.hp };
+        });
+        const readers = this.heroes.filter(hero => this.abilityBook.burnScrollsOf(hero));
+        return [
+            { type: 'breath', attacker: this.dragon, hits },
+            ...readers.map(fighter => ({ type: 'status', fighter, text: 'loses all scrolls in the fire' })),
+            ...this.collapseServants()
+        ];
     }
 
     isCrossfire() {

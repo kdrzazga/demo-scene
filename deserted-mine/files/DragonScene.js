@@ -23,8 +23,19 @@ class DragonScene extends BattleScene {
         this.showInPanel(this.fighterInFocus());
         this.rollLog.add('A red dragon lies on a mountain of gold.');
         this.soundBoard.play('roar');
+        if (this.expedition.isBurntOnEntry()) {
+            await this.playSuddenFire();
+            if (this.battle.outcome) return this.showOutcome();
+        }
         await new DialogueBox(this).play(dialogues.linesFor(dialogues.betrayal, this.presentKeys));
         this.offerArranging();
+    }
+
+    async playSuddenFire() {
+        this.startPlaying();
+        this.rollLog.add('He was not asleep. Fire fills the cave before anyone can move!');
+        for (const event of this.battle.breatheSuddenly()) await this.animator.play(event);
+        this.showInPanel(this.fighterInFocus());
     }
 
     addCrossfireNote() {

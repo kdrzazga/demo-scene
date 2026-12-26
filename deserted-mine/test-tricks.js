@@ -64,9 +64,7 @@ class TrickRuleChecks extends StoryRuleChecks {
         const battle = new Battle([...heroes, ogre], new Bestiary().createGroup('imp', 6), new QueuedDice());
         battle.order = [ogre, ...battle.monsters];
         battle.openTurn();
-        this.check('the risen ogre has no whirlwind on his 1st turn', !this.abilityOf(battle, 'whirlwind'));
-        battle.openTurn();
-        this.check('but on his 2nd he does', Boolean(this.abilityOf(battle, 'whirlwind')));
+        this.check('the risen ogre has his whirlwind on his 1st turn', Boolean(this.abilityOf(battle, 'whirlwind')));
         battle.dice.load([1, 1, 1, 15, 1, 15, 1, 15, 1]);
         const strikes = battle.useAbility('whirlwind', battle.monsters[0]).filter(event => event.type === 'attack');
         this.check('he hits 2 monsters in the front column and 1 behind',

@@ -29,6 +29,7 @@ class BattleAnimator {
             assassinate: event => this.playAssassinate(event),
             stalactite: event => this.playStalactite(event),
             spell: event => this.playSpell(event),
+            fade: event => this.playFade(event),
             outcome: event => this.playOutcome(event)
         };
     }
@@ -254,6 +255,14 @@ class BattleAnimator {
         targetView.showSpells();
         targetView.floatText(event.label, event.target.isHero ? this.styles.green : this.styles.gold);
         await this.wait(700);
+    }
+
+    async playFade(event) {
+        const targetView = this.views.get(event.target);
+        this.tell(event);
+        targetView.showSpells();
+        targetView.floatText('spell ends', this.styles.dim);
+        await this.wait(400);
     }
 
     async playBomb(event) {

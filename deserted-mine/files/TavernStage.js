@@ -17,7 +17,7 @@ class TavernStage extends Phaser.Scene {
         this.addGuest('oldMiner', 1215, 400);
         this.add.text(640, 26, 'The tavern at the foot of the hill', styles.make(22, styles.gold)).setOrigin(0.5);
         this.add.rectangle(0, this.panelTop, 1280, 720 - this.panelTop, 0x17110c).setOrigin(0).setStrokeStyle(2, 0x5a4630);
-        this.heroPanel = new HeroPanel(this, 24, this.panelTop + 18);
+        this.heroPanel = new RecruitPanel(this, 24, this.panelTop + 18);
         this.actionBar = new ActionBar(this, 330, this.panelTop + 14);
         this.rollLog = new RollLog(this, 850, this.panelTop + 14, 410, 180, logLines);
         this.dialogues = new Dialogues();

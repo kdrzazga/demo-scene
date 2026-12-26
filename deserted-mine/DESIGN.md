@@ -42,7 +42,7 @@ The unknown cave can be entered from the first visit to the mine entrance. Nothi
 ### 2.1 Tavern
 - Each mercenary starts with 1d4+2 coppers, rolled on screen.
 - The notice on the wall gives the job. Durgin and Tolek sit at a table.
-- Seven mercenaries have answered the notice (section 3). The player picks **4** to go in. The other **3 stay in the tavern as reserves**.
+- Seven mercenaries have answered the notice (section 3). The player picks **4** to go in. Pointing at a mercenary shows the numbers in the bottom left corner, with a list of spells and scrolls for those who have any. The other **3 stay in the tavern as reserves**.
 - To keep the reserves satisfied, Durgin pays for their food, and a lot of it. Each time the player comes for a replacement, the pile of plates is higher.
 - At these prices that is a fortune, which is one more clue: where does a dwarf with a closed mine get so much gold? His 18 gold for wages (section 8) is separate. **[new]**
 - The regulars are elderly ex-miners, mostly dwarves, living on credit. Talking to them gives the rumours.
@@ -82,7 +82,7 @@ Values are taken from the sheets as printed. "Initiative" is the total added to 
 |---|---|---|---|---|---|---|---|
 | **Lovelas Legolas** | Wood Elf Ranger 5 | 39 | 15 | +8 | Shortsword +7, 1d6+4, two attacks | Hand crossbow +7, 1d6+4 | +8 |
 | **Kuba Rozpruwacz** | Drow Rogue 5 | 28 | 15 | +11 | Dagger +7, 1d4+4, two attacks | Shortbow +7, 1d6+4 | +1 |
-| **Gobelin Skavanger** | Goblin Rogue 5 | 23 | 14 | +9 | Rapier +6, 1d8+3 | Shortbow +6, 1d6+3 | +4 |
+| **Gobelin Skavanger** | Goblin Rogue 5 | 19 | 14 | +9 | Rapier +6, 1d8+3 | Shortbow +6, 1d6+3 | +4 |
 
 Lump's 1d8+5 includes the +2 from Duelling, which his sheet spells out.
 
@@ -95,14 +95,16 @@ Koshalek Opaleck comes from `KrasnoludBoss.pdf.old` and Gobelin Skavanger from `
 | Zawisza, Koshalek | **Second Wind:** regains 1d10+5 HP. | Once per game |
 | Zawisza, (P)Alladyn | **Knight's armour:** stops arrow, stone and gas traps. | Passive |
 | (P)Alladyn | **Holy water:** heals 1d4+2 HP. He is also the only one who can read the black scroll. | 5 portions |
-| (P)Alladyn | **Scrolls on friends. Magic shield:** +2 AC for the whole fight, once per hero. | 3 scrolls |
-| (P)Alladyn | **Scrolls on enemies**, each takes his turn and always works. **Weaken:** 25% less damage for the whole fight. The dragon's fire is the exception: only his bites get weaker. | 2 scrolls |
+| (P)Alladyn | **Scrolls on friends. Magic shield:** +2 AC for 2 rounds, plus the extra rounds below. A hero can have only one at a time. | 3 scrolls |
+| (P)Alladyn | **Scrolls on enemies**, each takes his turn and always works. **Weaken:** 25% less damage for 3 rounds, plus the extra rounds below. A weakened troll does not regenerate. The dragon's fire is the exception: only his bites get weaker. | 2 scrolls |
+| | **Extra rounds for Magic shield and Weaken:** +1 if the reader's intelligence is 10-13, +2 if it is 14 or more, and +1 on a 2 on 1d2. (P)Alladyn has 10, so his shield lasts 3-4 rounds and his weakness 4-5. A round ends when the reader's turn comes again. | |
 | | **Slow:** the enemy acts last for the rest of the fight. If it has already acted, this starts next round. | 4 scrolls |
 | | **Paralyze:** the enemy loses 2 turns. Does not work on bosses. | 2 scrolls |
 | Zawisza | **Honorable fight bonus:** every 3rd fight he wins gives +3 strength for good. His strength starts at 18 (+4), so 21 gives +1 to hit and damage, 24 gives +3, 27 gives +4 and 30 gives +6. | No cap |
 | Lump | **Rat poison:** coats a weapon; the next hit also deals 1d4 per turn for 3 turns. | 3 portions |
 | Lovelas | **Produce Flame:** on an Arcana test (d20-1, DC 10) lights the chamber. The party searches with advantage and trolls stop regenerating. Works in a fight too, where it takes his turn. | One attempt per chamber |
 | Kuba | **Scroll of invisibility:** cannot be targeted until he attacks, and that attack has advantage. | 3 scrolls |
+| Gobelin Skavanger | **Feast on corpses:** after a won fight he can regain 1d4 HP, plus 1 for each of the fallen except skeletons, up to his maximum. Fallen companions count too. The others say what they think of it, and a message says that they feel disgusted. His HP went down from the sheet's 23 to 19 to pay for this. | Once per fight |
 | Lovelas | **Shoot the stalactite:** see 5.6. He alone can do it. | Two in the mine |
 | Kuba | **Assassinate:** while invisible, kills any enemy at once, except bosses: Durgin, the ogre, basilisk, troll, chimera and dragon. He becomes visible again. | 2 per game |
 | Kuba | **Ambush:** in round 1, advantage and +5 damage against anyone who has not acted yet. | Passive |
@@ -215,7 +217,7 @@ A lump of ore counts as the same coin in the purse.
 |---|---|---|---|---|
 | 59 | 11 | -2 | Greatclub +6, 2d8+4 | 1st |
 
-- He has the ogre's club whirlwind, ready every 2nd turn: 2 enemies in the front column and 1 behind, +6, 1d4+2 each.
+- He has the ogre's club whirlwind, ready on his 1st turn and every odd one: 2 enemies in the front column and 1 behind, +6, 1d4+2 each.
 - He joins as an extra member, on top of the four mercenaries, and the player controls him.
 - He cannot be healed. He does not search, look for gold or set off traps. **[new]**
 - The bond lasts while both exist. If (P)Alladyn dies, the ogre collapses, even in the middle of a fight.
@@ -297,10 +299,10 @@ Statistics come from the *Monster Manual* and the monster cards in the D&D folde
 | **Swarm of quippers** | 13 | 28 | +3 | +5, 4d6 / 2d6 | Only in flooded chambers |
 | **Lemure** | 7 | 13 | -3 | +3, 1d4 | |
 | **Imp** | 13 | 10 | +3 | +5, 1d4+3 | CON save DC 11 or 2d6 poison (3d6 in the book) |
-| **Ogre** | 11 | 59 | -1 | +6, 2d8+4 | **Club whirlwind** every 2nd turn instead of the greatclub: 2 heroes in the 1st row and 1 in the 2nd, +6, 1d4+2 each |
+| **Ogre** | 11 | 59 | -1 | +6, 2d8+4 | **Club whirlwind** on his 1st turn and every odd one instead of the greatclub: 2 heroes in the 1st row and 1 in the 2nd, +6, 1d4+2 each |
 | **Basilisk** | 15 | 52 | -1 | +5, 2d6+3 plus 2d6 poison | Gaze, see below |
 | **Flameskull** | 13 | 40 | +3 | +5, 3d6 fire, two ranged attacks | Can hit any row |
-| **Troll** | 15 | 84 | +1 | +7, bite 1d4+2 and two claws 1d4 | Regenerates 10 HP per turn unless the chamber is lit |
+| **Troll** | 15 | 84 | +1 | +7, bite 1d4+2 and two claws 1d4 | Regenerates 10 HP per turn unless the chamber is lit or he is weakened |
 | **Chimera** | 14 | 114 | +0 | +7, bite 2d6+4, horns 1d12+4, claws 2d6+4 | Fire breath on turns 2, 5, 8..., 5d8, DEX save DC 15 (7d8 in the book). Hits the 1st and 2nd row |
 
 **Basilisk gaze:** once per turn, one hero makes a CON save, DC 12. A failure costs their next turn. A second failure in the same fight turns them to stone until the fight ends. In the book it is permanent, which would end the game too harshly. If everyone still alive is stone at once, the fight is lost. **[new]**
@@ -311,7 +313,7 @@ Monsters get stronger the further the party is from the entrance.
 
 HP does not come back, so damage adds up over the whole mine.
 
-**Tuning.** The first numbers were far too gentle. A separate simulation of the rules, with a careful player, gave less than one death in the whole mine and an 80-85% chance against the dragon. The groups were made bigger, the imps' venom and the chimera's fire stronger, and the dragon went back to the adventure's 75 HP. The same simulation now gives about two deaths in the mine and a 50-60% chance against the dragon. Later changes and the current dragon numbers are in 7.4. It is a model, not playtesting: real players will differ. **First full playthrough** (25 December 2026, without the dragon fight): 3 of 7 mercenaries survived, some barely, and it felt well balanced. The Ore gallery and the Deep shaft were made longer after that.
+**Tuning.** The first numbers were far too gentle. A separate simulation of the rules, with a careful player, gave less than one death in the whole mine and an 80-85% chance against the dragon. The groups were made bigger, the imps' venom and the chimera's fire stronger, and the dragon went back to the adventure's 75 HP. The same simulation now gives about two deaths in the mine and a 50-60% chance against the dragon. Later changes and the current dragon numbers are in 7.4. **Latest run** (26 December 2026, 2500 games per party, with timed spells, the ogre's whirlwind on odd turns and the goblin's feast): 83-91% of the parties clear the mine, with 2.3-3.7 deaths, and almost all the lost ones die in the Deep shaft. The goblin eats 1-2 times per game, for about 4 HP each. With 19 HP and the feast he survives the mine in 41% of games, against 46% with 23 HP and no feast. It is a model, not playtesting: real players will differ. **First full playthrough** (25 December 2026, without the dragon fight): 3 of 7 mercenaries survived, some barely, and it felt well balanced. The Ore gallery and the Deep shaft were made longer after that.
 
 | Branch | Chambers 1-2 | From chamber 3 on | Last chamber |
 |---|---|---|---|
@@ -353,6 +355,8 @@ The crossfire ends as soon as one side falls: the dragon, or both dwarves.
 
 **Who can reach whom [new]:** the 1st row fights the dragon hand to hand. The dwarves can be reached by the row nearest to them, normally the 2nd, so moving a melee fighter there is a real option. Ranged attacks reach everyone.
 
+**Sudden fire:** if Koshalek, Zawisza, (P)Alladyn and Lovelas come together without having cleared a single tunnel, the dragon breathes fire as they walk in, before anyone speaks. Each takes 3d6 damage with no save, and all of (P)Alladyn's scrolls burn. His holy water survives. The dwarves stay behind and are not hurt. The usual fire on turn 1 still follows.
+
 **Spotting the rings:** at the start, every mercenary rolls d20 + Perception, DC 12. On a success the player sees the three rings and gets a one-time action, which takes one mercenary's turn: **call him Baron**. He hesitates and loses his next turn. **[new]**
 
 **The Baron-dragon**
@@ -376,9 +380,9 @@ The dwarves shoot as long as the dragon lives. Once he falls, every melee fighte
 
 | Party | Wins |
 |---|---|
-| Fresh, straight from the tavern, no vials | about 10% |
-| After clearing the mine, vials kept | about 65-70% |
-| After clearing the mine, vials sold to Durgin | 5-10% |
+| Fresh, straight from the tavern, no vials | 3-7%, and about 9% with Koshalek, Zawisza, (P)Alladyn and Lovelas, who meet the sudden fire (33% without it) |
+| After clearing the mine, vials kept | 40-65%, depending on the party |
+| After clearing the mine, vials sold to Durgin | 2-9% |
 
 - So Durgin's offer in section 8 is a trap for anyone who wants to fight the dragon afterwards.
 - Vials spent in the mine keep people alive there, but are missing here.
@@ -443,7 +447,7 @@ Same conventions as the other Phaser games in `demo-scene`: Phaser 3.55.2 from `
 | Mine | `Branch`, `Chamber`, `Vial` | Rolling chambers, tracking what is cleared, gold found on the way |
 | State | `Expedition` | Party, rows, reserves, risen ogre, purse, vials, potions, scroll, Durgin's suspicion |
 | Scenes | `TitleScene`, `PartyScene` (shared by all scenes with the party), `CampScene` (shared by entrance and chamber), `TavernScene` and `ReserveScene` (sharing `TavernStage`), `CastleScene`, `CastleFightScene`, `EntranceScene` (also the buy-back), `ChamberScene`, `BattleScene`, `DragonScene`, `EndingScene` | Drawing and input |
-| Interface | `BattleAnimator`, `FighterView`, `StalactiteView`, `DiceView`, `TurnOrderBar`, `ActionBar`, `HeroPanel`, `RollLog`, `DialogueBox`, `Button`, `TextStyles`, `TextureFactory`, `MonsterPainter`, `FigureFinisher`, `CaveBackdrop`, `CastleBackdrop`, `TavernBackdrop` | Shared by scenes |
+| Interface | `BattleAnimator`, `FighterView`, `StalactiteView`, `DiceView`, `TurnOrderBar`, `ActionBar`, `HeroPanel`, `RecruitPanel`, `RollLog`, `DialogueBox`, `Button`, `TextStyles`, `TextureFactory`, `MonsterPainter`, `FigureFinisher`, `CaveBackdrop`, `CastleBackdrop`, `TavernBackdrop` | Shared by scenes |
 | Sound | `SoundBoard`, `Ambience`, `SoundSwitch` | Synthesized effects, background per place, on/off |
 
 A `test.html` page runs the rules with fixed dice, as in `avel`. `test-fight.html` plays only the skeleton fight. `test-branches.html` is the full game, but starts at the mine entrance with every branch open. `test-endings.html` jumps to the buy-back or to any ending.

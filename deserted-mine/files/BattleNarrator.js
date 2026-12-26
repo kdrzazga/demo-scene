@@ -1,5 +1,9 @@
 class BattleNarrator {
     constructor() {
+        this.fadeTexts = {
+            magicShield: 'The magic shield fades from',
+            weaken: 'The weakness leaves'
+        };
         this.tellers = {
             initiative: event => this.tellInitiative(event),
             turn: () => null,
@@ -17,6 +21,7 @@ class BattleNarrator {
             assassinate: event => `${event.attacker.name} assassinates ${event.target.name}. ${event.target.deathNote}`,
             stalactite: event => this.tellStalactite(event),
             spell: event => `${event.fighter.name} reads a scroll. ${event.text}`,
+            fade: event => `${this.fadeTexts[event.key]} ${event.target.name}`,
             outcome: event => event.outcome === 'victory' ? 'The chamber is clear' : 'The fight is lost'
         };
     }
@@ -68,6 +73,7 @@ class BattleNarrator {
     }
 
     tellBreathHit(hit) {
+        if (!hit.check) return `Sudden fire: ${this.damageOf(hit)}`;
         return `${hit.target.name}, DEX ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}`;
     }
 

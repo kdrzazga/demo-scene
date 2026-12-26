@@ -119,6 +119,10 @@ class FighterView {
         this.scene.tweens.add({ targets: this.container, x: `+=${direction * 46}`, duration: 110, yoyo: true });
     }
 
+    recoil() {
+        this.scene.tweens.add({ targets: this.container, x: '-=10', angle: -5, duration: 120, yoyo: true, repeat: 2 });
+    }
+
     die() {
         this.shieldGlow.setVisible(false);
         this.breathing.stop();

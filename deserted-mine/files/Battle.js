@@ -23,7 +23,7 @@ class Battle {
     }
 
     start() {
-        const entries = [...this.heroes, ...this.monsters].map(fighter => {
+        const entries = [...this.heroes, ...this.monsters].filter(fighter => fighter.isAlive()).map(fighter => {
             const natural = this.dice.roll(20);
             return { fighter, natural, bonus: fighter.initiative, total: natural + fighter.initiative };
         });
@@ -34,6 +34,10 @@ class Battle {
 
     currentFighter() {
         return this.order[this.turnIndex];
+    }
+
+    fallen() {
+        return [...this.heroes, ...this.monsters].filter(fighter => !fighter.isAlive());
     }
 
     opponentsOf(fighter) {
@@ -247,6 +251,7 @@ class Battle {
         this.isSneakAttackSpent = false;
         while (!this.outcome) {
             const fighter = this.currentFighter();
+            events.push(...this.fadeSpellsOf(fighter));
             if (fighter.isStanding()) {
                 events.push(...this.prepareTurn(fighter));
                 if (fighter.losesTurn || fighter.paralyzedTurns > 0) {
@@ -262,12 +267,22 @@ class Battle {
         return events;
     }
 
+    fadeSpellsOf(caster) {
+        return this.order.flatMap(target => target.fadeSpellsOf(caster)
+            .filter(() => target.isAlive())
+            .map(key => ({ type: 'fade', target, key })));
+    }
+
+    canRegenerate(fighter) {
+        return fighter.regeneration > 0 && fighter.isWounded() && !this.chamber.isLit && !fighter.isWeakened();
+    }
+
     prepareTurn(fighter) {
         const events = [];
         fighter.isDefending = false;
         if (fighter.isHero) fighter.turnsTaken++;
         if (fighter.poisonTurnsLeft > 0) events.push(this.sufferPoison(fighter));
-        if (fighter.regeneration > 0 && fighter.isWounded() && !this.chamber.isLit) events.push(this.regenerate(fighter));
+        if (this.canRegenerate(fighter)) events.push(this.regenerate(fighter));
         return events;
     }
 
