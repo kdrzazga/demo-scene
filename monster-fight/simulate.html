@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Monster Fight: simulation</title>
+    <style>
+        body { font-family: monospace; background: #14100c; color: #d9cbb0; padding: 24px; line-height: 1.6; }
+        h1 { color: #e8b64c; font-size: 18px; }
+        td, th { padding: 2px 24px 2px 0; text-align: left; }
+        th { color: #e8b64c; }
+        table { margin-top: 16px; }
+    </style>
+</head>
+<body>
+    <h1>MONSTER FIGHT: COMPUTER AGAINST COMPUTER</h1>
+    <div id="progress"></div>
+    <table id="summary"></table>
+    <table id="cards"></table>
+    <script src="files/Dice.js"></script>
+    <script src="files/DicePool.js"></script>
+    <script src="files/Track.js"></script>
+    <script src="files/Monster.js"></script>
+    <script src="files/WawelDragon.js"></script>
+    <script src="files/DonkeyMonkey.js"></script>
+    <script src="files/Card.js"></script>
+    <script src="files/PermanentCard.js"></script>
+    <script src="files/TrapCard.js"></script>
+    <script src="files/BlowCard.js"></script>
+    <script src="files/PullCard.js"></script>
+    <script src="files/BreakCard.js"></script>
+    <script src="files/ExtraTurnCard.js"></script>
+    <script src="files/TheftCard.js"></script>
+    <script src="files/ShieldCard.js"></script>
+    <script src="files/ExtraDieCard.js"></script>
+    <script src="files/ClawsCard.js"></script>
+    <script src="files/CardCatalog.js"></script>
+    <script src="files/CardMarket.js"></script>
+    <script src="files/Duel.js"></script>
+    <script src="files/SeededRandom.js"></script>
+    <script src="files/TossPlanner.js"></script>
+    <script src="files/BoardAppraiser.js"></script>
+    <script src="files/CardAppraiser.js"></script>
+    <script src="files/ComputerPlayer.js"></script>
+    <script src="files/Simulation.js"></script>
+    <script src="files/SimulationPage.js"></script>
+    <script>
+        new SimulationPage(new Simulation(Date.now())).start();
+    </script>
+</body>
+</html>
