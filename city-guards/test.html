@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>City Guards: rule checks</title>
+    <style>
+        body { font-family: monospace; background: #14100c; color: #d9cbb0; padding: 24px; line-height: 1.6; }
+        h1 { color: #e8b64c; font-size: 18px; }
+        .pass { color: #8fc07a; }
+        .fail { color: #ff7f6a; font-weight: bold; }
+        #summary { margin-top: 16px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>CITY GUARDS: RULE CHECKS</h1>
+    <div id="results"></div>
+    <div id="summary"></div>
+    <script src="files/Dice.js"></script>
+    <script src="files/Amulet.js"></script>
+    <script src="files/Fighter.js"></script>
+    <script src="files/Guard.js"></script>
+    <script src="files/Monster.js"></script>
+    <script src="files/GuardCatalog.js"></script>
+    <script src="files/Bestiary.js"></script>
+    <script src="files/AbilityBook.js"></script>
+    <script src="files/ShamanMagic.js"></script>
+    <script src="files/Formation.js"></script>
+    <script src="files/Battle.js"></script>
+    <script src="files/CaseFile.js"></script>
+    <script src="files/Interrogation.js"></script>
+    <script src="files/Chase.js"></script>
+    <script src="files/EncounterTable.js"></script>
+    <script src="files/TrapTable.js"></script>
+    <script src="files/SewerFinds.js"></script>
+    <script src="files/Sewers.js"></script>
+    <script src="files/Suspicion.js"></script>
+    <script src="files/Conspiracy.js"></script>
+    <script src="files/Verdict.js"></script>
+    <script src="files/Epilogue.js"></script>
+    <script src="test.js"></script>
+    <script src="test-story.js"></script>
+    <script src="test-sewers.js"></script>
+    <script src="test-part2.js"></script>
+    <script src="test-verdict.js"></script>
+    <script>
+        const results = [...new BattleRuleChecks().run(), ...new StoryRuleChecks().run(), ...new SewerRuleChecks().run(), ...new ConspiracyRuleChecks().run(), ...new VerdictRuleChecks().run()];
+        for (const result of results) {
+            const line = document.createElement('div');
+            line.className = result.passed ? 'pass' : 'fail';
+            line.textContent = `${result.passed ? 'PASS' : 'FAIL'}  ${result.description}`;
+            document.getElementById('results').appendChild(line);
+        }
+        const passedCount = results.filter(result => result.passed).length;
+        document.getElementById('summary').textContent = `${passedCount} / ${results.length} passed`;
+    </script>
+</body>
+</html>
