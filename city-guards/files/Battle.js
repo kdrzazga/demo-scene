@@ -5,6 +5,7 @@ class Battle {
         this.dice = dice;
         this.abilityBook = new AbilityBook(this);
         this.shamanMagic = new ShamanMagic(this);
+        this.areaAttacks = new AreaAttacks(this);
         this.sneakAttackDamage = '1d6';
         this.isSneakAttackSpent = false;
         this.damageDealt = new Map();
@@ -239,6 +240,7 @@ class Battle {
         const fighter = this.currentFighter();
         if (fighter.hexedTurns > 0) fighter.hexedTurns--;
         if (fighter.poisonedTurns > 0) fighter.poisonedTurns--;
+        if (fighter.smokedTurns > 0) fighter.smokedTurns--;
         this.weaponInUse = null;
         this.attacksLeft = 0;
         if (!this.outcome) this.advance();
@@ -268,7 +270,7 @@ class Battle {
         attacker.isHidden = false;
         if (event.isHit && weapon.isFire) target.isBurned = true;
         if (event.isHit && weapon.isVenomous) this.poison(target, event);
-        this.damageDealt.set(attacker, this.damageDealtBy(attacker) + event.damage);
+        this.creditDamage(attacker, event.damage);
         return event;
     }
 
@@ -304,6 +306,7 @@ class Battle {
         return [
             attacker.hexedTurns > 0 && 'hexed',
             attacker.poisonedTurns > 0 && 'poisoned',
+            attacker.smokedTurns > 0 && 'in smoke',
             target.isDefending && 'the target defends',
             target.isHidden && 'the target hides',
             this.isCovered(target) && 'behind his gang'
@@ -344,6 +347,10 @@ class Battle {
     canSneakAttack(attacker, target) {
         return attacker.isGuard && attacker.hasSneakAttack && !this.isSneakAttackSpent && this.isInFrontRow(target)
             && (this.isAmbush || this.livingGuards().some(guard => guard !== attacker && this.isInFrontRow(guard)));
+    }
+
+    creditDamage(attacker, damage) {
+        this.damageDealt.set(attacker, this.damageDealtBy(attacker) + damage);
     }
 
     damageDealtBy(fighter) {

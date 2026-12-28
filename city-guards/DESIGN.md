@@ -54,10 +54,20 @@ All four are level 2, from the hero sheets. Each has one healing potion (2d4+2).
 
 | Guard | Special |
 |---|---|
-| **Olaf** | Second Wind once per trip: heals 1d10+2 **[new, standard for his class]** |
-| **Elandor** | Two attacks per turn, one with each blade. Poison Spray: 1d12 to one enemy in the 1st row, Constitution save 10 cancels it |
+| **Olaf** | Second Wind once per trip: heals 1d10+2 **[new, standard for his class]**. 2 smoke grenades |
+| **Elandor** | Two attacks per turn, one with each blade. Poison Spray: 1d12 to one enemy in the 1st row, Constitution save 10 cancels it. 2 fireball scrolls |
 | **Strażnik Teksasu** | Fire Bolt does full damage to swarms and stops the troll's regeneration |
-| **Jerzy** | Sneak Attack: +1d6 once per fight, against an enemy that a colleague is fighting hand to hand |
+| **Jerzy** | Sneak Attack: +1d6 once per fight, against an enemy that a colleague is fighting hand to hand. 2 poison smoke grenades |
+
+**Area attacks.** Each takes a turn and hits neighbouring positions in one enemy row. Pointing at an enemy shows the area. Dead enemies still take up a position, and the shaman's row has to be aimed at separately. The supply has to last for the whole trip. Hiding, defending and standing behind a gang don't help against them.
+
+| Item | Positions | Effect |
+|---|---|---|
+| **Smoke grenade** | 3 | The enemies attack at a disadvantage for 2 of their turns. Magic that needs no attack roll still works |
+| **Poison smoke grenade** | 3 | 2d4 damage and poisoned for a turn. A Constitution save (12) halves the damage and stops the poison |
+| **Fireball scroll** | 4 | 3d6 damage, half on a Dexterity save (12). Full damage to swarms, and the troll can't regenerate that turn |
+
+In my simplified simulation these six items raise the number of squads that live to hear the accusation from about 72% to 82%.
 
 | Skill | Olaf | Elandor | Teksasu | Jerzy | Used for |
 |---|---|---|---|---|---|
@@ -378,7 +388,7 @@ The traitor's missing button can be seen on the figure from the deal on. A sewn-
 - Phaser 3.55.2 from `../common/phaser.min.js`, plain script tags, one class per file in `files/`, no build step.
 - Rules contain no drawing and can be checked on a test page.
 - The combat, dice, log, sound and figure classes are **copied** from `deserted-mine/files` and adapted, so that changes here can't break that game.
-- New: `Shaman` spells, `Amulet`, `Sewers` (ad hoc chambers and traces), `Interrogation`, `Suspicion`, `SecretActs`, `Verdict`.
+- New: `AreaAttacks` (grenades and fireball), `Shaman` spells, `Amulet`, `Sewers` (ad hoc chambers and traces), `Interrogation`, `Suspicion`, `SecretActs`, `Verdict`.
 
 ### Build order
 

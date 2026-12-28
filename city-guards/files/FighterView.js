@@ -7,6 +7,7 @@ class FighterView {
         this.sizes = { goblin: 0.72, shaman: 0.74, giantRat: 0.78, ratSwarm: 0.95, spider: 0.6, lizard: 0.5, giantLizard: 0.95, centipede: 0.75,
             kobold: 0.72, koboldScarred: 0.72, banditLeader: 1, youngTroll: 1.25 };
         this.hexTint = 0xa8d890;
+        this.smokeTint = 0x8a9298;
         const styles = new TextStyles();
         this.container = scene.add.container(0, 0);
         this.turnRing = scene.add.ellipse(0, -4, 78, 18).setStrokeStyle(2, 0xe8b64c).setVisible(false);
@@ -69,6 +70,7 @@ class FighterView {
 
     applyTint() {
         if (this.fighter.isAlive() && this.fighter.hexedTurns + this.fighter.poisonedTurns > 0) this.image.setTint(this.hexTint);
+        else if (this.fighter.isAlive() && this.fighter.smokedTurns > 0) this.image.setTint(this.smokeTint);
         else if (this.shownHp > 0) this.image.clearTint();
         else this.image.setTint(0x5a5048);
     }

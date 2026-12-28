@@ -91,10 +91,21 @@ class BattleScene extends SquadScene {
     abilityChoice(ability) {
         return {
             label: `${ability.label} (${ability.uses})`,
-            isHostile: false,
+            isHostile: Boolean(ability.isArea),
+            areaAround: ability.isArea ? target => this.battle.areaAttacks.areaFor(ability.key, target) : null,
             targets: ability.targets,
             act: target => this.battle.useAbility(ability.key, target)
         };
+    }
+
+    showInPanel(fighter) {
+        super.showInPanel(fighter);
+        if (this.phase === 'choosing' && this.selectedChoice?.areaAround) this.previewArea(this.selectedChoice, fighter);
+    }
+
+    previewArea(choice, fighter) {
+        const isAimed = choice.targets.includes(fighter);
+        this.markTargets(isAimed ? choice.areaAround(fighter) : choice.targets, this.enemyMarker);
     }
 
     select(choice) {
@@ -123,6 +134,7 @@ class BattleScene extends SquadScene {
     promptFor(choice) {
         const { name } = this.battle.currentFighter();
         if (!choice) return `${name}: choose an action`;
+        if (choice.areaAround) return `${name}: point at an enemy to see the area, click to attack`;
         return choice.isHostile ? `${name}: click an enemy` : `${name}: click who receives it`;
     }
 

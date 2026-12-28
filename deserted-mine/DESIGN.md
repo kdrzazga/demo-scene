@@ -208,7 +208,7 @@ A lump of ore counts as the same coin in the purse.
   - Everyone feels a wave of evil. He has cast a necromancer's spell.
   - His alignment becomes Neutral Evil for the rest of the game.
   - **The dead ogre rises and serves him.**
-- **Other consequences [new]:** his holy water stops working. Sacred Flame becomes a dark flame, 2d6 instead of 2d4. The epilogue changes: he can never return to his monastery.
+- **Other consequences [new]:** his holy water stops working. Sacred Flame becomes a dark flame, 2d6 instead of 2d4. The epilogue changes: he can never return to the shrine for good (section 9).
 - The player can always leave the scroll unread. If (P)Alladyn is still in reserve, the party can keep the scroll and bring him here later, since cleared chambers are safe.
 
 **The risen ogre**
@@ -414,10 +414,10 @@ The party can then leave (Ending A) or go to the unknown cave. Selling means fac
 ## 9. Endings
 
 - **A. The good old days.** The party leaves with its pay and the miners go back to work. The last picture is the cave: a pile of gold, and a paw with three rings, red, green and blue. This is the bad ending, and it hints at the real one.
-- **B. The Baron is dead.** The dragon falls. The party has the gold, the rings and the truth about the Baron.
+- **B. The Baron is dead.** The dragon falls. The party has the truth about the Baron and takes over his gold. It pays for restoring the castle, and the picture changes from the dead dragon to the rebuilt castle with the survivors in front of it.
 - **C. The next team.** The mercenaries die. In the tavern, Durgin pins up a new notice. In the mine, fresh skeletons stand near the entrance, one for each mercenary who died.
 - **D. New statues. [new]** Everyone in the mine is turned to stone at once by the basilisk. The Deep shaft gets its statues, and the reserves go on eating.
-- **Epilogue for (P)Alladyn.** Added to A or B if he read the scroll and survived: the monastery gate stays shut.
+- **Epilogue for (P)Alladyn**, if he read the scroll and survived. In B he is happy to stay in the castle, because he could never go back to the paladins' shrine: they would feel the aura of evil. In A he does go back, is expelled for what he did and becomes an alcoholic. The last picture is him at a table with a half-empty bottle of vodka.
 
 ---
 
@@ -447,7 +447,7 @@ Same conventions as the other Phaser games in `demo-scene`: Phaser 3.55.2 from `
 | Mine | `Branch`, `Chamber`, `Vial` | Rolling chambers, tracking what is cleared, gold found on the way |
 | State | `Expedition` | Party, rows, reserves, risen ogre, purse, vials, potions, scroll, Durgin's suspicion |
 | Scenes | `TitleScene`, `PartyScene` (shared by all scenes with the party), `CampScene` (shared by entrance and chamber), `TavernScene` and `ReserveScene` (sharing `TavernStage`), `CastleScene`, `CastleFightScene`, `EntranceScene` (also the buy-back), `ChamberScene`, `BattleScene`, `DragonScene`, `EndingScene` | Drawing and input |
-| Interface | `BattleAnimator`, `FighterView`, `StalactiteView`, `DiceView`, `TurnOrderBar`, `ActionBar`, `HeroPanel`, `RecruitPanel`, `RollLog`, `DialogueBox`, `Button`, `TextStyles`, `TextureFactory`, `MonsterPainter`, `FigureFinisher`, `CaveBackdrop`, `CastleBackdrop`, `TavernBackdrop` | Shared by scenes |
+| Interface | `BattleAnimator`, `FighterView`, `StalactiteView`, `DiceView`, `TurnOrderBar`, `ActionBar`, `HeroPanel`, `RecruitPanel`, `RollLog`, `DialogueBox`, `Button`, `TextStyles`, `TextureFactory`, `MonsterPainter`, `FigureFinisher`, `CaveBackdrop`, `CastleBackdrop`, `RestoredCastleBackdrop`, `TavernBackdrop` | Shared by scenes |
 | Sound | `SoundBoard`, `Ambience`, `SoundSwitch` | Synthesized effects, background per place, on/off |
 
 A `test.html` page runs the rules with fixed dice, as in `avel`. `test-fight.html` plays only the skeleton fight. `test-branches.html` is the full game, but starts at the mine entrance with every branch open. `test-endings.html` jumps to the buy-back or to any ending.

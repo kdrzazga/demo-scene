@@ -88,16 +88,21 @@ class StoryRuleChecks extends EntranceRuleChecks {
     checkEpilogues() {
         const expedition = this.expeditionWithReserves(['lump']);
         this.check('the good old days end with the rings', this.tell(expedition, 'goodOldDays').endsWith('Red, green and blue.'));
-        this.check('no monastery without a necromancer', !this.tell(expedition, 'baronDead').includes('monastery'));
+        this.check('the dragon\'s gold restores the castle', this.tell(expedition, 'baronDead').includes('castle on the hill stands again'));
+        this.check('no shrine without a necromancer', !this.tell(expedition, 'baronDead').includes('shrine'));
         this.check('Durgin pins up the new notice', this.tell(expedition, 'nextTeam').startsWith('Durgin'));
         expedition.dwarves[0].hp = 0;
         this.check('unless he is dead', this.tell(expedition, 'nextTeam').startsWith('Someone'));
         this.check('waiting reserves are mentioned', this.tell(expedition, 'statues').includes('Lump'));
 
         const cursed = this.raiseOgre();
-        this.check('the monastery stays shut for a necromancer', this.tell(cursed, 'goodOldDays').includes('The gate stays shut.'));
+        this.check('a necromancer who takes the pay is expelled and drinks',
+            this.tell(cursed, 'goodOldDays').includes('expelled') && this.tell(cursed, 'goodOldDays').endsWith('half empty.'));
+        this.check('one who beats the dragon is happy to stay', this.tell(cursed, 'baronDead').includes('happy to stay'));
+        const pay = new Epilogue(cursed).compose('goodOldDays');
+        this.check('the bottle appears when he is expelled', pay.nextPicture === 'bottle' && pay.lines.indexOf(pay.turningLine) === pay.lines.length - 2);
         this.heroOf(cursed, 'palladyn').hp = 0;
-        this.check('but not for a dead one', !this.tell(cursed, 'goodOldDays').includes('monastery'));
+        this.check('but not for a dead one', !this.tell(cursed, 'goodOldDays').includes('shrine'));
     }
 
     checkRumours() {

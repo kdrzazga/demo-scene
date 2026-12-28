@@ -22,6 +22,7 @@ class Fighter {
         this.isHoldingBack = false;
         this.hexedTurns = 0;
         this.poisonedTurns = 0;
+        this.smokedTurns = 0;
         this.isBurned = false;
     }
 
@@ -53,6 +54,7 @@ class Fighter {
             this.isHidden && 'hidden',
             this.isHoldingBack && 'holding back',
             this.poisonedTurns > 0 && 'poisoned',
+            this.smokedTurns > 0 && `in smoke (${this.smokedTurns})`,
             this.hexedTurns > 0 && `hexed (${this.hexedTurns})`
         ].filter(Boolean).join(', ');
     }

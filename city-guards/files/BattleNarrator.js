@@ -9,6 +9,7 @@ class BattleNarrator {
             hide: event => `${event.fighter.name} hides, ${this.checkRoll(event.check)}`,
             hex: event => this.tellHex(event),
             fire: event => `Sewer Fire burns ${event.hits.map(hit => hit.target.name).join(' and ')}`,
+            blast: event => `${event.attacker.name} uses: ${event.name}`,
             repel: event => this.tellRepel(event),
             bribe: event => `${event.fighter.name} pays ${event.silver} silver and runs. Nobody has seen anything`
         };
@@ -45,6 +46,13 @@ class BattleNarrator {
 
     tellFireHit(hit) {
         return `${hit.target.name}, Dexterity ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}`;
+    }
+
+    tellBlastHit(event, hit) {
+        if (!hit.check) return `${hit.target.name} is in smoke: attacks at a disadvantage for 2 turns`;
+        const save = event.effect === 'fire' ? 'Dexterity' : 'Constitution';
+        const poison = event.effect === 'poison' && !hit.check.isSuccess && hit.hpAfter > 0 ? '. Poisoned' : '';
+        return `${hit.target.name}, ${save} ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}${poison}`;
     }
 
     tellRepel(event) {
