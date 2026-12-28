@@ -107,7 +107,8 @@ class ZuzaScene extends StoryScene {
     async holdTrial() {
         const { executed, released } = this.caseFile;
         this.soundBoard.play('bell');
-        await this.changePlace(`Within the hour a judge comes. The trial is short.\n\n${executed.name} is executed.\n${released.name} is free to go.`, () => {
+        await this.playExecution();
+        await this.changePlace(`${released.name} is free to go.`, () => {
             this.buildGuardhouse();
             this.kobolds[executed.key].body.setVisible(false);
             this.zuza.body.setX(this.places.zuza);
@@ -116,6 +117,28 @@ class ZuzaScene extends StoryScene {
         await this.leaveThroughDoor(this.kobolds[released.key], 200);
         await this.dialogue.say('Zuza', 'Thank you, dear guards. At last I can sleep in peace.');
         await this.leaveThroughDoor(this.zuza, 150);
+    }
+
+    async playExecution() {
+        const { key, name, metres } = this.caseFile.executed;
+        await this.changePlace(`Within the hour a judge comes. The trial is short.\n\n${name} is executed.`, () => {
+            this.enterStreet(false);
+            new Scaffold(this, this.stage);
+            this.addActor(`${key}Dead`, 730, { metres, y: 394 }).lieDown();
+            this.addActor('judge', 800, { y: 412, isFacingLeft: true });
+            [90, 180, 270].forEach(x => this.addActor('townsman', x));
+            this.zuza = this.addActor('zuzaBandaged', 370, { metres: this.zuzaMetres, isFacingLeft: true });
+            this.heniek = this.addActor('heniek', 950, { metres: 1.8, isFacingLeft: true });
+            this.olaf = this.addActor('olaf', 1050, { isFacingLeft: true });
+            ['elandor', 'jerzy', 'teksasu'].forEach((look, index) => this.addActor(look, 1115 + index * 55, { isFacingLeft: true }));
+        });
+        await this.moveCloser(660, 350, 1.8);
+        await this.dialogue.say('Judge', 'Justice has been done. Who pays for the rope?');
+        await this.moveCloser(640, 256, 1);
+        await this.dialogue.say('Zuza', 'Serves him right! Which way is the scaffold?');
+        await this.olaf.nod();
+        await this.dialogue.say('Olaf', `${name} kept saying it was not him. Until the very end.`);
+        await this.dialogue.say('Commandant Heniek', 'They all say that. Back to the guardhouse!');
     }
 
     async leaveThroughDoor(actor, speed) {
@@ -149,7 +172,7 @@ class ZuzaScene extends StoryScene {
         await this.changePlace('Too late.', () => {
             street = this.enterStreet(false);
             street.slideLid(true);
-            this.addActor('zuzaBandaged', 810, { metres: this.zuzaMetres }).lieDown();
+            this.addActor('zuzaDead', 810, { metres: this.zuzaMetres }).lieDown();
             kobold = this.addActor(`${key}Armed`, 650, { metres, isFacingLeft: true });
             this.guards = ['olaf', 'elandor', 'jerzy', 'teksasu'].map((look, index) => this.addActor(look, 20 - index * 60));
         });
@@ -158,6 +181,8 @@ class ZuzaScene extends StoryScene {
             this.escapeIntoSewer(street, kobold),
             ...this.guards.map((guard, index) => guard.walkTo(430 - index * 74, 230))
         ]);
+        await this.moveCloser(700, 400, 1.6);
+        await this.dialogue.say('Strażnik Teksasu', 'Zuza... She is dead.');
         await this.dialogue.say('Olaf', `${name}! It was ${name} all along!`);
         await this.dialogue.say('Jerzy', 'Then who did we just send to the scaffold?');
         const choice = await this.dialogue.choose('The grate is still open.', [
@@ -165,6 +190,7 @@ class ZuzaScene extends StoryScene {
             { key: 'stop', label: 'Let him go' }
         ]);
         this.caseFile.hasChased = choice === 'chase';
+        await this.moveCloser(640, 256, 1);
         if (this.caseFile.hasChased) await this.climbDown(street);
     }
 
@@ -189,5 +215,19 @@ class ZuzaScene extends StoryScene {
         await townsman.startle();
         await this.dialogue.say('Townsman', `Zuza is dead! ${this.caseFile.released.name} killed her and jumped into the sewers. The whole street saw it! Where were you?`);
         await this.dialogue.say('Commandant Heniek', '...');
+        await this.playFindingZuza();
+    }
+
+    async playFindingZuza() {
+        await this.changePlace('Too late.', () => {
+            this.enterStreet(false);
+            this.addActor('zuzaDead', 810, { metres: this.zuzaMetres }).lieDown();
+            ['olaf', 'elandor', 'jerzy', 'teksasu'].forEach((look, index) => this.addActor(look, 480 - index * 74));
+            this.heniek = this.addActor('heniek', 900, { metres: 1.8, isFacingLeft: true });
+            [1010, 1090].forEach(x => this.addActor('mourner', x, { isFacingLeft: true }));
+        });
+        await this.moveCloser(720, 400, 1.6);
+        await this.dialogue.say('Jerzy', 'Then who did we just send to the scaffold?');
+        await this.dialogue.say('Commandant Heniek', 'Inside. All of you. Now.');
     }
 }

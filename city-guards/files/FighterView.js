@@ -24,7 +24,10 @@ class FighterView {
         this.amuletGem = scene.add.star(0, -height * 0.52, 4, 3, 7, 0x8fd0ff).setStrokeStyle(1, 0xffffff).setVisible(false);
         this.magicShield = scene.add.ellipse(0, -height / 2, height * 0.95, height * 1.15, 0x8fd0ff, 0.25)
             .setStrokeStyle(3, 0xd8f0ff).setAlpha(0);
-        this.container.add([this.turnRing, this.image, this.amuletGem, this.magicShield, this.barBack, this.barFill, this.name, this.marker]);
+        this.aura = scene.add.ellipse(0, -height / 2, height * 0.85, height * 1.1, 0xffd860, 0.16)
+            .setStrokeStyle(2, 0xffe9a0, 0.9).setVisible(false);
+        scene.tweens.add({ targets: this.aura, scale: 1.08, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.container.add([this.turnRing, this.image, this.aura, this.amuletGem, this.magicShield, this.barBack, this.barFill, this.name, this.marker]);
         this.image.on('pointerdown', () => handlers.onClick(fighter));
         this.image.on('pointerover', () => handlers.onHover(fighter));
         this.image.on('pointerout', () => handlers.onLeave());
@@ -60,6 +63,7 @@ class FighterView {
 
     showEffects() {
         this.setHidden(this.fighter.isHidden);
+        this.aura.setVisible(this.fighter.isAlive() && this.fighter.isInvincible());
         this.amuletGem.setVisible(this.fighter.isAlive() && this.fighter.canRepelMagic());
         this.applyTint();
     }

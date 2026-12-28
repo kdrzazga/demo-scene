@@ -5,6 +5,7 @@ class BattleNarrator {
             attack: event => this.tellAttack(event),
             save: event => this.tellSave(event),
             heal: event => this.tellHeal(event),
+            protection: event => `${event.fighter.name} reads a protection scroll: invincible for ${event.rounds} rounds`,
             status: event => `${event.fighter.name} ${event.text}`,
             hide: event => `${event.fighter.name} hides, ${this.checkRoll(event.check)}`,
             hex: event => this.tellHex(event),
@@ -30,7 +31,8 @@ class BattleNarrator {
     }
 
     tellSave(event) {
-        const result = event.isHit ? `, ${this.damageOf(event)}` : '';
+        const protection = event.isWarded ? ', stopped by the scroll' : '';
+        const result = event.isHit ? `, ${this.damageOf(event)}` : protection;
         return `${event.attacker.name}, ${event.weapon.name}: ${event.target.name} saves, ${this.checkRoll(event.check)}${result}`;
     }
 
@@ -45,6 +47,7 @@ class BattleNarrator {
     }
 
     tellFireHit(hit) {
+        if (hit.isWarded) return `${hit.target.name} is protected by the scroll`;
         return `${hit.target.name}, Dexterity ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}`;
     }
 
@@ -70,6 +73,7 @@ class BattleNarrator {
     }
 
     attackVerdict(event) {
+        if (event.isWarded) return 'stopped by the scroll';
         if (event.isCritical) return 'critical hit';
         return event.isHit ? 'hit' : 'miss';
     }

@@ -18,7 +18,7 @@ class AttackScene extends StoryScene {
     async playAttack() {
         let street;
         let zuza;
-        await this.changePlace('Part I\n\nWednesday evening.\nZuza, the blacksmith\'s daughter, takes out the slops.', () => {
+        await this.changePlace('Part I\n\nWednesday evening.\nZuza, the blacksmith\'s cross-eyed daughter, takes out the slops.', () => {
             street = this.enterStreet(true);
             zuza = this.addActor('zuzaBucket', 1120, { metres: this.zuzaMetres, isFacingLeft: true });
         });

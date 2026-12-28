@@ -31,11 +31,11 @@ Haselbach ruined the traitor's rich family twenty years ago, and he had to join 
 | 1 | Guardhouse | Heniek's briefing: Zuza was attacked on Wednesday evening at the sewer grate |
 | 2 | Cell | Interrogation of Andrzej and Maciek, half an hour |
 | 3 | Guardhouse | Zuza identifies the attacker |
-| 4 | Court | A short trial and an execution. The other suspect is released |
-| 5 | Street | Zuza screams. The squad runs out, or stays |
+| 4 | Scaffold | A short trial and an execution: the convicted kobold lies dead under the gallows. The other suspect is released |
+| 5 | Street | Zuza screams. The squad runs out, or stays. Either way they find her dead |
 | 6 | Sewers | The chase, which gas always ends |
-| 7 | Guardhouse | Heniek shouts at everyone. The town mourns |
-| 8 | Two years later | The deal with the kobold, and the lost button |
+| 7 | Guardhouse, street | Heniek shouts at everyone. The town mourns Zuza at her bier, by candlelight |
+| 8 | Two years later | The deal with the kobold, and the lost button. If the player arrests him, he escapes and they meet again, see 7.0 |
 | 9 | Guardhouse | Heniek's second briefing: dirty uniforms and a missing button |
 | 10 | Sewers | The slaughter: chambers, traces, fights, secret acts |
 | 11 | Hideout | The kobold accuses the traitor. Whom do the guards believe? |
@@ -43,7 +43,7 @@ Haselbach ruined the traitor's rich family twenty years ago, and he had to join 
 
 ## 3. The squad
 
-All four are level 2, from the hero sheets. Each has one healing potion (2d4+2).
+All four are level 2, from the hero sheets. Each has one healing potion (2d4+2). In Part II the player's own guard has 7, and 3 **protection scrolls**, because his death ends the game. Reading a scroll takes a turn in a fight. For 3 rounds no attack, spell or poison can take HP from him. It works only on himself, and not against traps. The Weakening Hex still works.
 
 | Guard | Class | HP | AC | Initiative | Weapons | Row |
 |---|---|---|---|---|---|---|
@@ -78,7 +78,7 @@ In my simplified simulation these six items raise the number of squads that live
 | Sleight of Hand | +2 | +3 | +2 | +7 | Secret acts |
 | Stealth | +2 | +3 | +2 | +7 | Going ahead alone |
 
-**Death:** 0 HP is dead for good, as in Deserted Mine. There are no reserves **[new]**: the town has only ten guards, and the others have their own duties.
+**Death:** 0 HP is dead for good, as in Deserted Mine. There are no reserves **[new]**: the town has only ten guards, and the others have their own duties. **If the player's own guard dies, the game ends at once**, even if the others are alive. The screen where the player chooses a guard says so.
 
 **Between the two parts** everyone is healed and has a potion again.
 
@@ -156,7 +156,7 @@ One random guard is hit, except where noted.
 
 A chamber the squad has retreated from can't be searched.
 
-The player picks who searches: 1d20 + Perception against 10. On a success, roll 1d6.
+Only the player's own guard, the traitor, can search. The roll is 1d20 + Perception against 10. On a success, roll 1d6.
 
 | 1d6 | Find |
 |---|---|
@@ -266,6 +266,13 @@ In a simplified simulation, about 17 squads in 20 reach the hideout, with 3-4 gu
 
 ## 7. The traitor's game [new]
 
+### 7.0 The deal, or an arrest
+
+The player catches the kobold alone at night, and chooses:
+
+- **Offer him a deal:** the story goes on.
+- **Arrest him:** the guard leads him down a street that gets darker and darker. In the dark the kobold bites him and runs away. Then comes a new meeting, **1-5 days or 1-3 weeks later** (days or weeks are equally likely, then 1d5 or 1d3). The guard has a new button, the kobold tears it off again, and the choice comes back. This repeats until the player offers the deal. An arrest changes nothing else.
+
 ### 7.1 Suspicion
 
 Each of the other three guards has a suspicion from 0 to 10. It starts at 2, because everybody heard Heniek shout about the missing button. If the squad stayed inside in Part I, it starts at 3.
@@ -294,7 +301,7 @@ At most one per chamber, and only when no monsters are left. Holding back in a f
 
 | Act | Roll | Success | Failure |
 |---|---|---|---|
-| Hide a trace that was just found | Sleight of Hand, 12 | The trace does not count | It counts, +2 for the finder |
+| Hide a trace that was just found | Sleight of Hand, 12 | The trace does not count | It counts, +2 for the guard with the best Perception |
 | Blame somebody | Deception, 13 | -1 for one guard, who now suspects another | +1 for that guard |
 | Go ahead alone, once 2 traces are found | Stealth, 14 | He meets the kobold alone, see 7.4 | +2 for everyone |
 | Let a colleague face danger | None | He holds back for a turn in a fight, and weapons are aimed at the others | +1 for each guard who is hurt that round |
@@ -341,14 +348,15 @@ Chance that at least two of three guards believe him, before any reply bonus:
 | Ending | When | What happens |
 |---|---|---|
 | **Case closed** | Most guards believe the traitor | The kobold is killed. Heniek is pleased. The traitor sews on a new button |
-| **A short trial** | Most guards believe the kobold | The same judge, the same hour, the same scaffold as in Part I |
+| **A short trial** | Most guards believe the kobold | The same judge, the same hour, the same scaffold as in Part I. The player's guard is shown lying dead on it |
 | **Guard against guard** | The votes are tied | A fight inside the squad. The side that survives writes the report |
-| **Confession** | The traitor confesses | He is judged. Guards with suspicion 3 or less speak for him, and with two such voices he is banished, not executed |
+| **Confession** | The traitor confesses | He is judged. Guards with suspicion 3 or less speak for him, and with two such voices he is banished, not executed. If he is executed, he is shown dead on the scaffold |
 | **No witnesses** | He killed the kobold alone and took the button | Nobody knows. Heniek asks one more question about the uniform |
 | **He left the town** | He paid the kobold off | No culprit. Another merchant is found dead a year later |
+| **You died** | The traitor dies in a fight, a trap or the duel, and a colleague is alive | The colleagues find the kobold and execute him. He lies on the scaffold with X-shaped eyes. "You died. Your colleagues found and executed the kobold Maciek." (or Andrzej) |
 | **The sewers keep them** | The whole squad dies | Heniek has five guards left, and a town full of rats |
 
-If the traitor dies in the sewers, the others go on without him. The kobold still tells them the truth, and the player decides whether they tell the town: "The dead cannot answer", in two versions **[new]**.
+If the traitor dies in a fight among the guards, "Guard against guard" ends the game, and the other side writes the report.
 
 ## 10. Combat
 
@@ -368,6 +376,7 @@ The same rules as in Deserted Mine, with the player controlling all four guards:
 - Chambers change shade one after another, as in Deserted Mine.
 - The button is the only bright brass object in the game, so it is noticed whenever it appears.
 - Magic is green. The amulet's shield is a blue flash, with its own sound.
+- The dead in the story scenes have X-shaped eyes: Zuza, the convicted kobold, the player's guard if he is executed, and the other kobold if he is killed in the hideout. The view moves closer to them.
 - Figures are drawn in code. The monster pictures in `D&D2` are Wizards of the Coast artwork and serve only as a reference, because the game will be published on the web.
 - The dialogue is in English, like Deserted Mine **[new]**, with the Polish names kept.
 

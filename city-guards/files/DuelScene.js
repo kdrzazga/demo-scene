@@ -22,7 +22,7 @@ class DuelScene extends BattleScene {
 
     leaveBattlefield() {
         this.conspiracy.isDuelWon = this.battle.outcome === 'victory';
-        if (!this.conspiracy.isDuelWon) this.conspiracy.traitor.amulet = null;
-        this.scene.start('SewerScene', { isAfterDuel: true });
+        if (this.conspiracy.isDuelWon) this.scene.start('SewerScene', { isAfterDuel: true });
+        else this.scene.start('EndingScene', { endingKey: this.conspiracy.endingAfterDeath() });
     }
 }

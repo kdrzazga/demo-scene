@@ -23,6 +23,7 @@ class Fighter {
         this.hexedTurns = 0;
         this.poisonedTurns = 0;
         this.smokedTurns = 0;
+        this.protectedTurns = 0;
         this.isBurned = false;
     }
 
@@ -32,6 +33,10 @@ class Fighter {
 
     isWounded() {
         return this.isAlive() && this.hp < this.maxHp;
+    }
+
+    isInvincible() {
+        return this.protectedTurns > 0;
     }
 
     canRepelMagic() {
@@ -50,6 +55,7 @@ class Fighter {
 
     describeEffects() {
         return [
+            this.isInvincible() && `invincible (${this.protectedTurns})`,
             this.isDefending && 'defending',
             this.isHidden && 'hidden',
             this.isHoldingBack && 'holding back',

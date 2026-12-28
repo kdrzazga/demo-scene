@@ -26,6 +26,7 @@ class BattleAnimator {
             attack: event => this.playAttack(event),
             save: event => this.playSave(event),
             heal: event => this.playHeal(event),
+            protection: event => this.playProtection(event),
             status: event => this.playStatus(event),
             hide: event => this.playHide(event),
             hex: event => this.playHex(event),
@@ -90,13 +91,13 @@ class BattleAnimator {
             rolls: event.rolls, natural: event.natural, verdict: this.narrator.attackRoll(event), isGood: event.isHit
         });
         await this.showStrike(event);
-        await this.showImpact(event, event.isHit ? String(event.damage) : 'miss');
+        await this.showImpact(event, event.isHit ? String(event.damage) : this.escapeOf(event, 'miss'));
     }
 
     async playSave(event) {
         await this.rollCheck(`${event.target.name} against ${event.weapon.name}`, event.check);
         await this.showStrike(event);
-        await this.showImpact(event, event.isHit ? String(event.damage) : 'saved');
+        await this.showImpact(event, event.isHit ? String(event.damage) : this.escapeOf(event, 'saved'));
     }
 
     async rollCheck(title, check) {
@@ -152,13 +153,19 @@ class BattleAnimator {
         this.tell(event);
         this.views.get(event.target).floatText(label, event.isHit ? this.styles.red : this.styles.dim);
         this.soundBoard.play(this.impactSoundOf(event));
+        if (event.isWarded) this.views.get(event.target).flashMagicShield();
         if (event.isHit) this.showDamage(event);
         if (event.isHit && !event.weapon.isRanged) this.views.get(event.target).slash(event.isCritical);
         if (event.isCritical) this.scene.cameras.main.shake(180, 0.006);
         await this.wait(650);
     }
 
+    escapeOf(event, usualWord) {
+        return event.isWarded ? 'protected' : usualWord;
+    }
+
     impactSoundOf(event) {
+        if (event.isWarded) return 'absorb';
         if (!event.isHit) return 'miss';
         return event.isCritical ? 'critical' : 'hit';
     }
@@ -181,6 +188,16 @@ class BattleAnimator {
         targetView.showHp(event.hpAfter);
         targetView.floatText(`+${event.amount}`, this.styles.green);
         await this.wait(700);
+    }
+
+    async playProtection(event) {
+        const view = this.views.get(event.fighter);
+        this.tell(event);
+        this.soundBoard.play('repel');
+        view.flashMagicShield();
+        view.showEffects();
+        view.floatText('invincible', this.styles.gold);
+        await this.wait(800);
     }
 
     async playStatus(event) {
@@ -226,10 +243,20 @@ class BattleAnimator {
         await Promise.all(event.hits.map(hit => this.flyFire(attackerView, this.views.get(hit.target))));
         for (const hit of event.hits) {
             this.rollLog.add(this.narrator.tellFireHit(hit));
-            this.views.get(hit.target).floatText(String(hit.damage), this.styles.red);
-            this.showDamage(hit);
+            this.showFireHit(hit);
         }
         await this.wait(900);
+    }
+
+    showFireHit(hit) {
+        const view = this.views.get(hit.target);
+        if (hit.isWarded) {
+            view.flashMagicShield();
+            view.floatText('protected', this.styles.gold);
+            return;
+        }
+        view.floatText(String(hit.damage), this.styles.red);
+        this.showDamage(hit);
     }
 
     async flyFire(fromView, toView) {

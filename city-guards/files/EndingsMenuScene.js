@@ -4,15 +4,14 @@ class EndingsMenuScene extends Phaser.Scene {
         this.traitorKey = 'jerzy';
         this.preparations = {
             sewersKeep: conspiracy => conspiracy.guards,
-            truthTold: conspiracy => [conspiracy.traitor],
-            truthHidden: conspiracy => [conspiracy.traitor],
+            yourDeath: conspiracy => [conspiracy.traitor],
             guardAgainstGuard: conspiracy => conspiracy.colleagues().slice(0, 2)
         };
         this.labels = {
             caseClosed: 'Case closed', shortTrial: 'A short trial', guardAgainstGuard: 'Guard against guard',
             confession: 'Confession, banished', confessionAlone: 'Confession, executed', noWitnesses: 'No witnesses',
-            leftTown: 'He left the town', sewersKeep: 'The sewers keep them', truthTold: 'Dead traitor, truth told',
-            truthHidden: 'Dead traitor, truth hidden', accusation: 'The accusation', hideout: 'The fight in the hideout'
+            leftTown: 'He left the town', sewersKeep: 'The sewers keep them', yourDeath: 'You died',
+            accusation: 'The accusation', hideout: 'The fight in the hideout'
         };
     }
 

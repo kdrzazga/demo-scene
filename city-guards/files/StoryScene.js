@@ -32,11 +32,21 @@ class StoryScene extends Phaser.Scene {
         await this.fade(this.curtain, 1);
         this.stage.each(child => this.tweens.killTweensOf(child));
         this.stage.removeAll(true);
+        this.tweens.killTweensOf(this.stage);
+        this.stage.setScale(1).setPosition(0, 0);
         this.caption.setText(captionText).setAlpha(0);
         await this.fade(this.caption, 1);
         buildPlace();
         await this.dialogue.waitForClick();
         await this.fade([this.caption, this.curtain], 0);
+    }
+
+    moveCloser(x, y, zoom) {
+        const left = Phaser.Math.Clamp(640 - x * zoom, 1280 - 1280 * zoom, 0);
+        const top = Phaser.Math.Clamp(this.panelTop / 2 - y * zoom, this.panelTop - this.panelTop * zoom, 0);
+        return new Promise(resolve => this.tweens.add({
+            targets: this.stage, x: left, y: top, scale: zoom, duration: 900, ease: 'Sine.easeInOut', onComplete: resolve
+        }));
     }
 
     enterGuardhouse() {
@@ -47,6 +57,11 @@ class StoryScene extends Phaser.Scene {
     enterStreet(isNight) {
         this.ambience.start(isNight ? 'night' : 'day');
         return new StreetBackdrop(this, this.stage, this.panelTop, isNight);
+    }
+
+    enterAlley() {
+        this.ambience.start('night');
+        return new AlleyBackdrop(this, this.stage, this.panelTop);
     }
 
     enterCell() {

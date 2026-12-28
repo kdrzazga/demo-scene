@@ -15,6 +15,7 @@ class Battle {
         this.outcome = null;
         this.allowsRetreat = false;
         this.traitor = null;
+        this.playersGuard = null;
         this.surprised = null;
         this.isAmbush = false;
         this.timesHeldBack = 0;
@@ -163,6 +164,10 @@ class Battle {
         return this.allowsRetreat && !this.weaponInUse;
     }
 
+    isLostForPlayer() {
+        return this.livingGuards().length === 0 || this.playersGuard?.isAlive() === false;
+    }
+
     retreat() {
         const events = [];
         for (const guard of this.livingGuards()) {
@@ -241,6 +246,7 @@ class Battle {
         if (fighter.hexedTurns > 0) fighter.hexedTurns--;
         if (fighter.poisonedTurns > 0) fighter.poisonedTurns--;
         if (fighter.smokedTurns > 0) fighter.smokedTurns--;
+        if (fighter.protectedTurns > 0) fighter.protectedTurns--;
         this.weaponInUse = null;
         this.attacksLeft = 0;
         if (!this.outcome) this.advance();
@@ -285,21 +291,24 @@ class Battle {
         const notes = hasPack ? ['in a pack', ...hindrances] : hindrances;
         const { rolls, natural } = this.dice.rollD20(hasPack, hindrances.length > 0);
         const total = natural + weapon.attackBonus;
-        const isCritical = natural === 20;
-        const isHit = isCritical || (natural !== 1 && total >= target.armorClass);
+        const isWarded = target.isInvincible();
+        const isCritical = natural === 20 && !isWarded;
+        const isHit = !isWarded && (isCritical || (natural !== 1 && total >= target.armorClass));
         const damage = isHit ? this.rollDamage(attacker, weapon, target, isCritical ? 2 : 1, notes) : 0;
         this.wound(target, damage);
         return {
             type: 'attack', attacker, target, weapon, rolls, natural, bonus: weapon.attackBonus, total,
-            armorClass: target.armorClass, isHit, isCritical, damage, notes, hpAfter: target.hp
+            armorClass: target.armorClass, isHit, isCritical, isWarded, damage, notes, hpAfter: target.hp
         };
     }
 
     strikeAgainstSave(attacker, weapon, target) {
         const check = this.dice.check(target.saves[weapon.save], weapon.saveDifficulty);
-        const damage = check.isSuccess ? 0 : this.dice.rollFormula(weapon.damage);
+        const isWarded = target.isInvincible();
+        const isHit = !check.isSuccess && !isWarded;
+        const damage = isHit ? this.dice.rollFormula(weapon.damage) : 0;
         this.wound(target, damage);
-        return { type: 'save', attacker, target, weapon, check, isHit: !check.isSuccess, damage, notes: [], hpAfter: target.hp };
+        return { type: 'save', attacker, target, weapon, check, isHit, isWarded, damage, notes: [], hpAfter: target.hp };
     }
 
     hindrancesOf(attacker, target) {
@@ -362,7 +371,7 @@ class Battle {
         if (fighter.isGuard && damage > 0) this.noteWitness(fighter);
         if (fighter.surrenderBelow > fighter.hp) this.surrender(fighter);
         else if (!this.monsters.some(monster => monster.isAlive())) this.outcome = 'victory';
-        else if (this.livingGuards().length === 0) this.outcome = 'defeat';
+        else if (this.isLostForPlayer()) this.outcome = 'defeat';
     }
 
     surrender(monster) {
