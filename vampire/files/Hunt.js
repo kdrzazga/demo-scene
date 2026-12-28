@@ -23,6 +23,10 @@ class Hunt {
         this.healingPerTime = 1;
         this.healingAfterFight = 3;
         this.dawnsBetweenRumours = 1;
+        this.sightingTurnsOfDay = humanSide === 'hunters' ? ruleset.sightingTurnsOfDay : [];
+        this.garlicDelay = ruleset.garlicDelay;
+        this.garlicTurns = ruleset.garlicTurns;
+        this.garlicNeighbours = ruleset.garlicNeighbours;
         this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2, 'thief': 0 };
         this.thiefTurns = ruleset.thiefTurns;
         this.valuableChips = ['silver-bullet', 'crucifix', 'holy-water', 'peg'];
@@ -42,6 +46,8 @@ class Hunt {
         this.knownVictims = {};
         this.sightings = {};
         this.rumour = null;
+        this.heading = null;
+        this.garlic = {};
         this.plot = null;
         this.plotPointsSpent = 0;
         this.nextPlotTurn = 0;
@@ -56,6 +62,7 @@ class Hunt {
         this.hunterCities = { 'van-helsing': 'vienna', 'zdenek': 'bucharest', 'holmwood': 'lwow' };
         this.startCities = Object.values(this.hunterCities);
         this.vampireCity = null;
+        this.cityAtTurnStart = null;
         this.visits = {};
         this.chronicle = {};
         this.lastEncounter = null;
@@ -225,7 +232,9 @@ class Hunt {
 
     nextTurn() {
         this.turn += 1;
+        this.cityAtTurnStart = this.vampireCity;
         this.foughtThisTurn.clear();
+        this.renewGarlic();
         this.releasePrisoner();
         this.bleedHunters();
         if (this.phase === 'over') {
@@ -374,7 +383,67 @@ class Hunt {
 
     vampireMoves() {
         const isFirstTurnOfNight = this.turnOfDay() === this.dayTurns;
-        return this.cityMap.citiesWithin(this.vampireCity, isFirstTurnOfNight ? 2 : 1);
+        return this.openCities(this.cityMap.citiesWithin(this.vampireCity, isFirstTurnOfNight ? 2 : 1), this.vampireCity, this.turn);
+    }
+
+    openCities(cityKeys, currentCity, turn) {
+        return cityKeys.filter(key => key === currentCity || !this.hasGarlic(key, turn));
+    }
+
+    hasGarlic(city, turn = this.turn) {
+        return city in this.garlic && turn >= this.garlic[city].start && turn < this.garlic[city].end;
+    }
+
+    garlicCities() {
+        return Object.keys(this.garlic).filter(city => this.hasGarlic(city));
+    }
+
+    renewGarlic() {
+        if (this.garlicTurns === 0) {
+            return;
+        }
+        const withered = Object.keys(this.garlic).filter(city => this.garlic[city].end === this.turn);
+        if (withered.length > 0) {
+            this.record(`The garlic has withered in ${this.nameCities(withered)}.`);
+        }
+        Object.keys(this.turnedCities)
+            .filter(city => this.turnedCities[city] + this.garlicDelay === this.turn)
+            .forEach(city => this.hangGarlicAround(city));
+    }
+
+    hangGarlicAround(city) {
+        const neighbours = this.shuffle(this.cityMap.roadNeighbours[city].filter(key => !this.hasGarlic(key)));
+        const protectedCities = [];
+        for (const candidate of [city, ...neighbours]) {
+            if (protectedCities.length <= this.garlicNeighbours && this.leavesWaysOut(candidate)) {
+                this.hangGarlic(candidate);
+                protectedCities.push(candidate);
+            }
+        }
+        if (protectedCities.length > 0) {
+            this.record(`Garlic hangs on every door in ${this.nameCities(protectedCities)}. The vampire cannot enter for ${this.garlicTurns} turns.`, 'clue');
+        }
+    }
+
+    hangGarlic(city) {
+        const start = this.hasGarlic(city) ? this.garlic[city].start : this.turn;
+        this.garlic[city] = { start: start, end: this.turn + this.garlicTurns };
+    }
+
+    leavesWaysOut(candidate) {
+        return this.cityMap.roadNeighbours[candidate].every(city =>
+            this.cityMap.roadNeighbours[city].some(key => key !== candidate && !this.hasGarlic(key)));
+    }
+
+    shuffle(items) {
+        return items.map(item => ({ item: item, order: this.random() }))
+            .sort((first, second) => first.order - second.order)
+            .map(entry => entry.item);
+    }
+
+    nameCities(cityKeys) {
+        const names = cityKeys.map(key => this.cityName(key));
+        return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     }
 
     vampireCanFeed() {
@@ -597,7 +666,9 @@ class Hunt {
     }
 
     retreatOptions() {
-        return this.cityMap.citiesWithin(this.vampireCity, 2).filter(city => city !== this.vampireCity && this.huntersIn(city).length === 0);
+        const free = this.cityMap.citiesWithin(this.vampireCity, 2).filter(city => city !== this.vampireCity && this.huntersIn(city).length === 0);
+        const open = this.openCities(free, this.vampireCity, this.turn);
+        return open.length > 0 ? open : free;
     }
 
     submitRetreat(city) {
@@ -630,6 +701,9 @@ class Hunt {
         }
         if (this.turn % this.zombieInterval === 0) {
             this.raiseZombie();
+        }
+        if (this.sightingTurnsOfDay.includes(this.turnOfDay())) {
+            this.spreadSighting();
         }
         if (this.isLastTurnOfNight()) {
             this.breakDawn();
@@ -675,7 +749,20 @@ class Hunt {
         }
     }
 
+    spreadSighting() {
+        const from = this.cityAtTurnStart;
+        const to = this.vampireCity;
+        this.heading = { from: from, to: to, turn: this.turn };
+        this.sightings[from] = Math.max(this.turn - 1, this.sightings[from] || 0);
+        this.sightings[to] = this.turn;
+        const direction = from === to ? 'He is still there.' : `He is heading towards ${this.cityName(to)}.`;
+        this.record(`Rumours: the vampire was seen in ${this.cityName(from)}. ${direction}`, 'clue');
+    }
+
     spreadRumour() {
+        if (this.sightingTurnsOfDay.length > 0) {
+            return;
+        }
         this.rumour = null;
         if (this.dayNumber() % this.dawnsBetweenRumours === 0) {
             this.rumour = this.cityMap.find(this.vampireCity).region;

@@ -68,6 +68,66 @@ class MapChecks {
         this.checkScares();
         this.checkThief();
         this.checkClassicRules();
+        this.checkSightings();
+        this.checkGarlic();
+    }
+
+    checkSightings() {
+        let hunt = this.huntAt(3, 'skopje');
+        hunt.guide.chooseNightAction = () => ({ feeds: false, city: hunt.turn === 4 ? 'belgrade' : 'novi-sad' });
+        hunt.submitMoves({});
+        this.check('no rumour before the night', hunt.heading === null);
+        hunt.submitMoves({});
+        const heard = hunt.journal.some(entry => entry.text === 'Rumours: the vampire was seen in Skopje. He is heading towards Belgrade.');
+        this.check('at night a rumour names his city and where he is heading', heard && hunt.heading.from === 'skopje' && hunt.heading.to === 'belgrade');
+        this.check('and marks both cities on the map', hunt.sightings.skopje === 3 && hunt.sightings.belgrade === 4);
+        hunt.submitMoves({});
+        this.check('the next rumour comes one turn later', hunt.heading.to === 'novi-sad' && hunt.heading.turn === 5);
+        hunt.submitMoves({});
+        this.check('no rumour at dawn, and none about a region', hunt.turn === 7 && hunt.heading.turn === 5 && hunt.rumour === null);
+        const classic = this.huntAt(6, 'skopje', 'classic');
+        classic.submitMoves({});
+        this.check('Classic: a rumour names his region at dawn', classic.rumour === 'balkans' && classic.heading === null);
+        const hunted = this.vampireHuntAt(6, 'skopje');
+        hunted.submitVampireTurn({ feeds: false, city: 'skopje' });
+        this.check('computer hunters never hear his exact city', hunted.rumour === 'balkans' && hunted.heading === null);
+    }
+
+    garlicAfterRandomFeasts() {
+        const hunt = this.huntAt(17, 'nis');
+        for (let feast = 0; feast < 5; feast += 1) {
+            hunt.hangGarlicAround(this.pickRandom(this.cityMap.cities).key);
+        }
+        return hunt;
+    }
+
+    checkGarlic() {
+        const hunt = this.huntAt(16, 'nis');
+        hunt.turnedCities = { skopje: 5 };
+        this.check('no garlic until 2 days after the feast', !hunt.hasGarlic('skopje') && hunt.vampireMoves().includes('skopje'));
+        hunt.submitMoves({});
+        this.check('then the vampire cannot enter the city', hunt.turn === 17 && hunt.garlicCities()[0] === 'skopje' && !hunt.vampireMoves().includes('skopje')
+            && this.isRejected(() => hunt.playVampireNight({ feeds: false, city: 'skopje' })));
+        this.check('nor flee there after a fight', !hunt.retreatOptions().includes('skopje'));
+        this.check('the garlic lasts 20 turns', hunt.hasGarlic('skopje', 36) && !hunt.hasGarlic('skopje', 37));
+        this.check('computer hunters do not look for him there', !('skopje' in hunt.hunterGuide.letVampireMove({ nis: 1 }, 17)));
+        hunt.vampireCity = 'skopje';
+        this.check('garlic does not drive him out if he is already inside', hunt.vampireMoves().includes('skopje'));
+        const neighbours = hunt.garlicCities().slice(1);
+        this.check('2 neighbouring cities hang garlic too', neighbours.length === 2 && neighbours.every(city => this.cityMap.roadNeighbours.skopje.includes(city) && hunt.garlic[city].end === 37));
+
+        const enclosed = this.huntAt(17, 'odessa');
+        enclosed.random = () => 0;
+        ['bistrita', 'galati', 'tarnopol'].forEach(city => { enclosed.garlic[city] = { start: 10, end: 30 }; });
+        enclosed.hangGarlicAround('iasi');
+        this.check('a city hangs no garlic if that closes the last way out of another city', !enclosed.hasGarlic('iasi') && enclosed.hasGarlic('chernivtsi'));
+        this.check('garlic never closes every road out of a city', Array.from({ length: 200 }, () => this.garlicAfterRandomFeasts())
+            .every(crowded => this.cityMap.cities.every(city => this.cityMap.roadNeighbours[city.key].some(key => !crowded.hasGarlic(key)))));
+
+        const classic = this.huntAt(17, 'nis', 'classic');
+        classic.turnedCities = { skopje: 5 };
+        classic.renewGarlic();
+        this.check('Classic: there is no garlic', !classic.hasGarlic('skopje'));
     }
 
     checkClassicRules() {
@@ -343,7 +403,6 @@ class MapChecks {
         const untouched = new Combatant(new CharacterCatalog().vampire);
         untouched.hp = 30;
         this.check('no healing without a fight', untouched.heal(1) === 0);
-        this.check('a rumour names his region at dawn', hunt.rumour === 'balkans');
         const later = this.huntAt(5, 'skopje');
         later.turnedCities.sarajevo = 3;
         later.submitMoves({});

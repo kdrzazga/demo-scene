@@ -102,7 +102,7 @@
         <li>The other hunters move, openly. If one ends a move in the vampire's city, they fight.</li>
         <li>Hunters look for fresh trails.</li>
     </ol>
-    <p><strong>At dawn</strong>, after the third night turn, the hunters hear about victims and rumours. Then comes healing.</p>
+    <p><strong>At dawn</strong>, after the third night turn, the hunters hear about victims. Then comes healing.</p>
     <div class="variant classic">
         <p><span class="tag classic">Classic</span> <strong>Regeneration.</strong> At every dawn, everyone who did not fight since the previous dawn heals 10% of their maximum HP, rounded down. A hunter infected by rats misses the next regeneration.</p>
     </div>
@@ -127,6 +127,7 @@
         <li>Only the city where a move ends counts. Only hunters use railways, and only by day.</li>
         <li><strong>Feeding</strong> turns the city the vampire is in. It replaces his move, at most once per night, and never by day.</li>
         <li>He can't feed in a city with a hunter, or in a city he has already turned. A turned city stays turned.</li>
+        <li><span class="tag new">New</span> <strong>Garlic.</strong> 12 turns (2 days) after he fed in a city, its people hang garlic, and so do 2 neighbouring cities, picked at random. For the next 20 turns he can't enter them, not even when he flees from a fight. He may stay if he is already inside. Fewer cities hang garlic if it would close the last way out of some city. A garlic bulb marks them on the map.</li>
     </ul>
 
     <h4>What each side knows</h4>
@@ -134,9 +135,11 @@
     <table>
         <tr><th>Clue</th><th>When</th><th>What the hunters learn</th></tr>
         <tr><th>Victim found</th><td>At dawn, if he fed that night</td><td>The city, and which turn he fed</td></tr>
-        <tr><th>Rumours</th><td>Every dawn</td><td>Which of the 5 regions he is in</td></tr>
+        <tr><th><span class="tag new">New</span> Rumours</th><td>After the 1st and 2nd night turn</td><td>The city he was in, and the city he is heading towards. An arrow on the map shows both</td></tr>
+        <tr><th><span class="tag classic">Classic</span> Rumours</th><td>Every dawn</td><td>Which of the 5 regions he is in</td></tr>
         <tr><th>Fresh trail</th><td>A hunter ends a move in a city where he was within the last 6 turns</td><td>How many turns ago he was there</td></tr>
     </table>
+    <p><span class="tag new">New</span> When you play the vampire, the computer hunters don't hear your city. They learn only your region, at dawn.</p>
     <div class="variant classic">
         <p><span class="tag classic">Classic</span> <strong>Sight.</strong> The vampire sees every hunter, wherever they are. Hunters find a guard zombie only by ending a move in its city.</p>
     </div>
