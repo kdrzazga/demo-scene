@@ -217,7 +217,7 @@ A lump of ore counts as the same coin in the purse.
 |---|---|---|---|---|
 | 59 | 11 | -2 | Greatclub +6, 2d8+4 | 1st |
 
-- He has the ogre's club whirlwind, ready on his 1st turn and every odd one: 2 enemies in the front column and 1 behind, +6, 1d4+2 each.
+- He has the ogre's club whirlwind, ready on his 1st turn and every odd one: 2 enemies in the front column and 1 behind, +6, 1d4+2 each. It is shown as one swing that hurts them all at once.
 - He joins as an extra member, on top of the four mercenaries, and the player controls him.
 - He cannot be healed. He does not search, look for gold or set off traps. **[new]**
 - The bond lasts while both exist. If (P)Alladyn dies, the ogre collapses, even in the middle of a fight.
@@ -299,7 +299,7 @@ Statistics come from the *Monster Manual* and the monster cards in the D&D folde
 | **Swarm of quippers** | 13 | 28 | +3 | +5, 4d6 / 2d6 | Only in flooded chambers |
 | **Lemure** | 7 | 13 | -3 | +3, 1d4 | |
 | **Imp** | 13 | 10 | +3 | +5, 1d4+3 | CON save DC 11 or 2d6 poison (3d6 in the book) |
-| **Ogre** | 11 | 59 | -1 | +6, 2d8+4 | **Club whirlwind** on his 1st turn and every odd one instead of the greatclub: 2 heroes in the 1st row and 1 in the 2nd, +6, 1d4+2 each |
+| **Ogre** | 11 | 59 | -1 | +6, 2d8+4 | **Club whirlwind** on his 1st turn and every odd one instead of the greatclub: 2 heroes in the 1st row and 1 in the 2nd, +6, 1d4+2 each, shown as one swing that hurts them all at once |
 | **Basilisk** | 15 | 52 | -1 | +5, 2d6+3 plus 2d6 poison | Gaze, see below |
 | **Flameskull** | 13 | 40 | +3 | +5, 3d6 fire, two ranged attacks | Can hit any row |
 | **Troll** | 15 | 84 | +1 | +7, bite 1d4+2 and two claws 1d4 | Regenerates 10 HP per turn unless the chamber is lit or he is weakened |

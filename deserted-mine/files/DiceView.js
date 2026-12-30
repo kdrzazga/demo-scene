@@ -22,7 +22,7 @@ class DiceView {
         this.verdict.setText('');
     }
 
-    async show({ title, rolls, natural, verdict, isGood, sides = 20 }, wait) {
+    async show({ title, rolls, natural, verdict, isGood, sides = 20, countedDice = [rolls.indexOf(natural)] }, wait) {
         this.clear();
         this.title.setText(title);
         const dice = rolls.map((roll, index) => this.addDie(this.x + (index - (rolls.length - 1) / 2) * this.dieSpacing));
@@ -33,11 +33,10 @@ class DiceView {
             });
             await wait(this.spinDelay);
         }
-        const chosenIndex = rolls.indexOf(natural);
         dice.forEach((die, index) => {
             die.face.setAngle(0);
             die.label.setText(rolls[index]);
-            if (index !== chosenIndex) {
+            if (!countedDice.includes(index)) {
                 die.face.setAlpha(0.35);
                 die.label.setAlpha(0.35);
             }

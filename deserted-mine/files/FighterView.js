@@ -119,6 +119,13 @@ class FighterView {
         this.scene.tweens.add({ targets: this.container, x: `+=${direction * 46}`, duration: 110, yoyo: true });
     }
 
+    swingAround(direction, windUp, swing) {
+        this.scene.tweens.add({ targets: this.image, angle: -direction * 18, duration: windUp, ease: 'Quad.easeOut' });
+        this.scene.tweens.add({ targets: this.image, angle: direction * 24, duration: swing, delay: windUp, ease: 'Quad.easeIn' });
+        this.scene.tweens.add({ targets: this.image, angle: 0, duration: 260, delay: windUp + swing, ease: 'Quad.easeOut' });
+        this.scene.tweens.add({ targets: this.container, x: `+=${direction * 56}`, duration: swing, delay: windUp, hold: 60, yoyo: true });
+    }
+
     recoil() {
         this.scene.tweens.add({ targets: this.container, x: '-=10', angle: -5, duration: 120, yoyo: true, repeat: 2 });
     }

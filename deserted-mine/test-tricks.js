@@ -66,7 +66,7 @@ class TrickRuleChecks extends StoryRuleChecks {
         battle.openTurn();
         this.check('the risen ogre has his whirlwind on his 1st turn', Boolean(this.abilityOf(battle, 'whirlwind')));
         battle.dice.load([1, 1, 1, 15, 1, 15, 1, 15, 1]);
-        const strikes = battle.useAbility('whirlwind', battle.monsters[0]).filter(event => event.type === 'attack');
+        const strikes = battle.useAbility('whirlwind', battle.monsters[0]).find(event => event.type === 'whirlwind').strikes;
         this.check('he hits 2 monsters in the front column and 1 behind',
             strikes.map(strike => battle.monsters.indexOf(strike.target)).join() === '0,2,1');
         battle.turnIndex = 0;

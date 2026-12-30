@@ -180,12 +180,14 @@ class Battle {
         const [front, second = []] = this.whirlwindLinesFor(attacker);
         if (!front) return [];
         const targets = [...this.dice.pickSeveral(front, frontTargets), ...this.dice.pickSeveral(second, secondRowTargets)];
-        const events = [{ type: 'status', fighter: attacker, text: 'whirls his club' }];
+        const strikes = [];
+        const collapses = [];
         for (const target of targets) {
             if (this.outcome || !target.isStanding()) continue;
-            events.push(this.strike(attacker, weapon, target), ...this.collapseServants());
+            strikes.push(this.strike(attacker, weapon, target));
+            collapses.push(...this.collapseServants());
         }
-        return events;
+        return [{ type: 'whirlwind', attacker, weapon, strikes }, ...collapses];
     }
 
     gazeAndStrike(monster) {
