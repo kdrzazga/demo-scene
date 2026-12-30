@@ -12,7 +12,9 @@ class SquadFightScene extends BattleScene {
         const { believers, doubters } = this.registry.get('verdict');
         const bestiary = new Bestiary();
         this.opponents = new Map(doubters.map(guard => [bestiary.createOpponent(guard), guard]));
-        return new Battle([this.conspiracy.traitor, ...believers], [...this.opponents.keys()], this.conspiracy.dice);
+        const battle = new Battle([this.conspiracy.traitor, ...believers], [...this.opponents.keys()], this.conspiracy.dice);
+        battle.playersGuard = this.conspiracy.traitor;
+        return battle;
     }
 
     createStage() {

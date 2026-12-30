@@ -4,12 +4,14 @@ class BattleScene extends PartyScene {
         this.arrangingPrompt = 'Monsters! Click a mercenary to change rows.';
         this.victoryText = 'The chamber is clear';
         this.mood = 'battle';
+        this.disgustedRemarks = ['Ugh!', 'Yuck!', 'Disgusting!', 'I feel sick...', 'By all the gods...'];
     }
 
     create() {
         this.expedition = this.currentExpedition();
         this.battle = this.createBattle();
         this.selectedChoice = null;
+        this.hasFeasted = false;
         this.createStage(this.battle.monsters, new TurnOrderBar(this, 26, 1280));
         this.hangStalactite();
         this.openFight();
@@ -168,11 +170,57 @@ class BattleScene extends PartyScene {
     }
 
     showVictory() {
-        this.phase = 'finished';
         this.showBanner(this.victoryText, new TextStyles().gold);
-        this.actionBar.show(this.describeSurvivors(), [
-            { label: 'Continue', onClick: () => this.leaveBattlefield() }
+        this.offerLeaving(this.describeSurvivors());
+    }
+
+    offerLeaving(prompt) {
+        this.phase = 'finished';
+        this.actionBar.show(prompt, [
+            { label: 'Continue', onClick: () => this.leaveBattlefield() },
+            ...this.feastChoices()
         ]);
+    }
+
+    feastChoices() {
+        const feaster = this.expedition.hungryFeaster();
+        const corpses = this.expedition.edibleAmong(this.battle.fallen());
+        if (this.hasFeasted || !feaster || corpses.length === 0) return [];
+        return [{
+            label: `Feast on corpses (1d4+${corpses.length} HP)`,
+            onClick: () => this.playFeast(feaster, corpses)
+        }];
+    }
+
+    async playFeast(feaster, corpses) {
+        this.startPlaying();
+        this.hasFeasted = true;
+        const { natural, amount } = this.expedition.feast(feaster, corpses);
+        this.soundBoard.play('chew');
+        await this.animator.rollDice({
+            title: `${feaster.name} feasts`, sides: 4, rolls: [natural], natural,
+            verdict: `${natural} + ${corpses.length} for the fallen`, isGood: true
+        });
+        await this.animator.play({
+            type: 'heal', user: feaster, target: feaster, label: 'Feast on corpses', amount, hpAfter: feaster.hp
+        });
+        this.showInPanel(feaster);
+        this.offerLeaving(await this.playDisgust(feaster));
+    }
+
+    async playDisgust(feaster) {
+        const witnesses = this.expedition.witnessesOf(feaster);
+        const message = witnesses.length > 1 ? 'The others feel disgusted.' : `${witnesses[0]?.name ?? 'No one'} feels disgusted.`;
+        const remarks = Phaser.Utils.Array.Shuffle([...this.disgustedRemarks]);
+        this.rollLog.add(message);
+        this.soundBoard.play('retch');
+        witnesses.forEach((witness, index) => {
+            const view = this.views.get(witness);
+            view.recoil();
+            view.floatText(remarks[index % remarks.length], new TextStyles().green);
+        });
+        await this.animator.wait(1100);
+        return message;
     }
 
     leaveBattlefield() {

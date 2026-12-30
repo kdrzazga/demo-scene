@@ -8,6 +8,7 @@ class Guard extends Fighter {
         this.hasSneakAttack = Boolean(profile.hasSneakAttack);
         this.supplies = { ...profile.supplies };
         this.amulet = null;
+        this.specialSupplyNames = { smokeGrenade: 'smoke grenades', poisonGrenade: 'poison grenades', fireballScroll: 'fireball scrolls', protectionScroll: 'protection' };
         this.isSnared = false;
     }
 
@@ -21,6 +22,13 @@ class Guard extends Fighter {
 
     supplyOf(abilityKey) {
         return this.supplies[abilityKey] ?? 0;
+    }
+
+    describeSpecialSupplies() {
+        return Object.keys(this.specialSupplyNames)
+            .filter(key => this.supplyOf(key) > 0)
+            .map(key => `${this.specialSupplyNames[key]} ${this.supplyOf(key)}`)
+            .join(', ');
     }
 
     spend(abilityKey) {

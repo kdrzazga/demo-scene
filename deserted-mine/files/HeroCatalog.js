@@ -35,6 +35,7 @@ class HeroCatalog {
                 constitution: -1,
                 initiative: 0,
                 perception: 0,
+                intelligence: 10,
                 weapons: [
                     { name: 'Battleaxe', isRanged: false, attackBonus: 5, damage: '1d8+2', attacks: 2 },
                     { name: 'Sacred Flame', isRanged: true, saveDifficulty: 10, damage: '2d4', attacks: 1 }
@@ -128,7 +129,7 @@ class HeroCatalog {
                 look: 'goblinG',
                 isMercenary: true,
                 row: 2,
-                maxHp: 23,
+                maxHp: 19,
                 armorClass: 14,
                 dexterity: 3,
                 constitution: -1,
@@ -138,7 +139,7 @@ class HeroCatalog {
                     { name: 'Shortbow', isRanged: true, attackBonus: 6, damage: '1d6+3', attacks: 1 },
                     { name: 'Rapier', isRanged: false, attackBonus: 6, damage: '1d8+3', attacks: 1 }
                 ],
-                passives: ['sneakAttack'],
+                passives: ['sneakAttack', 'feastsOnCorpses'],
                 supplies: {}
             },
             {
@@ -199,7 +200,7 @@ class HeroCatalog {
                     { name: 'Greatclub', isRanged: false, attackBonus: 6, damage: '2d8+4', attacks: 1 }
                 ],
                 whirlwind: {
-                    firstTurn: 2, everyTurns: 2, frontTargets: 2, secondRowTargets: 1,
+                    firstTurn: 1, everyTurns: 2, frontTargets: 2, secondRowTargets: 1,
                     weapon: { name: 'Club whirlwind', isRanged: false, attackBonus: 6, damage: '1d4+2', attacks: 1 }
                 },
                 supplies: {}

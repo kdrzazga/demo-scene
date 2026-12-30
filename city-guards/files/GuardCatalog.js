@@ -17,7 +17,7 @@ class GuardCatalog {
                     { name: 'Longsword', isRanged: false, attackBonus: 5, damage: '1d8+5', attacks: 1 },
                     { name: 'Javelin', isRanged: true, attackBonus: 5, damage: '1d6+3', attacks: 1 }
                 ],
-                supplies: { secondWind: 1, healingPotion: 1 }
+                supplies: { secondWind: 1, healingPotion: 1, smokeGrenade: 2 }
             },
             {
                 key: 'elandor',
@@ -35,7 +35,7 @@ class GuardCatalog {
                     { name: 'Two blades', isRanged: false, attackBonus: 5, damage: '1d6+3', attacks: 2 },
                     { name: 'Poison Spray', isRanged: true, isShortRanged: true, isMagic: true, save: 'constitution', saveDifficulty: 10, damage: '1d12', attacks: 1 }
                 ],
-                supplies: { healingPotion: 1 }
+                supplies: { healingPotion: 1, fireballScroll: 2 }
             },
             {
                 key: 'teksasu',
@@ -73,7 +73,7 @@ class GuardCatalog {
                     { name: 'Shortbow', isRanged: true, attackBonus: 5, damage: '1d6+3', attacks: 1 },
                     { name: 'Dagger', isRanged: false, attackBonus: 5, damage: '1d4+3', attacks: 1 }
                 ],
-                supplies: { healingPotion: 1 }
+                supplies: { healingPotion: 1, poisonGrenade: 2 }
             }
         ];
     }

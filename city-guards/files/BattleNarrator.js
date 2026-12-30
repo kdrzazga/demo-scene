@@ -5,10 +5,12 @@ class BattleNarrator {
             attack: event => this.tellAttack(event),
             save: event => this.tellSave(event),
             heal: event => this.tellHeal(event),
+            protection: event => `${event.fighter.name} reads a protection scroll: invincible for ${event.rounds} rounds`,
             status: event => `${event.fighter.name} ${event.text}`,
             hide: event => `${event.fighter.name} hides, ${this.checkRoll(event.check)}`,
             hex: event => this.tellHex(event),
             fire: event => `Sewer Fire burns ${event.hits.map(hit => hit.target.name).join(' and ')}`,
+            blast: event => `${event.attacker.name} uses: ${event.name}`,
             repel: event => this.tellRepel(event),
             bribe: event => `${event.fighter.name} pays ${event.silver} silver and runs. Nobody has seen anything`
         };
@@ -29,7 +31,8 @@ class BattleNarrator {
     }
 
     tellSave(event) {
-        const result = event.isHit ? `, ${this.damageOf(event)}` : '';
+        const protection = event.isWarded ? ', stopped by the scroll' : '';
+        const result = event.isHit ? `, ${this.damageOf(event)}` : protection;
         return `${event.attacker.name}, ${event.weapon.name}: ${event.target.name} saves, ${this.checkRoll(event.check)}${result}`;
     }
 
@@ -44,7 +47,15 @@ class BattleNarrator {
     }
 
     tellFireHit(hit) {
+        if (hit.isWarded) return `${hit.target.name} is protected by the scroll`;
         return `${hit.target.name}, Dexterity ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}`;
+    }
+
+    tellBlastHit(event, hit) {
+        if (!hit.check) return `${hit.target.name} is in smoke: attacks at a disadvantage for 2 turns`;
+        const save = event.effect === 'fire' ? 'Dexterity' : 'Constitution';
+        const poison = event.effect === 'poison' && !hit.check.isSuccess && hit.hpAfter > 0 ? '. Poisoned' : '';
+        return `${hit.target.name}, ${save} ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}${poison}`;
     }
 
     tellRepel(event) {
@@ -62,6 +73,7 @@ class BattleNarrator {
     }
 
     attackVerdict(event) {
+        if (event.isWarded) return 'stopped by the scroll';
         if (event.isCritical) return 'critical hit';
         return event.isHit ? 'hit' : 'miss';
     }

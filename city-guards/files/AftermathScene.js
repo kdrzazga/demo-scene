@@ -19,8 +19,23 @@ class AftermathScene extends StoryScene {
         await this.heniek.startle();
         await this.dialogue.say('Commandant Heniek', `So we executed ${executed.name}, who did nothing, and thanked ${released.name}, who did it. Splendid work.`);
         await this.dialogue.say('Commandant Heniek', 'Not a word of this to anyone. Dismissed.');
-        await this.changePlace('The whole town mourns Zuza.\n\nThe kobold is still down there.', () => {});
+        await this.playFuneral();
         this.scene.start('DealScene');
+    }
+
+    async playFuneral() {
+        await this.changePlace('The whole town mourns Zuza.', () => {
+            this.enterStreet(true);
+            new Bier(this, this.stage);
+            this.addActor('zuzaDead', 722, { metres: 1.65, y: 388 }).lieDown();
+            [170, 250, 330].forEach(x => this.addActor('mourner', x));
+            this.heniek = this.addActor('heniek', 900, { metres: 1.8, isFacingLeft: true });
+            ['olaf', 'elandor', 'jerzy', 'teksasu'].forEach((look, index) => this.addActor(look, 990 + index * 70, { isFacingLeft: true }));
+        });
+        await this.moveCloser(640, 380, 1.8);
+        await this.dialogue.say('Commandant Heniek', 'She greeted me every morning. Never once in the right direction.');
+        await this.moveCloser(640, 256, 1);
+        await this.dialogue.say('', 'Nobody says a word. The kobold is still down there.');
     }
 
     describeReturn() {

@@ -136,6 +136,9 @@ class MapScene extends Phaser.Scene {
         if (cityKey in victims) {
             facts.push(`victim on turn ${victims[cityKey]}`);
         }
+        if (this.hunt.hasGarlic(cityKey)) {
+            facts.push(`garlic keeps the vampire out until turn ${this.hunt.garlic[cityKey].end}`);
+        }
         if (this.hunt.visibleGuards().includes(cityKey)) {
             facts.push('guarded by a zombie');
         }

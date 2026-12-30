@@ -126,6 +126,6 @@ class Sewers {
     }
 
     healingOptions() {
-        return this.livingGuards().flatMap(guard => this.abilityBook.availableFor(guard).map(ability => ({ guard, ability })));
+        return this.livingGuards().flatMap(guard => this.abilityBook.healingFor(guard).map(ability => ({ guard, ability })));
     }
 }

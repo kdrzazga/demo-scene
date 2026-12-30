@@ -1,5 +1,9 @@
 class BattleNarrator {
     constructor() {
+        this.fadeTexts = {
+            magicShield: 'The magic shield fades from',
+            weaken: 'The weakness leaves'
+        };
         this.tellers = {
             initiative: event => this.tellInitiative(event),
             turn: () => null,
@@ -12,11 +16,13 @@ class BattleNarrator {
             light: event => `${event.fighter.name}, Produce Flame: ${this.checkRoll(event.check)}`,
             gaze: event => `${event.attacker.name} stares at ${event.target.name}: CON ${this.checkRoll(event.check)}${this.gazeEffect(event)}`,
             breath: event => `${event.attacker.name} breathes fire`,
+            whirlwind: event => `${event.attacker.name} whirls his club`,
             collapse: event => `${event.target.name} collapses without a master`,
             bomb: event => `${event.attacker.name} tosses a bomb`,
             assassinate: event => `${event.attacker.name} assassinates ${event.target.name}. ${event.target.deathNote}`,
             stalactite: event => this.tellStalactite(event),
             spell: event => `${event.fighter.name} reads a scroll. ${event.text}`,
+            fade: event => `${this.fadeTexts[event.key]} ${event.target.name}`,
             outcome: event => event.outcome === 'victory' ? 'The chamber is clear' : 'The fight is lost'
         };
     }
@@ -53,6 +59,10 @@ class BattleNarrator {
         return `${this.sum(event)} vs AC ${event.armorClass}: ${this.attackVerdict(event)}`;
     }
 
+    whirlwindRoll(event) {
+        return `${event.strikes.filter(strike => strike.isHit).length} of ${event.strikes.length} hit`;
+    }
+
     saveRoll(event) {
         return `${event.target.name} saves ${this.sum(event)} vs ${event.difficulty}: ${event.isHit ? 'failed' : 'saved'}`;
     }
@@ -68,6 +78,7 @@ class BattleNarrator {
     }
 
     tellBreathHit(hit) {
+        if (!hit.check) return `Sudden fire: ${this.damageOf(hit)}`;
         return `${hit.target.name}, DEX ${this.checkRoll(hit.check)}, ${this.damageOf(hit)}`;
     }
 

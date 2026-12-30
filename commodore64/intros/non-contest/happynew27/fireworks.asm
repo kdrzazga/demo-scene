@@ -66,6 +66,7 @@ BasicUpstart2(start)
 .const ALPHABET_GLYPHS = $2000
 .const ANNIVERSARY_CODE = $5440
 .const ANNIVERSARY_MUSIC_COPY = $9500
+.const MATH_CODE = $8ef0
 .const CIA2_INTERRUPT_CONTROL = $dd0d
 .const PROCESSOR_PORT = $01
 .const ALL_INTERRUPTS_OFF = $7f

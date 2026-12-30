@@ -7,7 +7,8 @@ class EndingScene extends StoryScene {
         this.builders = {
             guardhouse: ending => this.buildGuardhouse(ending),
             court: ending => this.buildCourt(ending),
-            street: ending => this.buildStreet(ending)
+            street: ending => this.buildStreet(ending),
+            scaffold: () => this.buildScaffold(this.conspiracy.fugitive.key, this.conspiracy.fugitive.metres)
         };
     }
 
@@ -20,10 +21,32 @@ class EndingScene extends StoryScene {
     async playStory(ending) {
         await this.changePlace(ending.opening, () => this.builders[ending.place](ending));
         if (ending.hasRats) this.releaseRats();
-        for (const [speaker, text] of ending.lines) await this.dialogue.say(speaker, text);
+        if (ending.place === 'scaffold') await this.showBody();
+        await this.speak(ending.lines);
         if (ending.isTraitorTaken) await this.takeTraitorAway();
+        if (ending.isTraitorExecuted) await this.playExecution(ending.scaffoldLines);
         if (ending.isKoboldLeaving) await this.kobold.walkTo(1380, 220);
         await this.showSummary(ending);
+    }
+
+    async speak(lines) {
+        for (const [speaker, text] of lines) await this.dialogue.say(speaker, text);
+    }
+
+    async playExecution(lines) {
+        const { traitor } = this.conspiracy;
+        const { look } = traitor;
+        traitor.takeDamage(traitor.hp);
+        this.soundBoard.play('bell');
+        await this.changePlace(`${traitor.name} is executed.`, () => this.buildScaffold(look));
+        await this.showBody();
+        await this.speak(lines);
+    }
+
+    async showBody() {
+        await this.moveCloser(660, 350, 1.8);
+        await this.wait(1500);
+        await this.moveCloser(640, 256, 1);
     }
 
     lineUp() {
@@ -43,6 +66,16 @@ class EndingScene extends StoryScene {
         court.addBench(this.judgePlace.x);
         this.actors = this.lineUp();
         this.actors.get(this.conspiracy.traitor).body.setX(700);
+    }
+
+    buildScaffold(executedLook, metres) {
+        this.enterStreet(false);
+        new Scaffold(this, this.stage);
+        this.addActor(`${executedLook}Dead`, 730, { metres, y: 394 }).lieDown();
+        this.addActor('judge', 800, { y: 412, isFacingLeft: true });
+        this.addActor('heniek', 950, { metres: 1.8, isFacingLeft: true });
+        [1060, 1140].forEach(x => this.addActor('townsman', x, { isFacingLeft: true }));
+        this.actors = this.lineUp();
     }
 
     buildStreet({ isKoboldLeaving, hasRats }) {

@@ -12,8 +12,7 @@ class Epilogue {
             noWitnesses: () => this.tellNoWitnesses(),
             leftTown: () => this.tellLeftTown(),
             sewersKeep: () => this.tellSewersKeep(),
-            truthTold: () => this.tellTruthTold(),
-            truthHidden: () => this.tellTruthHidden()
+            yourDeath: () => this.tellYourDeath()
         };
     }
 
@@ -31,11 +30,12 @@ class Epilogue {
 
     tellCaseClosed() {
         const { traitor, fugitive } = this.conspiracy;
-        const lines = [[this.heniek, `${fugitive.name} is dead, and Haselbach has justice. Good work, for once.`]];
-        if (traitor.isAlive()) {
-            lines.push([this.heniek, `And ${traitor.name}. Sew that button on.`], [traitor.name, 'At once, commandant.'],
-                ['', 'The needle does not shake at all.']);
-        }
+        const lines = [
+            [this.heniek, `${fugitive.name} is dead, and Haselbach has justice. Good work, for once.`],
+            [this.heniek, `And ${traitor.name}. Sew that button on.`],
+            [traitor.name, 'At once, commandant.'],
+            ['', 'The needle does not shake at all.']
+        ];
         const isSilent = this.conspiracy.isFugitiveWarned || this.conspiracy.hasPersuadedFugitive;
         return { title: 'Case closed', place: 'guardhouse', opening: 'The guardhouse, in the evening.', lines,
             summary: isSilent ? 'The kobold never said a name.' : 'The guards believed a colleague.\nThe kobold told the truth.' };
@@ -51,6 +51,12 @@ class Epilogue {
                 [this.judge, 'Last time nobody complained. Next case.']
             ],
             isTraitorTaken: true,
+            isTraitorExecuted: true,
+            scaffoldLines: [
+                [this.judge, 'Justice has been done. We still have the rope from last time.'],
+                [this.firstColleague().name, `I shared a guardroom with ${traitor.name} for years.`],
+                [this.heniek, 'So did I. Back to work. All of you.']
+            ],
             summary: `The same judge, the same hour, the same scaffold.\n${traitor.name} is executed.`
         };
     }
@@ -59,15 +65,18 @@ class Epilogue {
         const { traitor } = this.conspiracy;
         const names = this.survivors().map(guard => guard.name).join(' and ');
         const isTraitorSafe = traitor.isAlive();
+        const reporter = isTraitorSafe ? traitor : this.verdict.doubters.find(guard => guard.isAlive());
         return {
             title: 'Guard against guard', place: 'guardhouse', opening: 'The guardhouse. Somebody has to write the report.',
             lines: [
                 [this.heniek, 'Killed by monsters? All of them?'],
-                [this.survivors()[0].name, isTraitorSafe ? 'It was dark, commandant.' : `${traitor.name} hired the kobold. The rest is in the report.`],
+                [reporter.name, isTraitorSafe ? 'It was dark, commandant.' : `${traitor.name} hired the kobold. The rest is in the report.`],
                 [this.heniek, 'Those are sword wounds.'],
                 ['', 'Heniek signs it. He has too few guards left to ask twice.']
             ],
-            summary: `${names} came back, and wrote the report.`
+            summary: isTraitorSafe
+                ? `${names} came back, and wrote the report.`
+                : `Your guard is dead.\nThe other side wrote the report.`
         };
     }
 
@@ -83,6 +92,11 @@ class Epilogue {
                 [this.judge, isBanished ? 'Leave the town before sunrise. Leave the uniform here.' : 'Too few voices. The law is short, and so is the rope.']
             ],
             isTraitorTaken: true,
+            isTraitorExecuted: !isBanished,
+            scaffoldLines: [
+                [this.judge, 'He confessed. That saved us half an hour.'],
+                [this.firstColleague().name, 'He told the truth, and this is what it cost him.']
+            ],
             summary: isBanished ? `${traitor.name} is banished.\nThe uniform stays, with one button missing.` : `${traitor.name} is executed, and has nothing left to hide.`
         };
     }
@@ -127,29 +141,16 @@ class Epilogue {
         };
     }
 
-    tellTruthTold() {
-        const { traitor } = this.conspiracy;
+    tellYourDeath() {
+        const { traitor, fugitive } = this.conspiracy;
         return {
-            title: 'The dead cannot answer', place: 'guardhouse', opening: 'The guardhouse. One place in the line is empty.',
+            title: 'You died', place: 'scaffold', opening: 'A few days later.',
             lines: [
-                [this.firstColleague().name, `${traitor.name} hired the kobold, commandant. We have the button.`],
-                [this.heniek, 'He is dead, and he was one of mine.'],
-                [this.heniek, 'But the town will know. Somebody has to learn something from all this.']
+                [this.heniek, `${fugitive.name}. This time we have the right one.`],
+                [this.firstColleague().name, `That was for ${traitor.name}.`],
+                [this.heniek, `${traitor.name} died in service. The town will pay for the funeral.`]
             ],
-            summary: `${traitor.name} is buried without a uniform.`
-        };
-    }
-
-    tellTruthHidden() {
-        const { traitor } = this.conspiracy;
-        return {
-            title: 'The dead cannot answer', place: 'guardhouse', opening: 'The guardhouse. One place in the line is empty.',
-            lines: [
-                [this.heniek, `${traitor.name} died in service. The town will pay for the funeral.`],
-                [this.firstColleague().name, 'He was a good colleague, commandant.'],
-                ['', 'A brass button falls through a grate into the dark.']
-            ],
-            summary: `${traitor.name} is buried as a hero.\nHis colleagues never speak about it.`
+            summary: `You died.\nYour colleagues found and executed the kobold ${fugitive.name}.`
         };
     }
 }

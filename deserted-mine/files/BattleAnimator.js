@@ -24,11 +24,13 @@ class BattleAnimator {
             light: event => this.playLight(event),
             gaze: event => this.playGaze(event),
             breath: event => this.playBreath(event),
+            whirlwind: event => this.playWhirlwind(event),
             collapse: event => this.playCollapse(event),
             bomb: event => this.playBomb(event),
             assassinate: event => this.playAssassinate(event),
             stalactite: event => this.playStalactite(event),
             spell: event => this.playSpell(event),
+            fade: event => this.playFade(event),
             outcome: event => this.playOutcome(event)
         };
     }
@@ -246,6 +248,68 @@ class BattleAnimator {
         await this.wait(560);
     }
 
+    async playWhirlwind(event) {
+        const attackerView = this.views.get(event.attacker);
+        const { strikes } = event;
+        this.tell(event);
+        await this.rollDice({
+            title: `${event.attacker.name}: ${event.weapon.name}`,
+            rolls: strikes.map(strike => strike.natural),
+            countedDice: [...strikes.keys()].filter(index => strikes[index].isHit),
+            verdict: this.narrator.whirlwindRoll(event),
+            isGood: strikes.some(strike => strike.isHit)
+        });
+        await this.sweepClub(attackerView, strikes.map(strike => this.views.get(strike.target)));
+        strikes.forEach(strike => this.showWhirlwindHit(strike));
+        if (strikes.some(strike => strike.isHit)) this.scene.cameras.main.shake(220, 0.007);
+        await this.wait(900);
+    }
+
+    async sweepClub(attackerView, targetViews) {
+        const direction = Math.sign(targetViews[0].container.x - attackerView.container.x);
+        attackerView.swingAround(direction, this.paced(220), this.paced(200));
+        await this.wait(220);
+        this.soundBoard.play('swing');
+        this.drawSweep(targetViews, direction, this.paced(200));
+        await this.wait(200);
+    }
+
+    drawSweep(targetViews, direction, duration) {
+        const heights = targetViews.map(view => view.centerY());
+        const distances = targetViews.map(view => view.container.x * direction);
+        const nearX = Math.min(...distances) * direction;
+        const farX = Math.max(...distances) * direction;
+        const top = Math.min(...heights) - 70;
+        const bottom = Math.max(...heights) + 70;
+        const path = new Phaser.Curves.QuadraticBezier(
+            new Phaser.Math.Vector2(nearX - direction * 40, top),
+            new Phaser.Math.Vector2(farX + direction * 90, (top + bottom) / 2),
+            new Phaser.Math.Vector2(nearX - direction * 40, bottom)
+        ).getPoints(24);
+        const trail = this.scene.add.graphics().setDepth(860);
+        this.scene.tweens.addCounter({
+            from: 1, to: path.length - 1, duration,
+            onUpdate: tween => this.paintTrail(trail, path.slice(0, Math.floor(tween.getValue()) + 1)),
+            onComplete: () => this.scene.tweens.add({ targets: trail, alpha: 0, duration: 260, onComplete: () => trail.destroy() })
+        });
+    }
+
+    paintTrail(trail, points) {
+        trail.clear();
+        for (let index = 1; index < points.length; index++) {
+            const strength = index / points.length;
+            trail.lineStyle(4 + strength * 16, 0xf0e2c0, 0.15 + strength * 0.5);
+            trail.lineBetween(points[index - 1].x, points[index - 1].y, points[index].x, points[index].y);
+        }
+    }
+
+    showWhirlwindHit(strike) {
+        this.tell(strike);
+        this.views.get(strike.target).floatText(strike.isHit ? this.damageLabel(strike) : 'miss', strike.isHit ? this.styles.red : this.styles.dim);
+        this.soundBoard.play(this.impactSoundOf(strike));
+        if (strike.isHit) this.showDamage(strike);
+    }
+
     async playSpell(event) {
         const targetView = this.views.get(event.target);
         this.tell(event);
@@ -254,6 +318,14 @@ class BattleAnimator {
         targetView.showSpells();
         targetView.floatText(event.label, event.target.isHero ? this.styles.green : this.styles.gold);
         await this.wait(700);
+    }
+
+    async playFade(event) {
+        const targetView = this.views.get(event.target);
+        this.tell(event);
+        targetView.showSpells();
+        targetView.floatText('spell ends', this.styles.dim);
+        await this.wait(400);
     }
 
     async playBomb(event) {

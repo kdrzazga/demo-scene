@@ -25,6 +25,7 @@ class BattleRuleChecks {
         this.checkRowsAndBlocking();
         this.checkGoblins();
         this.checkGuardAbilities();
+        this.checkAreaAttacks();
         this.checkSewerFire();
         this.checkSpellChoice();
         this.checkHex();
@@ -133,10 +134,10 @@ class BattleRuleChecks {
     checkGuardAbilities() {
         let battle = this.startFight(2, 'Olaf');
         const olaf = battle.currentFighter();
-        this.check('a healthy squad is offered no healing', battle.availableAbilities().length === 0);
+        this.check('a healthy squad is offered no healing', battle.abilityBook.healingFor(olaf).length === 0);
         olaf.hp = 5;
         this.check('a wounded Olaf has Second Wind and a potion',
-            battle.availableAbilities().map(ability => ability.key).join() === 'secondWind,healingPotion');
+            battle.availableAbilities().map(ability => ability.key).join() === 'secondWind,healingPotion,smokeGrenade');
         battle.dice.load([1, 1]);
         battle.useAbility('healingPotion', olaf);
         this.check('a potion heals 2d4+2 once', olaf.hp === 9 && olaf.supplyOf('healingPotion') === 0);
@@ -156,6 +157,38 @@ class BattleRuleChecks {
         const [shot] = battle.attack(jerzy.weapons[0], battle.monsters[0]);
         this.check('Sneak Attack adds 1d6', shot.damage === 5);
         this.check('once per fight', !battle.canSneakAttack(jerzy, battle.monsters[1]));
+    }
+
+    checkAreaAttacks() {
+        let battle = this.startFight(6, 'Olaf');
+        const goblins = battle.monsters.slice(0, 6);
+        const shaman = battle.monsters[6];
+        const areaOf = (key, center) => this.namesOf(battle.areaAttacks.areaFor(key, center)).replace(/Goblin /g, '');
+        this.check('a fireball covers 4 positions, a grenade 3',
+            areaOf('fireballScroll', goblins[2]) === '2,3,4,5' && areaOf('smokeGrenade', goblins[2]) === '2,3,4');
+        this.check('the area never sticks out of the line',
+            areaOf('fireballScroll', goblins[0]) === '1,2,3,4' && areaOf('fireballScroll', goblins[5]) === '3,4,5,6');
+        this.check('the shaman in the 2nd row has to be aimed at', this.namesOf(battle.areaAttacks.areaFor('fireballScroll', shaman)) === 'Goblin shaman');
+        battle.useAbility('smokeGrenade', goblins[1]);
+        this.check('smoke covers 3 enemies and uses up a grenade',
+            goblins.filter(goblin => goblin.smokedTurns > 0).length === 3 && battle.guards[0].supplyOf('smokeGrenade') === 1);
+        this.check('whoever stands in smoke attacks at a disadvantage',
+            battle.hindrancesOf(goblins[0], battle.guards[0]).includes('in smoke'));
+        battle.turnIndex = battle.order.indexOf(goblins[0]);
+        battle.endTurn();
+        this.check('it lasts 2 of his turns', goblins[0].smokedTurns === 1);
+
+        battle = this.startFight(4, 'Elandor');
+        battle.dice.load([4, 4, 5, 1, 20, 1, 1]);
+        const [fire] = battle.useAbility('fireballScroll', battle.monsters[1]);
+        this.check('a fireball deals 3d6, half on a Dexterity save', fire.hits.map(hit => hit.damage).join() === '13,6,13,13');
+        this.check('it burns, so a troll cannot heal', fire.hits.every(hit => hit.target.isBurned));
+
+        battle = this.startFight(3, 'Jerzy');
+        battle.dice.load([1, 1, 1, 20, 1]);
+        const [poison] = battle.useAbility('poisonGrenade', battle.monsters[1]);
+        this.check('poison smoke deals 2d4, half on a Constitution save', poison.hits.map(hit => hit.damage).join() === '2,1,2');
+        this.check('and poisons those who fail', battle.monsters.slice(0, 3).map(monster => monster.poisonedTurns).join() === '1,0,1');
     }
 
     checkSewerFire() {

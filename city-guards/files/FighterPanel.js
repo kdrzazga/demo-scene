@@ -15,6 +15,7 @@ class FighterPanel {
         this.details.setText([
             ...fighter.weapons.map(weapon => this.describeWeapon(weapon)),
             fighter.isGuard && fighter.amulet && `Protection amulet: ${fighter.amulet.describe()}`,
+            fighter.isGuard && fighter.describeSpecialSupplies() && `Carries: ${fighter.describeSpecialSupplies()}`,
             effects && `Now: ${effects}`,
             note
         ].filter(Boolean));

@@ -119,6 +119,7 @@ class SewerScene extends SquadScene {
 
     offerActions() {
         if (this.sewers.isLost()) return this.showDefeat();
+        if (this.conspiracy && !this.conspiracy.isActive()) return this.showYourDeath();
         if (this.sewers.unclaimedAmulets.length > 0) return this.offerAmulet();
         this.phase = 'choosing';
         this.clearTargets();
@@ -147,10 +148,15 @@ class SewerScene extends SquadScene {
         if (this.pick.targets.includes(guard)) this.perform(() => this.pick.act(guard));
     }
 
+    searchers() {
+        return this.conspiracy ? [this.conspiracy.traitor] : this.sewers.livingGuards();
+    }
+
     offerSearching() {
-        const guards = this.sewers.livingGuards();
+        const guards = this.searchers();
         const skills = guards.map(guard => `${guard.name} +${guard.perception()}`).join(', ');
         this.rollLog.add(`Perception: ${skills}`);
+        if (this.conspiracy) return this.perform(() => this.playSearch(this.conspiracy.traitor));
         this.offerPicking('Click who searches.', guards, guard => this.playSearch(guard));
     }
 
@@ -165,7 +171,7 @@ class SewerScene extends SquadScene {
         this.rollLog.add(`${guard.name} finds ${find.text}.`);
         this.soundBoard.play(find.trace ? 'magic' : 'cough');
         await this.animator.wait(500);
-        if (find.trace && this.canActSecretly()) await this.offerHiding(guard);
+        if (find.trace && this.canActSecretly()) await this.offerHiding();
         this.showProgress();
         if (find.trace) this.describeTrail();
         return false;
@@ -188,14 +194,14 @@ class SewerScene extends SquadScene {
         });
     }
 
-    async offerHiding(finder) {
+    async offerHiding() {
         const { hideTrace } = this.conspiracy.difficulties;
         const choice = await this.ask('Nobody has looked closely yet.', [
             { key: 'hide', label: `Hide it (Sleight of Hand ${hideTrace})` },
             { key: 'leave', label: 'Let them see it' }
         ]);
         if (choice === 'leave') return;
-        const { check, changes } = this.conspiracy.hideTrace(finder);
+        const { check, changes } = this.conspiracy.hideTrace();
         await this.playSecretCheck('Sleight of Hand', check);
         if (check.isSuccess) this.sewers.loseTrace();
         this.rollLog.add(check.isSuccess ? 'The trace is gone. Nobody will miss it.' : 'Someone saw your hand move.');
@@ -282,12 +288,7 @@ class SewerScene extends SquadScene {
     }
 
     async playAfterDuel() {
-        const { traitor, fugitive, isDuelWon } = this.conspiracy;
-        if (!isDuelWon) {
-            this.rollLog.add(`${traitor.name} went ahead alone and did not come back.`);
-            await this.animator.wait(1200);
-            return false;
-        }
+        const { traitor, fugitive } = this.conspiracy;
         const check = this.conspiracy.takeButton();
         await this.animator.rollCheck(`${traitor.name} searches the pockets`, check);
         this.rollLog.add(check.isSuccess ? 'Your button. Nobody will ever see it.' : 'You hear the others coming. The button is still on him.');
@@ -397,6 +398,14 @@ class SewerScene extends SquadScene {
         if (this.conspiracy) return false;
         return this.endTrip(`The hideout of ${fugitive.name}`,
             `Guards alive: ${this.sewers.livingGuards().length} of 4. Silver: ${silver}.`, 'SewerScene', { isNewTrip: true });
+    }
+
+    showYourDeath() {
+        this.phase = 'finished';
+        this.soundBoard.play('defeat');
+        this.announce('Your guard is dead', this.styles.red);
+        this.actionBar.show(`${this.conspiracy.traitor.name} falls in chamber ${this.chamber.number}.`,
+            [{ label: 'Continue', onClick: () => this.scene.start('EndingScene', { endingKey: 'yourDeath' }) }]);
     }
 
     showDefeat() {

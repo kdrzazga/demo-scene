@@ -20,6 +20,8 @@ class SoundBoard {
             arrow: () => this.playArrow(),
             magic: () => this.playNotes([880, 1175, 1568], 0.06, { wave: 'sine', length: 0.3, volume: 0.1 }),
             fire: () => this.playFire(),
+            smoke: () => this.noise({ from: 2400, to: 500, length: 0.8, volume: 0.2, attack: 0.05 }),
+            explosion: () => this.noise({ from: 900, to: 50, length: 0.9, volume: 0.55 }),
             death: () => this.playDeath(),
             heal: () => this.playNotes([523, 659, 784], 0.09, { wave: 'sine', length: 0.35, volume: 0.13 }),
             poison: () => this.tone({ wave: 'sawtooth', from: 240, to: 110, length: 0.35, volume: 0.08 }),

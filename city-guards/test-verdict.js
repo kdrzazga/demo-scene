@@ -83,6 +83,12 @@ class VerdictRuleChecks extends ConspiracyRuleChecks {
     checkEndings() {
         const { conspiracy, verdict } = this.accuse();
         const epilogue = new Epilogue(conspiracy, verdict);
+        const { summary } = epilogue.tell('yourDeath');
+        this.check('after your death the message names the executed kobold', summary.includes('You died') && summary.includes('Maciek'));
+        this.check('a guilty guard is executed', epilogue.tell('shortTrial').isTraitorExecuted);
+        this.check('a banished one is not', !epilogue.tell('confession').isTraitorExecuted);
+        conspiracy.changeAll(2);
+        this.check('without friends a confession leads to the scaffold', epilogue.tell('confession').isTraitorExecuted);
         const stories = Object.keys(epilogue.tellers).map(key => epilogue.tell(key));
         this.check('every ending has a title, a place and lines', stories.every(({ title, place, lines, summary }) => title && place && summary && lines.length > 0));
     }

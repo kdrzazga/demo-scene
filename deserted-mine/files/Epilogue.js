@@ -10,34 +10,40 @@ class Epilogue {
     }
 
     compose(ending) {
-        const { title, lines } = this.composers[ending]();
-        return { title, lines: lines.filter(line => line !== null) };
+        const { title, lines, turningLine = null, nextPicture = null } = this.composers[ending]();
+        return { title, lines: lines.filter(line => line !== null), turningLine, nextPicture };
     }
 
     composeGoodOldDays() {
+        const downfall = this.describeDownfall();
         return {
             title: 'The good old days',
             lines: [
                 'The mine is open again. The old miners pay their debts in the tavern and go back to digging.',
                 this.describeShares(),
-                this.describeNecromancer(),
                 'At night, in the cave on the right, someone counts his gold.',
-                'There are three rings on his paw. Red, green and blue.'
-            ]
+                'There are three rings on his paw. Red, green and blue.',
+                ...downfall
+            ],
+            turningLine: downfall[0],
+            nextPicture: 'bottle'
         };
     }
 
     composeBaronDead() {
+        const restoration = 'It pays for stone, timber and masons. By autumn the castle on the hill stands again.';
         return {
             title: 'The Baron is dead',
             lines: [
                 'The dragon lies still on his gold. Three rings shine on his paw: red, green and blue.',
                 'The Baron never went away. His greed only gave him a better shape for guarding gold.',
                 'Durgin knew it all along. That is where his orders came from.',
-                `${this.countSurvivors()} carry the treasure out until morning.`,
-                this.describeShares(),
-                this.describeNecromancer()
-            ]
+                `${this.countSurvivors()} his gold, every counted coin of it.`,
+                restoration,
+                this.describeHappiness()
+            ],
+            turningLine: restoration,
+            nextPicture: 'castle'
         };
     }
 
@@ -66,7 +72,7 @@ class Epilogue {
 
     countSurvivors() {
         const count = this.expedition.survivors().length;
-        return count === 1 ? 'The only surviving mercenary' : `The ${count} surviving mercenaries`;
+        return count === 1 ? 'The only surviving mercenary takes over' : `The ${count} surviving mercenaries take over`;
     }
 
     describeShares() {
@@ -89,8 +95,23 @@ class Epilogue {
         return names.length > 0 ? `Still in the tavern, still eating: ${names.join(', ')}.` : null;
     }
 
-    describeNecromancer() {
-        const necromancer = this.expedition.survivors().find(hero => hero.isNecromancer);
-        return necromancer ? `${necromancer.name} goes home to his monastery. The gate stays shut.` : null;
+    necromancer() {
+        return this.expedition.survivors().find(hero => hero.isNecromancer) ?? null;
+    }
+
+    describeHappiness() {
+        const necromancer = this.necromancer();
+        return necromancer
+            ? `${necromancer.name} is happy to stay: "I could never go back to the shrine. They would feel the aura of evil on me."`
+            : null;
+    }
+
+    describeDownfall() {
+        const necromancer = this.necromancer();
+        if (!necromancer) return [];
+        return [
+            `${necromancer.name} went back to the paladins' shrine. They felt the evil on him and expelled him for what he did.`,
+            'Now he drinks. The bottle in front of him is always half empty.'
+        ];
     }
 }

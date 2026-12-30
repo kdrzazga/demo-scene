@@ -16,6 +16,10 @@ class Ruleset {
         this.guardSightByDay = isNew ? 1 : null;
         this.zombiesNeedFeeding = isNew;
         this.slowHealing = isNew;
+        this.sightingTurnsOfDay = isNew ? [3, 4] : [];
+        this.garlicDelay = 12;
+        this.garlicTurns = isNew ? 20 : 0;
+        this.garlicNeighbours = 2;
         this.thiefTurns = isNew ? [30, 55] : [];
     }
 }

@@ -7,6 +7,10 @@ class AbilityBook {
         this.shieldBonus = 2;
         this.weakenedShare = 0.75;
         this.paralyzedTurns = 2;
+        this.shieldRounds = 2;
+        this.weakenRounds = 3;
+        this.averageIntelligence = 10;
+        this.brightIntelligence = 14;
         this.healingFormulas = {
             secondWind: '1d10+5',
             holyWater: '1d4+2',
@@ -37,6 +41,7 @@ class AbilityBook {
             {
                 key: 'invisibility',
                 label: 'Scroll of invisibility',
+                isMagic: true,
                 findOwner: hero => hero,
                 findTargets: hero => hero.isInvisible ? [] : [hero],
                 apply: hero => this.vanish(hero)
@@ -44,6 +49,7 @@ class AbilityBook {
             {
                 key: 'produceFlame',
                 label: 'Produce Flame',
+                isMagic: true,
                 countUses: hero => hero.hasPassive('produceFlame') && !this.company.chamber?.isLightTried ? 1 : 0,
                 findOwner: hero => hero,
                 findTargets: hero => [hero],
@@ -140,6 +146,25 @@ class AbilityBook {
         ];
     }
 
+    burnScrollsOf(hero) {
+        const scrollKeys = this.abilities
+            .filter(ability => ability.group === 'scroll' && hero.supplyOf(ability.key) > 0)
+            .map(ability => ability.key);
+        scrollKeys.forEach(key => {
+            hero.supplies[key] = 0;
+        });
+        return scrollKeys.length > 0;
+    }
+
+    describeMagicOf(hero) {
+        return this.abilities
+            .filter(ability => ability.isMagic || ability.group === 'scroll')
+            .map(ability => ({ ability, uses: this.countUses(ability, hero) }))
+            .filter(({ uses }) => uses > 0)
+            .map(({ ability, uses }) => ability.countUses ? ability.label : `${ability.label} ${uses}`)
+            .join(', ');
+    }
+
     availableFor(hero) {
         return this.usableBy(hero, this.abilities);
     }
@@ -184,14 +209,30 @@ class AbilityBook {
         return { type: 'heal', user, target, label, amount, hpAfter: target.hp };
     }
 
+    rollDuration(baseRounds, caster) {
+        return baseRounds + this.intelligenceRounds(caster) + this.company.dice.roll(2) - 1;
+    }
+
+    intelligenceRounds(caster) {
+        if (caster.intelligence >= this.brightIntelligence) return 2;
+        return caster.intelligence >= this.averageIntelligence ? 1 : 0;
+    }
+
     castShield(hero, target) {
+        const rounds = this.rollDuration(this.shieldRounds, hero);
         target.shieldBonus = this.shieldBonus;
-        return this.describeSpell(hero, target, `+${this.shieldBonus} AC`, `Magic shield: ${target.name} has +${this.shieldBonus} AC until the fight ends`);
+        target.receiveSpell('magicShield', hero, rounds);
+        return this.describeSpell(hero, target, `+${this.shieldBonus} AC`, `Magic shield: ${target.name} has +${this.shieldBonus} AC for ${rounds} rounds`);
     }
 
     castWeaken(hero, target) {
+        const rounds = this.rollDuration(this.weakenRounds, hero);
         target.damageShare = this.weakenedShare;
-        return this.describeSpell(hero, target, 'weakened', `Weaken: ${target.name} deals 25% less damage${target.breath?.ignoresWeaken ? ', but his fire burns as before' : ''}`);
+        target.receiveSpell('weaken', hero, rounds);
+        const fireNote = target.breath?.ignoresWeaken ? ', but his fire burns as before' : '';
+        const regenerationNote = target.regeneration > 0 ? ' and does not regenerate' : '';
+        return this.describeSpell(hero, target, 'weakened',
+            `Weaken: for ${rounds} rounds ${target.name} deals 25% less damage${regenerationNote}${fireNote}`);
     }
 
     castSlow(hero, target) {

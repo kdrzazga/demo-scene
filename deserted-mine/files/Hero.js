@@ -9,6 +9,7 @@ class Hero extends Combatant {
         this.supplies = { ...profile.supplies };
         this.perception = profile.perception;
         this.arcana = profile.arcana;
+        this.intelligence = profile.intelligence ?? 0;
         this.mining = profile.mining;
         this.vials = [];
         this.isServant = Boolean(profile.isServant);

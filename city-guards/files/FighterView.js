@@ -7,6 +7,7 @@ class FighterView {
         this.sizes = { goblin: 0.72, shaman: 0.74, giantRat: 0.78, ratSwarm: 0.95, spider: 0.6, lizard: 0.5, giantLizard: 0.95, centipede: 0.75,
             kobold: 0.72, koboldScarred: 0.72, banditLeader: 1, youngTroll: 1.25 };
         this.hexTint = 0xa8d890;
+        this.smokeTint = 0x8a9298;
         const styles = new TextStyles();
         this.container = scene.add.container(0, 0);
         this.turnRing = scene.add.ellipse(0, -4, 78, 18).setStrokeStyle(2, 0xe8b64c).setVisible(false);
@@ -23,7 +24,10 @@ class FighterView {
         this.amuletGem = scene.add.star(0, -height * 0.52, 4, 3, 7, 0x8fd0ff).setStrokeStyle(1, 0xffffff).setVisible(false);
         this.magicShield = scene.add.ellipse(0, -height / 2, height * 0.95, height * 1.15, 0x8fd0ff, 0.25)
             .setStrokeStyle(3, 0xd8f0ff).setAlpha(0);
-        this.container.add([this.turnRing, this.image, this.amuletGem, this.magicShield, this.barBack, this.barFill, this.name, this.marker]);
+        this.aura = scene.add.ellipse(0, -height / 2, height * 0.85, height * 1.1, 0xffd860, 0.16)
+            .setStrokeStyle(2, 0xffe9a0, 0.9).setVisible(false);
+        scene.tweens.add({ targets: this.aura, scale: 1.08, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.container.add([this.turnRing, this.image, this.aura, this.amuletGem, this.magicShield, this.barBack, this.barFill, this.name, this.marker]);
         this.image.on('pointerdown', () => handlers.onClick(fighter));
         this.image.on('pointerover', () => handlers.onHover(fighter));
         this.image.on('pointerout', () => handlers.onLeave());
@@ -59,6 +63,7 @@ class FighterView {
 
     showEffects() {
         this.setHidden(this.fighter.isHidden);
+        this.aura.setVisible(this.fighter.isAlive() && this.fighter.isInvincible());
         this.amuletGem.setVisible(this.fighter.isAlive() && this.fighter.canRepelMagic());
         this.applyTint();
     }
@@ -69,6 +74,7 @@ class FighterView {
 
     applyTint() {
         if (this.fighter.isAlive() && this.fighter.hexedTurns + this.fighter.poisonedTurns > 0) this.image.setTint(this.hexTint);
+        else if (this.fighter.isAlive() && this.fighter.smokedTurns > 0) this.image.setTint(this.smokeTint);
         else if (this.shownHp > 0) this.image.clearTint();
         else this.image.setTint(0x5a5048);
     }

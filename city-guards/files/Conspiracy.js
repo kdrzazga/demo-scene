@@ -9,6 +9,9 @@ class Conspiracy {
         this.suspicion = new Suspicion(guards.filter(guard => guard !== this.traitor), this.startingLevel);
         this.difficulties = { stealButton: 14, laughOff: 12, hideTrace: 12, blame: 13, goAhead: 14, takeButton: 10, persuade: 13 };
         this.tracesToGoAhead = 2;
+        this.playersSupplies = { healingPotion: 7, protectionScroll: 3 };
+        Object.assign(this.traitor.supplies, this.playersSupplies);
+        this.reunionDelays = [{ unit: 'day', most: 5 }, { unit: 'week', most: 3 }];
         this.robbedGuard = null;
         this.hasSewnButton = false;
         this.hasGoneAhead = false;
@@ -21,6 +24,16 @@ class Conspiracy {
 
     dressTraitor(buttonState) {
         this.traitor.look = `${this.traitor.key}${buttonState}`;
+    }
+
+    rollReunion() {
+        const { unit, most } = this.dice.pick(this.reunionDelays);
+        const count = this.dice.roll(most);
+        return `${count} ${unit}${count === 1 ? '' : 's'} later`;
+    }
+
+    endingAfterDeath() {
+        return this.colleagues().length > 0 ? 'yourDeath' : 'sewersKeep';
     }
 
     isActive() {
@@ -73,10 +86,9 @@ class Conspiracy {
         return { check, changes: this.changeAll(check.isSuccess ? -1 : 1) };
     }
 
-    hideTrace(finder) {
+    hideTrace() {
         const check = this.check('sleightOfHand', 'hideTrace');
-        const witness = finder === this.traitor ? this.sharpestColleague() : finder;
-        return { check, changes: check.isSuccess ? [] : [this.suspicion.change(witness, 2)] };
+        return { check, changes: check.isSuccess ? [] : [this.suspicion.change(this.sharpestColleague(), 2)] };
     }
 
     blame(listener) {

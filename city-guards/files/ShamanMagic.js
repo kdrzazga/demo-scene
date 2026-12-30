@@ -77,9 +77,11 @@ class ShamanMagic {
         const fullDamage = this.battle.dice.rollFormula(this.fireDamage);
         const hits = targets.map(target => {
             const check = this.battle.dice.check(target.saves.dexterity, this.saveDifficulty);
-            const damage = check.isSuccess ? Math.floor(fullDamage / 2) : fullDamage;
+            const isWarded = target.isInvincible();
+            const reducedDamage = check.isSuccess ? Math.floor(fullDamage / 2) : fullDamage;
+            const damage = isWarded ? 0 : reducedDamage;
             this.battle.wound(target, damage);
-            return { target, check, damage, hpAfter: target.hp };
+            return { target, check, isWarded, damage, hpAfter: target.hp };
         });
         return { type: 'fire', attacker: shaman, hits };
     }

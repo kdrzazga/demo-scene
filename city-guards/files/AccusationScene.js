@@ -31,9 +31,9 @@ class AccusationScene extends StoryScene {
         const { traitor, fugitive } = this.conspiracy;
         this.colleagues = new Map(this.conspiracy.colleagues().map((guard, index) =>
             [guard, this.addActor(guard.look, this.colleaguePlaces[index])]));
-        this.traitor = traitor.isAlive() ? this.addActor(traitor.look, this.traitorPlace) : null;
+        this.traitor = this.addActor(traitor.look, this.traitorPlace);
         this.kobold = this.addActor(fugitive.key, this.koboldPlace, { metres: fugitive.metres, isFacingLeft: true });
-        if (!this.isKoboldAlive) this.kobold.lieDown();
+        if (!this.isKoboldAlive) this.layKoboldDown();
     }
 
     async playAccusation() {
@@ -50,7 +50,7 @@ class AccusationScene extends StoryScene {
     }
 
     canPersuade() {
-        return this.conspiracy.isFugitiveFriendly && this.traitor !== null && this.colleagues.size > 0;
+        return this.conspiracy.isFugitiveFriendly && this.colleagues.size > 0;
     }
 
     async persuadeKobold() {
@@ -101,7 +101,6 @@ class AccusationScene extends StoryScene {
     }
 
     async decide() {
-        if (!this.traitor) return this.decideAboutTheDead();
         if (this.colleagues.size === 0) return this.silenceKobold();
         if (this.isSilenced) return ['EndingScene', { endingKey: 'caseClosed' }];
         await this.dialogue.say('', 'Everyone turns to you.');
@@ -113,17 +112,6 @@ class AccusationScene extends StoryScene {
         if (ending !== 'guardAgainstGuard') return ['EndingScene', { endingKey: ending }];
         await this.dialogue.say('', 'One believes you and one does not. Both draw their weapons.');
         return ['SquadFightScene'];
-    }
-
-    async decideAboutTheDead() {
-        const { traitor } = this.conspiracy;
-        const [[speaker]] = this.colleagues;
-        await this.dialogue.say(speaker.name, `${traitor.name} is lying somewhere back there. He cannot answer.`);
-        const choice = await this.dialogue.choose('What do the others do?', [
-            { key: 'truthTold', label: 'Tell the town' },
-            { key: 'truthHidden', label: 'Keep quiet about it' }
-        ]);
-        return ['EndingScene', { endingKey: choice }];
     }
 
     async silenceKobold() {
@@ -138,12 +126,16 @@ class AccusationScene extends StoryScene {
         return ['EndingScene', { endingKey: 'confession' }];
     }
 
+    layKoboldDown() {
+        this.kobold.wear(`${this.conspiracy.fugitive.key}Dead`).lieDown();
+    }
+
     async strikeKobold() {
         await this.traitor.walkTo(this.koboldPlace - 70, 420);
         this.soundBoard.play('swing');
         await this.traitor.lunge(30);
         this.soundBoard.play('death');
-        this.kobold.lieDown();
+        this.layKoboldDown();
         await this.wait(700);
         this.traitor.face(true);
     }

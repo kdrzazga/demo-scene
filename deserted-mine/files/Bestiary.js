@@ -118,7 +118,7 @@ class Bestiary {
                     { name: 'Greatclub', isRanged: false, attackBonus: 6, damage: '2d8+4', attacks: 1 }
                 ],
                 whirlwind: {
-                    firstTurn: 2, everyTurns: 2, frontTargets: 2, secondRowTargets: 1,
+                    firstTurn: 1, everyTurns: 2, frontTargets: 2, secondRowTargets: 1,
                     weapon: { name: 'Club whirlwind', isRanged: false, attackBonus: 6, damage: '1d4+2', attacks: 1 }
                 }
             },

@@ -32,14 +32,38 @@ class Combatant {
     clearSpells() {
         this.shieldBonus = 0;
         this.damageShare = 1;
+        this.lastingSpells = [];
         this.isSlowed = false;
         this.paralyzedTurns = 0;
     }
 
+    isWeakened() {
+        return this.damageShare < 1;
+    }
+
+    receiveSpell(key, caster, rounds) {
+        this.lastingSpells.push({ key, caster, roundsLeft: rounds });
+    }
+
+    fadeSpellsOf(caster) {
+        const ownSpells = this.lastingSpells.filter(spell => spell.caster === caster);
+        ownSpells.forEach(spell => spell.roundsLeft--);
+        const endedKeys = ownSpells.filter(spell => spell.roundsLeft === 0).map(spell => spell.key);
+        this.lastingSpells = this.lastingSpells.filter(spell => spell.roundsLeft > 0);
+        if (endedKeys.includes('magicShield')) this.shieldBonus = 0;
+        if (endedKeys.includes('weaken')) this.damageShare = 1;
+        return endedKeys;
+    }
+
+    describeRoundsLeft(key) {
+        const spell = this.lastingSpells.find(candidate => candidate.key === key);
+        return spell ? ` (rounds left: ${spell.roundsLeft})` : '';
+    }
+
     describeSpells() {
         return [
-            this.shieldBonus > 0 && `magic shield +${this.shieldBonus}`,
-            this.damageShare < 1 && 'weakened',
+            this.shieldBonus > 0 && `magic shield +${this.shieldBonus}${this.describeRoundsLeft('magicShield')}`,
+            this.isWeakened() && `weakened${this.describeRoundsLeft('weaken')}`,
             this.isSlowed && 'slowed',
             this.paralyzedTurns > 0 && 'paralyzed'
         ].filter(Boolean).join(', ');

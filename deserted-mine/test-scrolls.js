@@ -2,6 +2,11 @@ class ScrollRuleChecks extends TrickRuleChecks {
     run() {
         this.checkMagicShield();
         this.checkWeaken();
+        this.checkDurations();
+        this.checkWeakenedTroll();
+        this.checkMagicList();
+        this.checkFeast();
+        this.checkSuddenFire();
         this.checkSlow();
         this.checkParalyze();
         this.checkHonorableFights();
@@ -20,7 +25,7 @@ class ScrollRuleChecks extends TrickRuleChecks {
         const shieldTargets = battle.abilityBook.availableFor(palladyn).find(option => option.key === 'magicShield').targets;
         this.check('no one can have two of them', !shieldTargets.includes(zawisza));
         zawisza.leaveBattle();
-        this.check('it lasts until the fight ends', zawisza.armorClass() === 18);
+        this.check('it never outlasts the fight', zawisza.armorClass() === 18);
     }
 
     checkWeaken() {
@@ -41,6 +46,102 @@ class ScrollRuleChecks extends TrickRuleChecks {
         };
         this.check('but the dragon\'s fire keeps full damage', fireOf('baron') === 24);
         this.check('unlike the chimera\'s', fireOf('chimera') === 15);
+    }
+
+    checkDurations() {
+        const battle = this.startFightWith(['zawisza', 'palladyn'], [['ogre', 1]], 'palladyn');
+        const zawisza = this.find(battle, 'zawisza');
+        const palladyn = this.find(battle, 'palladyn');
+        const [ogre] = battle.monsters;
+        const book = battle.abilityBook;
+        const durationsFor = (intelligence, roll) => {
+            battle.dice.load([roll, roll]);
+            return [book.shieldRounds, book.weakenRounds].map(rounds => book.rollDuration(rounds, { intelligence })).join();
+        };
+        this.check('a dull reader\'s shield lasts 2 rounds and weakness 3', durationsFor(9, 1) === '2,3');
+        this.check('intelligence 10 adds a round, 14 adds two',
+            durationsFor(palladyn.intelligence, 1) === '3,4' && durationsFor(14, 1) === '4,5');
+        this.check('luck adds one more', durationsFor(14, 2) === '5,6');
+
+        battle.dice.load([1, 1]);
+        book.castShield(palladyn, zawisza);
+        book.castWeaken(palladyn, ogre);
+        const passRounds = count => {
+            for (let round = 0; round < count; round++) battle.fadeSpellsOf(palladyn);
+        };
+        passRounds(2);
+        this.check('a shield still holds in its last round', zawisza.shieldBonus === 2);
+        passRounds(1);
+        this.check('then it fades, weakness lasts longer', zawisza.shieldBonus === 0 && ogre.isWeakened());
+        const [fade] = battle.fadeSpellsOf(palladyn);
+        this.check('and fades too', fade.key === 'weaken' && !ogre.isWeakened());
+    }
+
+    checkWeakenedTroll() {
+        const battle = this.startFight(['palladyn'], 'troll');
+        const [troll] = battle.monsters;
+        troll.hp = 50;
+        battle.abilityBook.castWeaken(this.find(battle, 'palladyn'), troll);
+        battle.openTurn();
+        this.check('a weakened troll does not regenerate', troll.hp === 50);
+        troll.clearSpells();
+        battle.openTurn();
+        this.check('once the weakness ends it does again', troll.hp === 60);
+    }
+
+    checkMagicList() {
+        const catalog = new HeroCatalog();
+        const magicOf = key => new AbilityBook({}).describeMagicOf(catalog.create(key));
+        this.check('the tavern lists (P)Alladyn\'s scrolls',
+            magicOf('palladyn') === 'Magic shield 3, Weaken 2, Slow 4, Paralyze 2');
+        this.check('Kuba\'s and Lovelas\'s magic too',
+            magicOf('kuba') === 'Scroll of invisibility 3' && magicOf('lovelas') === 'Produce Flame');
+        this.check('and nothing for Zawisza', magicOf('zawisza') === '');
+    }
+
+    checkFeast() {
+        const expedition = this.expeditionIn('oldGallery', ['zawisza', 'goblin-g']);
+        const goblin = this.heroOf(expedition, 'goblin-g');
+        this.check('the goblin has 19 HP and does not feast unhurt', goblin.maxHp === 19 && expedition.hungryFeaster() === null);
+        const monsters = [['kobold', 2], ['skeleton', 3], ['imp', 1]]
+            .flatMap(([key, count]) => new Bestiary().createGroup(key, count));
+        const battle = new Battle(expedition.livingHeroes(), monsters, expedition.dice);
+        monsters.slice(0, 5).forEach(monster => monster.takeDamage(99));
+        this.check('skeletons and the living are not food', expedition.edibleAmong(battle.fallen()).length === 2);
+        monsters[5].takeDamage(99);
+        this.heroOf(expedition, 'tolek').hp = 0;
+        const corpses = expedition.edibleAmong(battle.fallen());
+        this.check('a fallen companion counts too', corpses.length === 4);
+        goblin.hp = 5;
+        expedition.dice.load([3]);
+        this.check('a feast gives 1d4 and 1 HP for each corpse',
+            expedition.hungryFeaster() === goblin && expedition.feast(goblin, corpses).amount === 7 && goblin.hp === 12);
+        goblin.hp = 17;
+        this.check('but never more than the maximum', expedition.feast(goblin, corpses).amount === 2 && goblin.hp === 19);
+        this.check('everyone else alive watches',
+            expedition.witnessesOf(goblin).map(hero => hero.key).join() === 'zawisza,durgin');
+    }
+
+    checkSuddenFire() {
+        const team = ['zawisza', 'palladyn', 'dwarf-sg', 'lovelas'];
+        const expedition = this.expeditionIn('oldGallery', team);
+        this.check('the dragon surprises Koshalek\'s team if it skips the mine', expedition.isBurntOnEntry());
+        this.check('but no other team',
+            !this.expeditionIn('oldGallery', ['zawisza', 'palladyn', 'kuba', 'lovelas']).isBurntOnEntry());
+        const traitors = expedition.betray();
+        const [dragon] = new Bestiary().createGroup('baron', 1);
+        const battle = new DragonBattle(expedition.livingHeroes(), dragon, traitors, expedition.dice, false);
+        battle.dice.load([1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4]);
+        const [fire] = battle.breatheSuddenly();
+        this.check('everyone takes his own 3d6', fire.hits.map(hit => hit.damage).join() === '3,4,6,12');
+        this.check('the dwarves behind them are not burnt', traitors.every(traitor => traitor.hp === traitor.maxHp));
+        const palladyn = this.find(battle, 'palladyn');
+        this.check('(P)Alladyn loses his scrolls but not his holy water',
+            battle.abilityBook.describeMagicOf(palladyn) === '' && palladyn.supplyOf('holyWater') === 5);
+
+        const cleared = this.expeditionIn('oldGallery', team);
+        this.clearBranch(cleared);
+        this.check('a team that cleared a tunnel is safe', !cleared.isBurntOnEntry());
     }
 
     checkSlow() {

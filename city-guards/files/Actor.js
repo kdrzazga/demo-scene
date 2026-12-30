@@ -70,6 +70,7 @@ class Actor {
     }
 
     lieDown() {
+        this.face(false);
         this.image.setAngle(-90).setPosition(0, -14);
         return this;
     }

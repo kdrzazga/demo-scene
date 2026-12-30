@@ -66,11 +66,16 @@ class MonsterRuleChecks extends ExplorationRuleChecks {
     checkWhirlwind() {
         let battle = this.startFight(['zawisza', 'lump', 'palladyn', 'lovelas', 'kuba'], 'ogre');
         let ogre = battle.monsters[0];
-        const strikesOf = monster => battle.whirl(monster).filter(event => event.type === 'attack');
-        ogre.turnsTaken = 1;
-        this.check('an ogre whirls his club every 2nd turn', battle.playMonsterTurn()[0].text === 'whirls his club');
+        const strikesOf = monster => battle.whirl(monster).find(event => event.type === 'whirlwind').strikes;
+        const whirlsOnTurn = turn => {
+            ogre.turnsTaken = turn;
+            return ogre.isWhirlwindDue();
+        };
+        this.check('an ogre whirls his club on his 1st turn and every odd one', [1, 2, 3, 4, 5].filter(whirlsOnTurn).join() === '1,3,5');
         battle.dice.load([1, 1, 1, 15, 1, 15, 1, 15, 1]);
-        const strikes = strikesOf(ogre);
+        const whirlwinds = battle.whirl(ogre).filter(event => event.type === 'whirlwind');
+        const strikes = whirlwinds[0].strikes;
+        this.check('all his blows land in one swing', whirlwinds.length === 1 && strikes.length === 3);
         this.check('it reaches 2 heroes in the 1st row and 1 in the 2nd',
             strikes.map(strike => strike.target.key).join() === 'zawisza,lump,lovelas');
         this.check('each takes his own 1d4+2', strikes[2].damage === 3);

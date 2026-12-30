@@ -12,8 +12,12 @@ class StreetBackdrop {
             ? { skyTop: 0x0a1026, skyBottom: 0x2a2f52, house: 0x1e2234, houseShade: 0x171a29, roof: 0x120f1a, street: 0x2c2f3c, stone: 0x3a3e4e, window: 0xffc860 }
             : { skyTop: 0x5a6a86, skyBottom: 0xd8a878, house: 0x7a6650, houseShade: 0x665443, roof: 0x4a2e28, street: 0x5c564c, stone: 0x736c60, window: 0x2a2420 };
         this.graphics = this.add(scene.add.graphics());
+        this.paint(isNight);
+    }
+
+    paint(isNight) {
         this.paintSky(isNight);
-        this.paintHouses();
+        this.paintHouses(262, 990);
         this.paintGuardhouse(150);
         this.paintSmithy(1120);
         this.paintCobbles();
@@ -39,9 +43,9 @@ class StreetBackdrop {
         this.graphics.fillStyle(0xd8d0a8).fillCircle(850, 70, 6).fillCircle(870, 88, 8);
     }
 
-    paintHouses() {
-        let x = 262;
-        while (x < 990) {
+    paintHouses(left, right) {
+        let x = left;
+        while (x < right) {
             const width = this.random.between(98, 136);
             this.paintHouse(x, width, this.random.between(130, 190), this.random.pick([this.palette.house, this.palette.houseShade]));
             x += width - 2;

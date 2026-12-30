@@ -26,7 +26,9 @@ class HunterGuide {
     oddsAfterSighting(city, turn) {
         const encounter = this.hunt.lastEncounter;
         if (encounter && encounter.city === city && encounter.turn === turn) {
-            return this.spreadEvenly(this.cityMap.citiesWithin(city, 2).filter(key => key !== city));
+            const nearby = this.cityMap.citiesWithin(city, 2).filter(key => key !== city);
+            const open = this.hunt.openCities(nearby, city, turn);
+            return this.spreadEvenly(open.length > 0 ? open : nearby);
         }
         return { [city]: 1 };
     }
@@ -42,7 +44,7 @@ class HunterGuide {
         }
         const moved = {};
         for (const [city, chance] of Object.entries(odds)) {
-            const moves = this.cityMap.citiesWithin(city, nightTurn === 0 ? 2 : 1);
+            const moves = this.hunt.openCities(this.cityMap.citiesWithin(city, nightTurn === 0 ? 2 : 1), city, turn);
             moves.forEach(key => { moved[key] = (moved[key] || 0) + chance / moves.length; });
         }
         return moved;

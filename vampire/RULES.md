@@ -12,6 +12,8 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 - No scare chip, no bleeding bites, no thief.
 - The vampire sees every hunter. Hunters find a guard only by ending a move in its city.
 - A zombie rises after every 5th turn whether or not the vampire fed.
+- Rumours come once a day, at dawn, and name only the region he is in.
+- No garlic.
 
 ## 1. Goal
 
@@ -71,7 +73,7 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 
 **At dawn, after the third night turn:**
 
-1. Hunters learn about victims and rumours (section 6).
+1. Hunters learn about victims (section 6).
 2. Every 3rd dawn, the most hurt hunter and the vampire heal 1 HP (section 2).
 
 **After every 5th turn** the vampire gains a servant (section 10).
@@ -93,13 +95,17 @@ The game lasts 10 days. Each day has 3 day turns, then 3 night turns, so there a
 - He can't feed in a city with a hunter, or in a city he has already turned.
 - A turned city stays turned for the rest of the game.
 
+**Garlic.** 12 turns (2 days) after he fed in a city, its people hang garlic, and so do **2 neighbouring cities**, picked at random from those without garlic. For the next **20 turns** the vampire can't enter these cities, not even when he flees from a fight. He can still fly over them, and he may stay if he is already inside. On the map, a garlic bulb marks each of them, next to the fangs if there are any. A city hangs no garlic if that would close the last way out of some city: every city always keeps at least one neighbour without garlic. If every city he could flee to is closed by garlic or hunters, he may break through garlic. **[new]**
+
 ## 6. Tracking
 
 | Clue | When | What the hunters learn |
 |---|---|---|
 | **Victim found** | At dawn, if he fed that night | The city, and which turn he fed |
-| **Rumours** | Every dawn | Which of the 5 regions he is in |
+| **Rumours** | After the 1st and 2nd night turn | The city he was in, and the city he is heading towards. An arrow on the map shows both |
 | **Fresh trail** | A hunter ends a move in a city where he was within the last 6 turns | How many turns ago he was last there |
+
+Rumours are always true: he has just reached the city he was heading towards. He can still move on the 3rd night turn, and no rumour tells where he went then. **When a human plays the vampire**, the computer hunters don't hear his city: they learn only his region, at dawn. **[new]**
 
 **Sight** depends on the time of day. **[new]**
 
@@ -364,7 +370,9 @@ These numbers come from rough simulations with simple computer players. **They w
 
 The simulated hunters track the vampire perfectly, so real players should win less often. The wait between plots matters a lot: with 9 turns instead of 12, hunters who stay together win 56%, and with 6 turns 35%. With a goal of 8 cities instead of 6, hunters who stay together win 81%. Guards were simplified, and nobody used the escape chip.
 
-**If the hunters win too often:** give rumours only every second dawn, or let the vampire plot again after 9 turns instead of 12.
+**Exact rumours and garlic** were tried in a separate, simplified model of the New rules, with 1200 games per variant. Hunters who stay together win about 87%, against 50% with the old regional rumours. Naming his city at dawn too would raise it to about 95%, and most hunts would end by day 3. Garlic in the city he fed in changes little. Garlic in 2 neighbouring cities as well gives the hunters about 2 more points with exact rumours, and about 6 with regional ones.
+
+**If the hunters win too often:** give only one rumour each night, or let the vampire plot again after 9 turns instead of 12.
 
 **If the vampire wins too often:** allow 2 servants instead of 3, or let hunters sense him from 1 road away. The last one is strong.
 

@@ -15,16 +15,23 @@ class BattleAnimator {
         this.projectileColors = { 'Fire Bolt': 0xff8a3c, 'Poison Spray': 0xb4d84a };
         this.weaponSounds = { 'Fire Bolt': 'fire', 'Poison Spray': 'poison', 'Claws': 'claw', 'Bite': 'bite', 'Bites': 'bite' };
         this.deathSounds = { giantRat: 'squeak', ratSwarm: 'squeak', lizard: 'squeak', spider: 'hiss', centipede: 'hiss', giantLizard: 'hiss', youngTroll: 'roar' };
+        this.blastColors = {
+            smoke: [0x8a9094, 0xb4babd, 0x666c70],
+            poison: [0x6f9a34, 0xb4d84a, 0x46661f],
+            fire: [0xff5a2a, 0xff8a3c, 0xffd060]
+        };
         this.players = {
             initiative: event => this.playInitiative(event),
             turn: event => this.playTurn(event),
             attack: event => this.playAttack(event),
             save: event => this.playSave(event),
             heal: event => this.playHeal(event),
+            protection: event => this.playProtection(event),
             status: event => this.playStatus(event),
             hide: event => this.playHide(event),
             hex: event => this.playHex(event),
             fire: event => this.playFire(event),
+            blast: event => this.playBlast(event),
             repel: event => this.playRepel(event),
             bribe: event => this.playBribe(event),
             outcome: event => this.playOutcome(event)
@@ -84,13 +91,13 @@ class BattleAnimator {
             rolls: event.rolls, natural: event.natural, verdict: this.narrator.attackRoll(event), isGood: event.isHit
         });
         await this.showStrike(event);
-        await this.showImpact(event, event.isHit ? String(event.damage) : 'miss');
+        await this.showImpact(event, event.isHit ? String(event.damage) : this.escapeOf(event, 'miss'));
     }
 
     async playSave(event) {
         await this.rollCheck(`${event.target.name} against ${event.weapon.name}`, event.check);
         await this.showStrike(event);
-        await this.showImpact(event, event.isHit ? String(event.damage) : 'saved');
+        await this.showImpact(event, event.isHit ? String(event.damage) : this.escapeOf(event, 'saved'));
     }
 
     async rollCheck(title, check) {
@@ -146,13 +153,19 @@ class BattleAnimator {
         this.tell(event);
         this.views.get(event.target).floatText(label, event.isHit ? this.styles.red : this.styles.dim);
         this.soundBoard.play(this.impactSoundOf(event));
+        if (event.isWarded) this.views.get(event.target).flashMagicShield();
         if (event.isHit) this.showDamage(event);
         if (event.isHit && !event.weapon.isRanged) this.views.get(event.target).slash(event.isCritical);
         if (event.isCritical) this.scene.cameras.main.shake(180, 0.006);
         await this.wait(650);
     }
 
+    escapeOf(event, usualWord) {
+        return event.isWarded ? 'protected' : usualWord;
+    }
+
     impactSoundOf(event) {
+        if (event.isWarded) return 'absorb';
         if (!event.isHit) return 'miss';
         return event.isCritical ? 'critical' : 'hit';
     }
@@ -175,6 +188,16 @@ class BattleAnimator {
         targetView.showHp(event.hpAfter);
         targetView.floatText(`+${event.amount}`, this.styles.green);
         await this.wait(700);
+    }
+
+    async playProtection(event) {
+        const view = this.views.get(event.fighter);
+        this.tell(event);
+        this.soundBoard.play('repel');
+        view.flashMagicShield();
+        view.showEffects();
+        view.floatText('invincible', this.styles.gold);
+        await this.wait(800);
     }
 
     async playStatus(event) {
@@ -220,10 +243,20 @@ class BattleAnimator {
         await Promise.all(event.hits.map(hit => this.flyFire(attackerView, this.views.get(hit.target))));
         for (const hit of event.hits) {
             this.rollLog.add(this.narrator.tellFireHit(hit));
-            this.views.get(hit.target).floatText(String(hit.damage), this.styles.red);
-            this.showDamage(hit);
+            this.showFireHit(hit);
         }
         await this.wait(900);
+    }
+
+    showFireHit(hit) {
+        const view = this.views.get(hit.target);
+        if (hit.isWarded) {
+            view.flashMagicShield();
+            view.floatText('protected', this.styles.gold);
+            return;
+        }
+        view.floatText(String(hit.damage), this.styles.red);
+        this.showDamage(hit);
     }
 
     async flyFire(fromView, toView) {
@@ -235,6 +268,55 @@ class BattleAnimator {
             onComplete: () => flames.forEach(flame => flame.destroy())
         });
         await this.wait(560);
+    }
+
+    async playBlast(event) {
+        const targetViews = event.hits.map(hit => this.views.get(hit.target));
+        const middleOf = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+        const x = middleOf(targetViews.map(view => view.container.x));
+        const y = middleOf(targetViews.map(view => view.centerY()));
+        this.tell(event);
+        await this.lobTowards(this.views.get(event.attacker), x, y, this.blastColors[event.effect][1]);
+        this.spreadCloud(targetViews, this.blastColors[event.effect]);
+        this.soundBoard.play(event.effect === 'fire' ? 'explosion' : 'smoke');
+        if (event.effect === 'fire') this.scene.cameras.main.shake(350, 0.007);
+        for (const hit of event.hits) this.showBlastHit(event, hit);
+        await this.wait(1000);
+    }
+
+    async lobTowards(attackerView, x, y, color) {
+        const startX = attackerView.container.x;
+        const startY = attackerView.centerY();
+        const missile = this.scene.add.circle(startX, startY, 8, color).setStrokeStyle(2, 0x120c08).setDepth(860);
+        const flight = { progress: 0 };
+        this.scene.tweens.add({
+            targets: flight, progress: 1, duration: this.paced(420),
+            onUpdate: () => missile.setPosition(
+                Phaser.Math.Linear(startX, x, flight.progress),
+                Phaser.Math.Linear(startY, y, flight.progress) - Math.sin(flight.progress * Math.PI) * 90),
+            onComplete: () => missile.destroy()
+        });
+        await this.wait(440);
+    }
+
+    spreadCloud(targetViews, colors) {
+        for (const view of targetViews) {
+            for (let puff = 0; puff < 7; puff++) {
+                const cloud = this.scene.add.circle(view.container.x, view.centerY(), Phaser.Math.Between(14, 26), colors[puff % colors.length], 0.7).setDepth(845);
+                this.scene.tweens.add({
+                    targets: cloud, x: `+=${Phaser.Math.Between(-55, 55)}`, y: `+=${Phaser.Math.Between(-45, 25)}`, scale: 2.2, alpha: 0,
+                    duration: Phaser.Math.Between(700, 1300), ease: 'Quad.easeOut', onComplete: () => cloud.destroy()
+                });
+            }
+        }
+    }
+
+    showBlastHit(event, hit) {
+        const view = this.views.get(hit.target);
+        this.rollLog.add(this.narrator.tellBlastHit(event, hit));
+        view.floatText(hit.check ? String(hit.damage) : 'in smoke', hit.check ? this.styles.red : this.styles.pale);
+        if (hit.check) this.showDamage(hit);
+        else view.applyTint();
     }
 
     async playRepel(event) {

@@ -102,6 +102,9 @@ class MapView {
         if (hunt.rumour) {
             this.cityMap.cities.filter(city => city.region === hunt.rumour).forEach(city => this.ring(this.rumourRings, city.key, 11, 3, 0xd8202c));
         }
+        if (hunt.heading && hunt.turn - hunt.heading.turn <= hunt.trailMemory) {
+            this.showHeading(hunt.heading);
+        }
         this.plotRing.clear();
         if (hunt.plot) {
             this.ring(this.plotRing, hunt.plot.city, 21, 5, 0xb04be0);
@@ -109,6 +112,7 @@ class MapView {
         this.markers.forEach(marker => marker.destroy());
         this.markers = [];
         Object.keys(hunt.visibleVictims()).forEach(key => this.markVictim(this.cityMap.find(key)));
+        hunt.garlicCities().forEach(key => this.markGarlic(this.cityMap.find(key), key in hunt.visibleVictims()));
         hunt.visibleGuards().forEach(key => this.markGuard(this.cityMap.find(key)));
         for (const [key, turn] of Object.entries(hunt.sightings)) {
             if (hunt.turn - turn <= hunt.trailMemory) {
@@ -119,6 +123,31 @@ class MapView {
 
     markVictim(city) {
         this.markers.push(this.scene.add.image(city.x - 15, city.y + 13, 'teeth').setDisplaySize(24, 24));
+    }
+
+    showHeading({ from, to }) {
+        this.ring(this.rumourRings, to, 11, 3, 0xd8202c);
+        if (from === to) {
+            return;
+        }
+        const start = new Phaser.Math.Vector2(this.cityMap.find(from));
+        const end = new Phaser.Math.Vector2(this.cityMap.find(to));
+        const direction = end.clone().subtract(start).normalize();
+        const side = new Phaser.Math.Vector2(-direction.y, direction.x);
+        const tail = start.clone().add(direction.clone().scale(12));
+        const tip = end.clone().subtract(direction.clone().scale(14));
+        const neck = tip.clone().subtract(direction.clone().scale(13));
+        this.rumourRings.lineStyle(5, 0xd8202c, 1).lineBetween(tail.x, tail.y, neck.x, neck.y);
+        this.rumourRings.fillStyle(0xd8202c, 1).fillTriangle(tip.x, tip.y, neck.x + side.x * 9, neck.y + side.y * 9, neck.x - side.x * 9, neck.y - side.y * 9);
+    }
+
+    markGarlic(city, isNextToFangs) {
+        const garlic = this.scene.add.graphics({ x: city.x - (isNextToFangs ? 40 : 15), y: city.y + 13 });
+        garlic.fillStyle(0x2f5a2c, 1).fillCircle(0, 0, 12).lineStyle(1.5, 0xecdcb0, 1).strokeCircle(0, 0, 12);
+        garlic.fillStyle(0xf6efdc, 1).fillTriangle(-3, -2, 3, -2, 0, -10);
+        garlic.fillEllipse(-4, 2, 8, 11).fillEllipse(4, 2, 8, 11).fillEllipse(0, 2, 7, 13);
+        garlic.lineStyle(1, 0xa884a8, 1).lineBetween(-2, -3, -3, 7).lineBetween(2, -3, 3, 7);
+        this.markers.push(garlic);
     }
 
     markGuard(city) {

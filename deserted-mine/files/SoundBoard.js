@@ -18,6 +18,8 @@ class SoundBoard {
             heal: () => this.playNotes([523, 659, 784], 0.09, { wave: 'sine', length: 0.35, volume: 0.13 }),
             poison: () => this.tone({ wave: 'sawtooth', from: 240, to: 110, length: 0.35, volume: 0.08 }),
             gaze: () => this.tone({ wave: 'triangle', from: 180, to: 920, length: 0.5, volume: 0.13 }),
+            chew: () => this.noise({ from: 500, to: 180, length: 0.3, volume: 0.3 }),
+            retch: () => this.tone({ wave: 'sawtooth', from: 170, to: 70, length: 0.45, volume: 0.09 }),
             coin: () => this.playNotes([1568, 2093], 0.07, { wave: 'triangle', length: 0.22, volume: 0.12 }),
             trap: () => this.playTrap(),
             rumble: () => this.noise({ from: 220, to: 60, length: 0.9, volume: 0.5 }),

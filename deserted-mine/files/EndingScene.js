@@ -8,34 +8,87 @@ class EndingScene extends Phaser.Scene {
             nextTeam: () => this.paintNextTeam(),
             statues: () => this.paintStatues()
         };
+        this.nextPainters = {
+            castle: () => this.paintRestoredCastle(),
+            bottle: () => this.paintBottle()
+        };
     }
 
     create({ ending }) {
         this.styles = new TextStyles();
         this.expedition = this.registry.get('expedition');
-        const { title, lines } = new Epilogue(this.expedition).compose(ending);
+        const story = new Epilogue(this.expedition).compose(ending);
         new TextureFactory(this).createAll();
         this.backdrop = new CaveBackdrop(this, 1280, 180, this.textTop, `ending-${ending}`);
         this.painters[ending]();
+        this.picture = [...this.children.list];
         this.add.rectangle(0, this.textTop, 1280, 720 - this.textTop, 0x17110c).setOrigin(0).setStrokeStyle(2, 0x5a4630);
-        this.add.text(640, 40, title, this.styles.make(38, this.styles.gold, { stroke: '#120c08', strokeThickness: 8 })).setOrigin(0.5);
+        this.add.text(640, 40, story.title, this.styles.make(38, this.styles.gold, { stroke: '#120c08', strokeThickness: 8 })).setOrigin(0.5);
         this.cameras.main.fadeIn(900);
         new SoundSwitch(this, 1264, 536);
         new Ambience(this, new SoundBoard(this)).start('story');
-        this.tellStory(lines);
+        this.tellStory(story);
     }
 
-    async tellStory(lines) {
+    async tellStory({ lines, turningLine, nextPicture }) {
         const shown = this.add.text(640, this.textTop + 16, '', this.styles.make(17, this.styles.pale, {
             align: 'center', lineSpacing: 5, wordWrap: { width: 1160 }
         })).setOrigin(0.5, 0);
         const hint = this.add.text(1264, 706, 'click to go on', this.styles.make(12, this.styles.dim)).setOrigin(1, 1);
         for (let count = 1; count <= lines.length; count++) {
             shown.setText(lines.slice(0, count));
+            if (lines[count - 1] === turningLine) this.changePicture(nextPicture);
             await this.waitForClick();
         }
         hint.destroy();
         new Button(this, 640, 698, 238, 30, 'New game', () => this.beginAnew());
+    }
+
+    changePicture(nextPicture) {
+        this.tweens.killTweensOf(this.picture);
+        this.picture.forEach(part => part.destroy());
+        this.nextPainters[nextPicture]();
+        this.cameras.main.flash(700, 20, 14, 10);
+    }
+
+    paintRestoredCastle() {
+        new RestoredCastleBackdrop(this, this.textTop, 2).graphics.setDepth(-10);
+        const ogre = this.expedition.livingHeroes().filter(hero => hero.isServant);
+        [...this.expedition.survivors(), ...ogre].forEach((hero, index) =>
+            this.addFigure(hero.look, 130 + index * 118, index % 2 === 0 ? 430 : 480, hero.isServant ? 1.15 : 0.85));
+    }
+
+    paintBottle() {
+        const room = this.add.graphics().setDepth(-10);
+        room.fillGradientStyle(0x1a120d, 0x1a120d, 0x3a2618, 0x3a2618, 1).fillRect(0, 0, 1280, this.textTop);
+        room.lineStyle(3, 0x120c08, 0.8);
+        for (let x = 80; x < 1280; x += 120) room.lineBetween(x, 0, x, 400);
+        const glow = this.add.circle(930, 300, 190, 0xffb050, 0.13).setDepth(-9).setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({ targets: glow, alpha: 0.6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.addFigure('necromancer', 400, 440, 2.4).setAngle(16).setDepth(-8);
+        const table = this.add.graphics().setDepth(-7);
+        table.fillStyle(0x5a3d22).fillRect(150, 400, 980, 34).fillStyle(0x3e2916).fillRect(150, 434, 980, this.textTop - 434);
+        table.fillStyle(0xe8dcc0).fillRect(918, 340, 24, 60).fillStyle(0xffd070).fillEllipse(930, 324, 14, 28);
+        this.paintVodka(this.add.graphics().setDepth(-6), 690, 402);
+        this.paintGlass(this.add.graphics().setDepth(-6), 800, 402);
+    }
+
+    paintVodka(bottle, x, bottom) {
+        const bodyTop = bottom - 190;
+        bottle.fillStyle(0xb8d8e0, 0.28).fillRoundedRect(x - 42, bodyTop, 84, 190, 12).fillRect(x - 15, bodyTop - 70, 30, 76);
+        bottle.fillStyle(0xe4f4f8, 0.6).fillRoundedRect(x - 38, bottom - 95, 76, 91, { tl: 0, tr: 0, bl: 9, br: 9 });
+        bottle.lineStyle(3, 0xffffff, 0.8).lineBetween(x - 38, bottom - 95, x + 38, bottom - 95);
+        bottle.lineStyle(3, 0xd8ecf2, 0.7).strokeRoundedRect(x - 42, bodyTop, 84, 190, 12);
+        bottle.lineBetween(x - 15, bodyTop, x - 15, bodyTop - 70).lineBetween(x + 15, bodyTop, x + 15, bodyTop - 70);
+        bottle.lineBetween(x - 15, bodyTop - 70, x + 15, bodyTop - 70);
+        bottle.fillStyle(0xf2ead8).fillRect(x - 36, bottom - 150, 72, 44).fillStyle(0xa82a22).fillRect(x - 36, bottom - 150, 72, 7);
+        this.add.text(x, bottom - 125, 'WÓDKA', this.styles.make(16, '#a82a22')).setOrigin(0.5).setDepth(-5);
+        bottle.fillStyle(0xa82a22).fillRoundedRect(x + 56, bottom - 12, 30, 12, 3);
+    }
+
+    paintGlass(glass, x, bottom) {
+        glass.fillStyle(0xe4f4f8, 0.55).fillRect(x - 15, bottom - 16, 30, 14);
+        glass.lineStyle(3, 0xd8ecf2, 0.8).lineBetween(x - 19, bottom - 44, x - 15, bottom).lineBetween(x + 19, bottom - 44, x + 15, bottom).lineBetween(x - 15, bottom, x + 15, bottom);
     }
 
     waitForClick() {

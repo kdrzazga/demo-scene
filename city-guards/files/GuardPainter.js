@@ -6,6 +6,7 @@ class GuardPainter {
         this.ink = 0x15100c;
         this.uniform = 0x33508a;
         this.uniformShade = 0x243a66;
+        this.deadEyes = new DeadEyes();
         const looks = {
             olaf: { skin: 0xe0b088, sleeves: 0x8d959e, legs: 0x5a6068, headgear: 'ironCap', beard: 0xb9793a, weapon: 'longsword', shield: 0x33508a },
             elandor: { skin: 0xf0d2b0, sleeves: 0x8d959e, legs: 0x4a4e58, headgear: 'longHair', hair: 0xe9d9a0, hasPointedEars: true, weapon: 'twoBlades' },
@@ -30,11 +31,12 @@ class GuardPainter {
             Unbuttoned: graphics => this.paintLooseThread(graphics),
             Resewn: graphics => graphics.fillStyle(0xb8c4d0).fillCircle(53, this.lostButtonHeight, 2.4)
         };
-        this.painters = Object.fromEntries(Object.entries(looks).flatMap(([key, look]) => [
-            [key, graphics => this.paintGuard(graphics, look)],
-            ...Object.entries(this.lostButtonPainters).map(([state, paintLostButton]) =>
-                [`${key}${state}`, graphics => this.paintGuard(graphics, { ...look, paintLostButton })])
-        ]));
+        const buttonStates = [['', null], ...Object.entries(this.lostButtonPainters)];
+        this.painters = Object.fromEntries(Object.entries(looks).flatMap(([key, look]) =>
+            buttonStates.flatMap(([state, paintLostButton]) => [
+                [`${key}${state}`, graphics => this.paintGuard(graphics, { ...look, paintLostButton })],
+                [`${key}${state}Dead`, graphics => this.paintDeadGuard(graphics, { ...look, paintLostButton })]
+            ])));
     }
 
     paintGuard(graphics, look) {
@@ -47,6 +49,16 @@ class GuardPainter {
         this.weaponPainters[look.weapon](graphics);
         this.paintArm(graphics, look);
         if (look.shield) this.paintShield(graphics, look);
+    }
+
+    paintDeadGuard(graphics, look) {
+        this.paintLegs(graphics, look);
+        this.paintUniform(graphics, look);
+        this.paintHead(graphics, look);
+        if (look.beard) this.paintBeard(graphics, look);
+        this.headgearPainters[look.headgear](graphics, look);
+        this.deadEyes.paint(graphics, [[49.5, 32], [59.5, 32]], 0xffffff, 4.6);
+        this.paintArm(graphics, look);
     }
 
     paintLegs(graphics, look) {
