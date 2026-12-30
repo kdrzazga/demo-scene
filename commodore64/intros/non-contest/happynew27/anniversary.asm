@@ -28,14 +28,11 @@
 .const MAX_FINE_SCROLL = 7
 .const FRAMES_PER_PIXEL = 2
 .const FRAMES_PER_SECOND = 50
-.const HOLD_BEFORE_RESET_FRAMES = 3 * FRAMES_PER_SECOND
-.const FRAMES_PER_ROW = 8 * FRAMES_PER_PIXEL
 .const FADE_BEFORE_RESET_FRAMES = 5 * FRAMES_PER_SECOND
-.const FADE_BLANK_ROWS = round((FADE_BEFORE_RESET_FRAMES - HOLD_BEFORE_RESET_FRAMES) / FRAMES_PER_ROW)
 .const FULL_VOLUME = 15
 .const FADED_VOLUME = floor(FULL_VOLUME * 10 / 100)
 .const LOWPASS_FILTER = $10
-.const FRAMES_PER_VOLUME_STEP = floor((FADE_BLANK_ROWS * FRAMES_PER_ROW + HOLD_BEFORE_RESET_FRAMES) / (FULL_VOLUME - FADED_VOLUME))
+.const FRAMES_PER_VOLUME_STEP = floor(FADE_BEFORE_RESET_FRAMES / (FULL_VOLUME - FADED_VOLUME))
 .const SINGLE_COLOR_40_COLUMNS = $08
 .const SCREEN_0400_BITMAP_2000_IN_BANK = $18
 .const BANK_BITS_MASK = %11111100
@@ -185,21 +182,12 @@ prepareBackBuffer:
     lda messageFinished
     beq prepareBackBuffer
     lda blankRowsLeft
-    cmp #FADE_BLANK_ROWS
-    bne !fadeTimeChecked+
+    bne prepareBackBuffer
+    jsr showMath
     lda #FRAMES_PER_VOLUME_STEP
     sta volumeStepFramesLeft
-!fadeTimeChecked:
-    lda blankRowsLeft
-    bne prepareBackBuffer
-    ldx #HOLD_BEFORE_RESET_FRAMES
-!waitForFrame:
-    lda framesShown
-!sameFrame:
-    cmp framesShown
-    beq !sameFrame-
-    dex
-    bne !waitForFrame-
+    ldx #FADE_BEFORE_RESET_FRAMES
+    jsr waitFrames
     sei
     lda #0
     sta SID_VOLUME
@@ -338,6 +326,10 @@ message:
 #if SINGLE_FILE
 .assert "Anniversary must start above the first buffer screen", entry >= ALPHABET_SCREEN + SCREEN_PAGES * 256, true
 .assert "Anniversary must end below the first buffer bitmap", * <= ALPHABET_BITMAP, true
+*=MATH_CODE "Math scene"
+#import "math_scene.asm"
+.assert "Math scene must end below the anniversary music", * <= ANNIVERSARY_MUSIC_COPY, true
 #else
+#import "math_scene.asm"
 .assert "Anniversary must end below the first buffer screen", * <= ALPHABET_SCREEN, true
 #endif
