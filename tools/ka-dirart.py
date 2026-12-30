@@ -8,7 +8,11 @@ class DirArtText:
     def __init__(self):
         self.line_length = 16
         self.last_letter_code = 0x5F
-        self.printable_codes = set(range(0x20, 0x80)) | set(range(0xA1, 0x100))
+        self.invert_mark = "~"
+        self.invert_offset = 0x40
+        self.invertible_codes = (set(range(0x41, 0x60)) | set(range(0xC0, 0xE0))) - {0x4D, 0x54, 0xCD}
+        self.inverted_codes = {code - self.invert_offset for code in self.invertible_codes}
+        self.printable_codes = set(range(0x20, 0x80)) | set(range(0xA1, 0x100)) | self.inverted_codes
         self.quote = 0x22
         self.graphics = {
             "╱": 0xCE,
@@ -65,10 +69,28 @@ class DirArtText:
             return code
         raise ValueError(f"no PETSCII code for '{token}', write it as {{hex}}")
 
+    def inverted(self, token):
+        code = self.petscii(token)
+        if code not in self.invertible_codes:
+            raise ValueError(f"'{token}' cannot be inverted in a C64 directory")
+        return code - self.invert_offset
+
+    def encode_tokens(self, tokens):
+        codes = []
+        is_inverted = False
+        for token in tokens:
+            if token == self.invert_mark:
+                is_inverted = not is_inverted
+            else:
+                codes.append(self.inverted(token) if is_inverted else self.petscii(token))
+        if is_inverted:
+            raise ValueError(f"closing {self.invert_mark} is missing")
+        return codes
+
     def encode_line(self, line, line_number):
         tokens = re.findall(r"\{[0-9A-Fa-f]{2}\}|.", line)
         try:
-            codes = [self.petscii(token) for token in tokens]
+            codes = self.encode_tokens(tokens)
         except ValueError as error:
             raise ValueError(f"line {line_number}: {error}") from None
         if len(codes) > self.line_length:
@@ -85,7 +107,9 @@ class DirArtText:
     def decode(self, name):
         shown = ""
         for code in name:
-            if code in self.symbols:
+            if code in self.inverted_codes:
+                shown += f"{self.invert_mark}{self.decode([code + self.invert_offset])}{self.invert_mark}"
+            elif code in self.symbols:
                 shown += self.symbols[code]
             elif 0x20 <= code <= self.last_letter_code:
                 shown += chr(code)
@@ -93,7 +117,7 @@ class DirArtText:
                 shown += " "
             else:
                 shown += f"{{{code:02X}}}"
-        return shown
+        return shown.replace(self.invert_mark * 2, "")
 
 
 class D64:
@@ -240,7 +264,7 @@ def main():
         type=Path,
         nargs="?",
         default=default_art,
-        help=f"UTF-8 text file with up to 16 characters per line, {{hex}} gives any PETSCII code (default: {default_art.name})",
+        help=f"UTF-8 text file with up to 16 characters per line, {{hex}} gives any PETSCII code, ~TEXT~ inverts (default: {default_art.name})",
     )
     action = parser.add_mutually_exclusive_group()
     action.add_argument("-c", "--clean", action="store_true", help="remove all directory art, keep the files")
