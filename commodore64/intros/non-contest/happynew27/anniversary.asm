@@ -28,6 +28,7 @@
 .const MAX_FINE_SCROLL = 7
 .const FRAMES_PER_PIXEL = 2
 .const FRAMES_PER_SECOND = 50
+.const DELAY_BEFORE_MATH_FRAMES = 1 * FRAMES_PER_SECOND
 .const FADE_BEFORE_RESET_FRAMES = 5 * FRAMES_PER_SECOND
 .const FULL_VOLUME = 15
 .const FADED_VOLUME = floor(FULL_VOLUME * 10 / 100)
@@ -141,11 +142,7 @@ start:
     FillPages(ALPHABET_SCREEN, SCREEN_PAGES, ALPHABET_PAPER)
     FillPages(SECOND_SCREEN, SCREEN_PAGES, ALPHABET_PAPER)
 
-    lda #0
-    sta visibleBuffer
-    sta backBufferReady
-    lda #MAX_FINE_SCROLL
-    sta fineScroll
+    jsr resetScroller
     jsr showVisibleBuffer
     lda #BITMAP_24_ROWS_MODE | MAX_FINE_SCROLL
     sta SCREEN_CONTROL
@@ -161,6 +158,9 @@ start:
     lda #>scrollInterrupt
     sta IRQ_VECTOR + 1
     cli
+    lda startWithMath
+    beq prepareBackBuffer
+    jmp playMath
 
 prepareBackBuffer:
     lda visibleBuffer
@@ -183,6 +183,9 @@ prepareBackBuffer:
     beq prepareBackBuffer
     lda blankRowsLeft
     bne prepareBackBuffer
+    ldx #DELAY_BEFORE_MATH_FRAMES
+    jsr waitFrames
+playMath:
     jsr showMath
     lda #FRAMES_PER_VOLUME_STEP
     sta volumeStepFramesLeft
@@ -242,11 +245,17 @@ startMessage:
 
 musicInterrupt:
     asl INTERRUPT_STATUS
+#if SINGLE_FILE
+    jsr checkShortcuts
+#endif
     jsr music.play
     jmp IRQ_EXIT
 
 scrollInterrupt:
     asl INTERRUPT_STATUS
+#if SINGLE_FILE
+    jsr checkShortcuts
+#endif
     inc framesShown
     jsr music.play
     jsr fadeVolume
@@ -328,8 +337,11 @@ message:
 .assert "Anniversary must end below the first buffer bitmap", * <= ALPHABET_BITMAP, true
 *=MATH_CODE "Math scene"
 #import "math_scene.asm"
-.assert "Math scene must end below the anniversary music", * <= ANNIVERSARY_MUSIC_COPY, true
+#import "scroller_reset.asm"
+#import "shortcuts.asm"
+.assert "Math scene and shortcuts must end below the anniversary music", * <= ANNIVERSARY_MUSIC_COPY, true
 #else
 #import "math_scene.asm"
+#import "scroller_reset.asm"
 .assert "Anniversary must end below the first buffer screen", * <= ALPHABET_SCREEN, true
 #endif
