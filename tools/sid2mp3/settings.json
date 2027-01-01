@@ -7,7 +7,7 @@
   "bitrate": "192k",
   "chip": "auto",
   "songs": "default",
-  "detect_length": true,
-  "fallback_length": "3:00",
-  "fade": "5"
+  "detect_length": false,
+  "fallback_length": "2:14",
+  "fade": "0"
 }
