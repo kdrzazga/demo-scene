@@ -12,7 +12,8 @@
 .const CHARACTER_ROM_VISIBLE = $33
 .const ALL_ROMS_AND_IO = $37
 .const CHARACTER_ROM = $d000
-.const RESET_VECTOR = $fffc
+.const RESET_STORING_X_IN_HORIZONTAL_CONTROL = $fcef
+.const STACK_TOP = $ff
 .const SID = $d400
 .const SID_REGISTER_COUNT = $19
 .const SID_VOLUME = $d418
@@ -143,6 +144,16 @@
 .const SPACE_CHAR = 32
 .var fadeColorList = List().add(BLACK, DARK_GRAY, GRAY, LIGHT_GRAY, BACKGROUND_COLOR).lock()
 
+.const OPENING_CAPTION = "GREY SNOW FROM BYTOM ;)"
+.const OPENING_CAPTION_ROW = 6
+.const OPENING_CAPTION_COLUMN = floor((SCREEN_COLUMNS - OPENING_CAPTION.size()) / 2)
+.const ABOVE_SNOW_FLAG = $10
+.const OPENING_CAPTION_COLOR = BLACK | ABOVE_SNOW_FLAG
+.const OPENING_CAPTION_BLINKS = 4
+.const OPENING_CAPTION_VISIBLE_FRAMES = 15
+.const OPENING_CAPTION_HIDDEN_FRAMES = 10
+.const ROWS_WIPED_BEFORE_CAPTION = ceil(SCREEN_ROWS / 2)
+
 .const TREE_DISPLAY_FRAMES = 8.5 * FRAMES_PER_SECOND
 .const MUSIC_FADED_OUT_FRAMES = 226 * FRAMES_PER_SECOND
 .const FRAMES_PER_WISHES_CHAR = 4
@@ -171,8 +182,17 @@
 .const FRAMES_TO_SECOND_FADE = 1 * FRAMES_PER_SECOND
 .const FRAMES_TO_THIRD_FADE = 3 * FRAMES_PER_SECOND
 .const FRAMES_BEFORE_MUSIC_STOPS = 1 * FRAMES_PER_SECOND
-.const SILENT_FRAMES_BEFORE_RESET = 1 * FRAMES_PER_SECOND
-.const ENDING_FRAMES = FRAMES_BEFORE_MUSIC_STOPS + SILENT_FRAMES_BEFORE_RESET
+.const CENTERED_LOGO_FRAMES = 2 * FRAMES_PER_SECOND
+.const SCREEN_TOP_IN_SPRITE_COORDINATES = 50
+.const SCREEN_CENTER_X = 160
+.const SCREEN_CENTER_Y = 100
+.const LOGO_CENTERED_LEFT = SCREEN_CENTER_X - LOGO_WIDTH / 2
+.const LOGO_CENTERED_LINE = SCREEN_TOP_IN_SPRITE_COORDINATES + SCREEN_CENTER_Y - KNA_SPRITE_ROWS * SPRITE_HEIGHT / 2
+.const LOGO_CENTERING_PIXELS_PER_FRAME = 2
+.var farewellLines = List().add("THX 4 WATCHING!", "BYE !").lock()
+.const FAREWELL_FIRST_ROW = ceil((LOGO_CENTERED_LINE - SCREEN_TOP_IN_SPRITE_COORDINATES + KNA_SPRITE_ROWS * SPRITE_HEIGHT) / 8)
+.const FAREWELL_ROW_STEP = 2
+.const FAREWELL_COLOR = BLACK
 .const FRAMES_BEFORE_TOP_FILL = 5 * FRAMES_PER_SECOND
 .const TOP_FILL_MILLISECONDS = 130
 .const TOP_FILL_FRAMES = TOP_FILL_MILLISECONDS * FRAMES_PER_SECOND / 1000
@@ -429,6 +449,7 @@ openBorders:
     cli
     jsr updateFrame
     jsr clearScreenLines
+    jsr blinkOpeningCaption
     jsr drawTree
     jsr showGreeting
     jsr showCredits
@@ -648,6 +669,8 @@ paintAsterisk:
     bne showRememberedCell
 paintVisibleAsterisk:
     lda (rememberedColorPointer),y
+    cmp #OPENING_CAPTION_COLOR
+    beq showRememberedCell
     cmp trunkColor
     bne paintPlainAsterisk
     lda trunkLinesLeft
@@ -1254,7 +1277,11 @@ resetComputer:
     jsr stopMusic
     lda #ALL_ROMS_AND_IO
     sta PROCESSOR_PORT
-    jmp (RESET_VECTOR)
+    ldx #STACK_TOP
+    txs
+    cld
+    ldx #SINGLE_COLOR_40_COLUMNS
+    jmp RESET_STORING_X_IN_HORIZONTAL_CONTROL
 
 musicFramesLeft:        .word MUSIC_FADED_OUT_FRAMES
 wishesCharsTyped:       .byte 0
@@ -1310,6 +1337,10 @@ circlesContinue:
     rts
 
 dropLogo:
+    lda logoCentering
+    beq logoStillFalls
+    jmp moveLogoToCenter
+logoStillFalls:
     lda logoLine
     clc
     adc #LOGO_FALL_LINES_PER_FRAME
@@ -1325,7 +1356,7 @@ checkFrameEnd:
     sta logoLine
     dec logoLineHigh
 logoDropped:
-    rts
+    jmp stopLogoAtCenterLine
 
 prepareFinale:
     lda starsLeft
@@ -1640,7 +1671,7 @@ namesWait:
     rts
 
 scrollNames:
-    lda endingFramesLeft
+    lda endingStarted
     beq namesStillScroll
     jmp countEndingFrame
 namesStillScroll:
@@ -1708,8 +1739,7 @@ namesMoved:
     lda leadingName
     cmp #creditNames.size()
     bne leadingNameVisible
-    lda #ENDING_FRAMES
-    sta endingFramesLeft
+    jmp startEnding
 leadingNameVisible:
     rts
 
@@ -2058,15 +2088,78 @@ cornerLogoColors:       :CornerLogoColors()
 .assert "Arrangements must fit one byte index", CORNER_LOGO_STEPS * CORNER_COUNT <= 256, true
 
 *=* "Ending"
-countEndingFrame:
-    dec endingFramesLeft
-    beq endDemo
-    lda endingFramesLeft
-    cmp #SILENT_FRAMES_BEFORE_RESET
-    beq stopMusic
+startEnding:
+    inc endingStarted
+    ldy #CREDITS_CAPTION_ROW
+    jsr pointAtRow
+    lda #BACKGROUND_COLOR
+    sta cellColor
+    ldy #creditsColumn(CREDITS_CAPTION) + CREDITS_CAPTION.size() - 1
+eraseCaptionCell:
+    lda #SPACE_CHAR
+    jsr drawCell
+    dey
+    cpy #creditsColumn(CREDITS_CAPTION)
+    bcs eraseCaptionCell
     rts
-endDemo:
+
+countEndingFrame:
+    lda framesBeforeMusicStops
+    beq endingIdle
+    dec framesBeforeMusicStops
+    beq stopMusic
+endingIdle:
+    rts
+
+stopLogoAtCenterLine:
+    lda endingStarted
+    beq endingIdle
+    lda logoLineHigh
+    bne endingIdle
+    lda logoLine
+    cmp #LOGO_CENTERED_LINE
+    bcc endingIdle
+    cmp #LOGO_CENTERED_LINE + LOGO_FALL_LINES_PER_FRAME
+    bcs endingIdle
+    lda #LOGO_CENTERED_LINE
+    sta logoLine
+    inc logoCentering
+    rts
+
+moveLogoToCenter:
+    lda logoLeft
+    cmp #LOGO_CENTERED_LEFT
+    beq displayCenteredLogo
+    clc
+    adc #LOGO_CENTERING_PIXELS_PER_FRAME
+    sta logoLeft
+    rts
+displayCenteredLogo:
+    lda centeredLogoFramesLeft
+    cmp #CENTERED_LOGO_FRAMES
+    bne farewellWritten
+    jsr writeFarewell
+farewellWritten:
+    dec centeredLogoFramesLeft
+    bne endingIdle
     jmp resetComputer
+
+writeFarewell:
+    lda #FAREWELL_COLOR
+    sta cellColor
+    .for (var line = 0; line < farewellLines.size(); line++) {
+        ldy #FAREWELL_FIRST_ROW + line * FAREWELL_ROW_STEP
+        jsr pointAtRow
+        ldx #farewellLines.get(line).size() - 1
+        ldy #floor((SCREEN_COLUMNS - farewellLines.get(line).size()) / 2) + farewellLines.get(line).size() - 1
+    writeFarewellCell:
+        lda farewellText + line * farewellLines.get(0).size(),x
+        jsr drawCell
+        dey
+        dex
+        bpl writeFarewellCell
+    }
+    rts
 
 stopMusic:
     lda #1
@@ -2086,7 +2179,65 @@ playTune:
 tuneSkipped:
     rts
 
-endingFramesLeft:       .byte 0
+farewellText:
+    .for (var line = 0; line < farewellLines.size(); line++) {
+        .text farewellLines.get(line)
+    }
+endingStarted:          .byte 0
+framesBeforeMusicStops: .byte FRAMES_BEFORE_MUSIC_STOPS
+logoCentering:          .byte 0
+centeredLogoFramesLeft: .byte CENTERED_LOGO_FRAMES
 musicStopped:           .byte 0
-.assert "Ending must fit one byte counter", ENDING_FRAMES < 256, true
+.assert "Farewell must have two lines", farewellLines.size(), 2
+.assert "Falling logo must be left of the center", LOGO_FIRST_LEFT < LOGO_CENTERED_LEFT, true
+.assert "Logo must reach the center exactly", mod(LOGO_CENTERED_LEFT - LOGO_FIRST_LEFT, LOGO_CENTERING_PIXELS_PER_FRAME), 0
 .assert "Ending must end below the picture bank data", * <= PICTURE_SCREEN, true
+
+*=* "Opening caption"
+blinkOpeningCaption:
+    lda openingCaptionChangesLeft
+    beq openingCaptionIdle
+    lda clearingRow
+    cmp #ROWS_WIPED_BEFORE_CAPTION
+    bcc openingCaptionIdle
+    dec framesToNextCaptionChange
+    bne openingCaptionIdle
+    ldy #OPENING_CAPTION_ROW
+    jsr pointAtRow
+    ldy #OPENING_CAPTION_COLUMN + OPENING_CAPTION.size() - 1
+    ldx #OPENING_CAPTION.size() - 1
+    dec openingCaptionChangesLeft
+    lda openingCaptionChangesLeft
+    lsr
+    bcc hideOpeningCaption
+    lda #OPENING_CAPTION_VISIBLE_FRAMES
+    sta framesToNextCaptionChange
+    lda #OPENING_CAPTION_COLOR
+    sta cellColor
+showCaptionCell:
+    lda openingCaptionText,x
+    jsr drawCell
+    dey
+    dex
+    bpl showCaptionCell
+openingCaptionIdle:
+    rts
+hideOpeningCaption:
+    lda #OPENING_CAPTION_HIDDEN_FRAMES
+    sta framesToNextCaptionChange
+    lda #BACKGROUND_COLOR
+    sta cellColor
+hideCaptionCell:
+    lda #SPACE_CHAR
+    jsr drawCell
+    dey
+    dex
+    bpl hideCaptionCell
+    rts
+
+openingCaptionChangesLeft: .byte OPENING_CAPTION_BLINKS * 2
+framesToNextCaptionChange: .byte 1
+openingCaptionText:     .text OPENING_CAPTION
+.assert "Opening caption must be gone before the tree starts", OPENING_CAPTION_BLINKS * (OPENING_CAPTION_VISIBLE_FRAMES + OPENING_CAPTION_HIDDEN_FRAMES) < (SCREEN_ROWS - ROWS_WIPED_BEFORE_CAPTION) * fadeColorList.size() * FRAMES_PER_FADE_STEP, true
+.assert "Opening caption must be on a wiped row", OPENING_CAPTION_ROW < ROWS_WIPED_BEFORE_CAPTION, true
+.assert "Opening caption must end below the picture bank data", * <= PICTURE_SCREEN, true
