@@ -174,6 +174,8 @@
 .const FRAMES_PER_BLINK_STEP = FRAMES_PER_SECOND / 5
 .var trunkBlinkColorList = List().add(YELLOW, BROWN, ORANGE, BROWN, ORANGE, BROWN).lock()
 .const BRANCH_BLINKS = 3
+.const FRAMES_PER_BRANCH_LINE = 4
+.const FRAMES_PER_BRANCH_SWAP = BRANCH_LINES_PER_COLOR * FRAMES_PER_BRANCH_LINE + FRAMES_PER_BLINK_STEP
 .const TREE_BLINK_STEPS = trunkBlinkColorList.size() + BRANCH_BLINKS * 2
 .const BRANCH_COLOR_SWAP = GREEN ^ LIGHT_GREEN
 .const HEADER_BLINKS = 2
@@ -1422,19 +1424,30 @@ swapBranchColors:
     lda branchColorSwap
     eor #BRANCH_COLOR_SWAP
     sta branchColorSwap
+    lda #FRAMES_PER_BRANCH_SWAP
+    sta framesToNextTreeBlink
     lda #0
     sta branchLineToRecolor
+    lda #1
+    sta framesToNextBranchLine
     rts
 
 recolorBranches:
     lda branchLineToRecolor
-    cmp #branchWidthList.size()
+    cmp #BRANCH_LINES_PER_COLOR
     beq treeBlinkIdle
-    .for (var line = 0; line < BRANCH_LINES_PER_COLOR; line++) {
-        ldx branchLineToRecolor
-        inc branchLineToRecolor
+    dec framesToNextBranchLine
+    bne treeBlinkIdle
+    lda #FRAMES_PER_BRANCH_LINE
+    sta framesToNextBranchLine
+    .for (var block = 0; block < branchWidthList.size() / BRANCH_LINES_PER_COLOR; block++) {
+        lda branchLineToRecolor
+        clc
+        adc #block * BRANCH_LINES_PER_COLOR
+        tax
         jsr drawBranchLine
     }
+    inc branchLineToRecolor
     rts
 
 blinkGreeting:
@@ -1502,7 +1515,8 @@ trunkColor:             .byte TRUNK_COLOR
 branchColorSwap:        .byte 0
 treeBlinkStep:          .byte 0
 framesToNextTreeBlink:  .byte FRAMES_PER_BLINK_STEP
-branchLineToRecolor:    .byte branchWidthList.size()
+branchLineToRecolor:    .byte BRANCH_LINES_PER_COLOR
+framesToNextBranchLine: .byte 1
 trunkBlinkColors:       .fill trunkBlinkColorList.size(), trunkBlinkColorList.get(i)
 greetingBlinkStep:      .byte 0
 framesToNextGreetingBlink: .byte FRAMES_PER_BLINK_STEP
@@ -1511,9 +1525,8 @@ letterToRecolor:        .byte GREETING_LETTERS
 headerBlinkColors:      .fill HEADER_BLINK_STEPS, mod(i, 2) == 0 ? BACKGROUND_COLOR : WISHES_COLOR
 .assert "Branches must be recolored in whole blocks", mod(branchWidthList.size(), BRANCH_LINES_PER_COLOR), 0
 .assert "Letters must be recolored in whole groups", mod(GREETING_LETTERS, LETTERS_RECOLORED_PER_FRAME), 0
-.assert "Branches must be recolored within one blink step", branchWidthList.size() / BRANCH_LINES_PER_COLOR < FRAMES_PER_BLINK_STEP, true
 .assert "Letters must be recolored within one blink step", GREETING_LETTERS / LETTERS_RECOLORED_PER_FRAME < FRAMES_PER_BLINK_STEP, true
-.assert "Tree must stop blinking before it is wiped", (TREE_BLINK_STEPS + 1) * FRAMES_PER_BLINK_STEP < TREE_DISPLAY_FRAMES, true
+.assert "Tree must stop blinking before it is wiped", (trunkBlinkColorList.size() + 1) * FRAMES_PER_BLINK_STEP + BRANCH_BLINKS * 2 * FRAMES_PER_BRANCH_SWAP < TREE_DISPLAY_FRAMES, true
 .assert "Greeting must stop blinking before it is wiped", (GREETING_BLINK_STEPS + 1) * FRAMES_PER_BLINK_STEP < FULL_GREETING_FRAMES, true
 
 *=* "Credits and music fade"
