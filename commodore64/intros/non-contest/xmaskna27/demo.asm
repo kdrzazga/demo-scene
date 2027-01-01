@@ -171,6 +171,16 @@
 .const BRANCH_LINES_PER_COLOR = 5
 .var branchColorList = List().add(GREEN, LIGHT_GREEN).lock()
 .const TRUNK_COLOR = BROWN
+.const FRAMES_PER_BLINK_STEP = FRAMES_PER_SECOND / 5
+.var trunkBlinkColorList = List().add(YELLOW, BROWN, ORANGE, BROWN, ORANGE, BROWN).lock()
+.const BRANCH_BLINKS = 3
+.const TREE_BLINK_STEPS = trunkBlinkColorList.size() + BRANCH_BLINKS * 2
+.const BRANCH_COLOR_SWAP = GREEN ^ LIGHT_GREEN
+.const HEADER_BLINKS = 2
+.const HEADER_BLINK_STEPS = HEADER_BLINKS * 2
+.const LETTERS_BLINKS = 1
+.const GREETING_BLINK_STEPS = HEADER_BLINK_STEPS + LETTERS_BLINKS * 2
+.const LETTERS_RECOLORED_PER_FRAME = 2
 .const TREE_TOP = 1
 .const TRUNK_TOP = TREE_TOP + 1
 .const TRUNK_LINES = 22
@@ -601,14 +611,14 @@ paintAsterisk:
     bne showRememberedCell
 paintVisibleAsterisk:
     lda (rememberedColorPointer),y
-    cmp #TRUNK_COLOR
+    cmp trunkColor
     bne paintPlainAsterisk
     lda trunkLinesLeft
     cmp #TRUNK_LINES
     beq paintPlainAsterisk
     lda #INVERTED_ASTERISK_CHAR
     sta (screenPointer),y
-    lda #TRUNK_COLOR
+    lda trunkColor
     sta (colorPointer),y
     rts
 paintPlainAsterisk:
@@ -781,6 +791,7 @@ drawTree:
     stx trunkLinesLeft
     lda #TRUNK_COLOR
     sta cellColor
+drawTrunkLine:
     txa
     clc
     adc #TRUNK_TOP
@@ -797,7 +808,9 @@ drawBranches:
     cpx #branchWidthList.size()
     beq treeIdle
     inc branchLinesDrawn
+drawBranchLine:
     lda branchColors,x
+    eor branchColorSwap
     sta cellColor
     txa
     clc
@@ -863,7 +876,7 @@ countTreeFrame:
     dec treeFramesLeft
     lda treeFramesLeft
     ora treeFramesLeft + 1
-    bne greetingIdle
+    bne treeStanding
     sta clearingRow
     lda #fadeColorList.size() - 1
     sta fadeStep
@@ -873,6 +886,8 @@ countTreeFrame:
     sta framesToNextFadeStep
 greetingIdle:
     rts
+treeStanding:
+    jmp blinkTree
 greetingWritten:
     jmp typeWishes
 treeWiped:
@@ -897,6 +912,7 @@ treeWiped:
 writeLetter:
     lda greeting.greetingColors,x
     sta cellColor
+drawLetter:
     lda greeting.greetingMapsLow,x
     sta letterMap
     lda greeting.greetingMapsHigh,x
@@ -1080,12 +1096,14 @@ greetingDisplayed:
     lda greetingFramesLeft
     beq startSnowCaption
     dec greetingFramesLeft
-    bne snowCaptionStarted
+    bne greetingStanding
     lda #0
     sta clearingRow
     lda #1
     sta framesToNextFadeStep
     rts
+greetingStanding:
+    jmp blinkGreeting
 startSnowCaption:
     lda snowCaptionRunning
     bne fillFromTop
@@ -1376,6 +1394,127 @@ circleLines:            .fill CIRCLE_STEPS, CIRCLE_CENTER_LINE - round(CIRCLE_RA
 .assert "Logo must reach the wipe position from the turning point", mod(LOGO_LAST_LEFT - WIPE_START_LEFT_AT_TOP, LOGO_PIXELS_PER_FRAME) + mod(WIPE_START_LEFT_AT_BOTTOM - LOGO_FIRST_LEFT, LOGO_PIXELS_PER_FRAME), 0
 .assert "Wipe must start after the turning points", WIPE_START_LEFT_AT_TOP < LOGO_LAST_LEFT && WIPE_START_LEFT_AT_BOTTOM > LOGO_FIRST_LEFT, true
 .assert "Circles must stay below line 256", CIRCLE_CENTER_LINE + CIRCLE_RADIUS_Y < 256, true
+
+*=* "Tree and greeting blinks"
+blinkTree:
+    jsr recolorBranches
+    ldx treeBlinkStep
+    cpx #TREE_BLINK_STEPS
+    beq treeBlinkIdle
+    dec framesToNextTreeBlink
+    bne treeBlinkIdle
+    lda #FRAMES_PER_BLINK_STEP
+    sta framesToNextTreeBlink
+    inc treeBlinkStep
+    cpx #trunkBlinkColorList.size()
+    bcs swapBranchColors
+    lda trunkBlinkColors,x
+    sta trunkColor
+    sta cellColor
+    ldx #TRUNK_LINES - 1
+recolorTrunkLine:
+    jsr drawTrunkLine
+    dex
+    bpl recolorTrunkLine
+treeBlinkIdle:
+    rts
+swapBranchColors:
+    lda branchColorSwap
+    eor #BRANCH_COLOR_SWAP
+    sta branchColorSwap
+    lda #0
+    sta branchLineToRecolor
+    rts
+
+recolorBranches:
+    lda branchLineToRecolor
+    cmp #branchWidthList.size()
+    beq treeBlinkIdle
+    .for (var line = 0; line < BRANCH_LINES_PER_COLOR; line++) {
+        ldx branchLineToRecolor
+        inc branchLineToRecolor
+        jsr drawBranchLine
+    }
+    rts
+
+blinkGreeting:
+    jsr recolorLetters
+    ldx greetingBlinkStep
+    cpx #GREETING_BLINK_STEPS
+    beq greetingBlinkIdle
+    dec framesToNextGreetingBlink
+    bne greetingBlinkIdle
+    lda #FRAMES_PER_BLINK_STEP
+    sta framesToNextGreetingBlink
+    inc greetingBlinkStep
+    cpx #HEADER_BLINK_STEPS
+    bcs toggleLetters
+    lda headerBlinkColors,x
+    sta cellColor
+    .for (var line = 0; line < wishesLines.size(); line++) {
+        ldy #WISHES_FIRST_ROW + line * WISHES_ROW_STEP
+        jsr recolorTextRow
+    }
+greetingBlinkIdle:
+    rts
+toggleLetters:
+    lda lettersHidden
+    eor #1
+    sta lettersHidden
+    lda #0
+    sta letterToRecolor
+    rts
+
+recolorTextRow:
+    jsr pointAtRow
+    ldy #SCREEN_COLUMNS - 1
+recolorTextCell:
+    lda (rememberedScreenPointer),y
+    cmp #SPACE_CHAR
+    beq textCellRecolored
+    jsr drawCell
+textCellRecolored:
+    dey
+    bpl recolorTextCell
+    rts
+
+recolorLetters:
+    lda letterToRecolor
+    cmp #GREETING_LETTERS
+    beq greetingBlinkIdle
+    .for (var letter = 0; letter < LETTERS_RECOLORED_PER_FRAME; letter++) {
+        ldx letterToRecolor
+        inc letterToRecolor
+        jsr recolorLetter
+    }
+    rts
+
+recolorLetter:
+    lda greeting.greetingColors,x
+    ldy lettersHidden
+    beq letterColorChosen
+    lda #BACKGROUND_COLOR
+letterColorChosen:
+    sta cellColor
+    jmp drawLetter
+
+trunkColor:             .byte TRUNK_COLOR
+branchColorSwap:        .byte 0
+treeBlinkStep:          .byte 0
+framesToNextTreeBlink:  .byte FRAMES_PER_BLINK_STEP
+branchLineToRecolor:    .byte branchWidthList.size()
+trunkBlinkColors:       .fill trunkBlinkColorList.size(), trunkBlinkColorList.get(i)
+greetingBlinkStep:      .byte 0
+framesToNextGreetingBlink: .byte FRAMES_PER_BLINK_STEP
+lettersHidden:          .byte 0
+letterToRecolor:        .byte GREETING_LETTERS
+headerBlinkColors:      .fill HEADER_BLINK_STEPS, mod(i, 2) == 0 ? BACKGROUND_COLOR : WISHES_COLOR
+.assert "Branches must be recolored in whole blocks", mod(branchWidthList.size(), BRANCH_LINES_PER_COLOR), 0
+.assert "Letters must be recolored in whole groups", mod(GREETING_LETTERS, LETTERS_RECOLORED_PER_FRAME), 0
+.assert "Branches must be recolored within one blink step", branchWidthList.size() / BRANCH_LINES_PER_COLOR < FRAMES_PER_BLINK_STEP, true
+.assert "Letters must be recolored within one blink step", GREETING_LETTERS / LETTERS_RECOLORED_PER_FRAME < FRAMES_PER_BLINK_STEP, true
+.assert "Tree must stop blinking before it is wiped", (TREE_BLINK_STEPS + 1) * FRAMES_PER_BLINK_STEP < TREE_DISPLAY_FRAMES, true
+.assert "Greeting must stop blinking before it is wiped", (GREETING_BLINK_STEPS + 1) * FRAMES_PER_BLINK_STEP < FULL_GREETING_FRAMES, true
 
 *=* "Credits and music fade"
 showCredits:
