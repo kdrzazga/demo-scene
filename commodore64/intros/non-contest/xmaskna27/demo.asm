@@ -3,6 +3,7 @@
 #import "snow_caption.asm"
 #import "credits.asm"
 #import "snowman.asm"
+#import "corner_logos.asm"
 
 .var music = LoadSid("Xmas_87.sid")
 
@@ -169,11 +170,20 @@
 .var musicVolumePercents = List().add(100, 80, 60, 40).lock()
 .const FRAMES_TO_SECOND_FADE = 1 * FRAMES_PER_SECOND
 .const FRAMES_TO_THIRD_FADE = 3 * FRAMES_PER_SECOND
+.const FRAMES_BEFORE_MUSIC_STOPS = 1 * FRAMES_PER_SECOND
+.const SILENT_FRAMES_BEFORE_RESET = 1 * FRAMES_PER_SECOND
+.const ENDING_FRAMES = FRAMES_BEFORE_MUSIC_STOPS + SILENT_FRAMES_BEFORE_RESET
 .const FRAMES_BEFORE_TOP_FILL = 5 * FRAMES_PER_SECOND
 .const TOP_FILL_MILLISECONDS = 130
 .const TOP_FILL_FRAMES = TOP_FILL_MILLISECONDS * FRAMES_PER_SECOND / 1000
 .const SHORT_TOP_FILL_FRAMES = floor(TOP_FILL_FRAMES)
 .const LONG_TOP_FILL_FRAMES = ceil(TOP_FILL_FRAMES)
+.const FRAMES_BEFORE_CORNER_LOGOS = 5 * FRAMES_PER_SECOND
+.const SINGLE_LOGOS_FRAMES = 3 * FRAMES_PER_SECOND
+.const CORNER_LOGOS_PAUSE_FRAMES = 1 * FRAMES_PER_SECOND
+.const FRAMES_PER_SHUFFLE = FRAMES_PER_SECOND / 2
+.const FIRST_SHUFFLE_STEP = SINGLE_LOGO_STEPS + 1
+.const CORNER_LOGO_STEPS = FIRST_SHUFFLE_STEP + shuffledLogos.size()
 .const FULL_GREETING_FRAMES = 4 * FRAMES_PER_SECOND
 .const WISHES_COLOR = BLACK
 .const WISHES_FIRST_ROW = 1
@@ -295,6 +305,7 @@ start:
     lda #CHARACTER_ROM_VISIBLE
     sta PROCESSOR_PORT
     jsr unpackCharset
+    jsr unpackLogoChars
     lda #RAM_UNDER_BASIC
     sta PROCESSOR_PORT
     jsr startMusic
@@ -422,6 +433,7 @@ openBorders:
     jsr showGreeting
     jsr showCredits
     jsr showSnowman
+    jsr showCornerLogos
     jmp IRQ_EXIT
 
 showLogo:
@@ -439,7 +451,7 @@ showLogo:
 playMusic:
     jsr waitForNextBorderOpening
     asl INTERRUPT_STATUS
-    jsr music.play
+    jsr playTune
     jmp countMusicFrame
 
 updateFrame:
@@ -1239,12 +1251,7 @@ countLowByte:
 
 resetComputer:
     sei
-    lda #0
-    ldx #SID_REGISTER_COUNT - 1
-silenceSid:
-    sta SID,x
-    dex
-    bpl silenceSid
+    jsr stopMusic
     lda #ALL_ROMS_AND_IO
     sta PROCESSOR_PORT
     jmp (RESET_VECTOR)
@@ -1633,6 +1640,10 @@ namesWait:
     rts
 
 scrollNames:
+    lda endingFramesLeft
+    beq namesStillScroll
+    jmp countEndingFrame
+namesStillScroll:
     lda namesMoveThisFrame
     eor #1
     sta namesMoveThisFrame
@@ -1697,7 +1708,8 @@ namesMoved:
     lda leadingName
     cmp #creditNames.size()
     bne leadingNameVisible
-    jmp resetComputer
+    lda #ENDING_FRAMES
+    sta endingFramesLeft
 leadingNameVisible:
     rts
 
@@ -1947,3 +1959,134 @@ snowmanScreen:          :SnowmanScreen()
 snowmanColors:          :SnowmanColors()
 .assert "Program must end below the picture bank data", * <= PICTURE_SCREEN, true
 .assert "Picture sprites must end above the snowman", PICTURE_LOGO_SPRITES + KNA_SPRITE_COUNT * 64 <= SNOWMAN_BITMAP, true
+
+*=* "Corner logos"
+unpackLogoChars:
+    ldx #7
+unpackLogoCharLine:
+    .for (var index = 0; index < logoCharList.size(); index++) {
+        lda CHARACTER_ROM + logoCharList.get(index) * 8,x
+        sta GREETING_CHARSET + (LOGO_CHARS_START + index) * 8,x
+    }
+    dex
+    bpl unpackLogoCharLine
+    rts
+
+showCornerLogos:
+    lda snowCaptionRunning
+    beq cornerLogosIdle
+    lda snowStopped
+    bne cornerLogosIdle
+    ldx cornerToDraw
+    cpx #CORNER_COUNT
+    bne drawCorner
+    lda starsLeft
+    beq cornerLogosIdle
+    dec framesToNextLogoStep
+    bne cornerLogosIdle
+    ldx logoStep
+    lda logoStepFrames,x
+    sta framesToNextLogoStep
+    txa
+    asl
+    asl
+    sta arrangementStart
+    lda #0
+    sta cornerToDraw
+    inx
+    cpx #CORNER_LOGO_STEPS
+    bne logoStepChosen
+    ldx #FIRST_SHUFFLE_STEP
+logoStepChosen:
+    stx logoStep
+cornerLogosIdle:
+    rts
+
+drawCorner:
+    inc cornerToDraw
+    lda cornerRows,x
+    sta cornerRow
+    lda cornerColumns,x
+    sta cornerColumn
+    txa
+    clc
+    adc arrangementStart
+    tax
+    ldy logoArrangements,x
+    ldx logoStarts,y
+    lda #CORNER_LOGO_ROWS
+    sta cornerRowsLeft
+drawCornerRow:
+    ldy cornerRow
+    jsr pointAtRow
+    ldy cornerColumn
+    lda #CORNER_LOGO_COLUMNS
+    sta cornerCellsLeft
+drawCornerCell:
+    lda cornerLogoColors,x
+    sta cellColor
+    lda cornerLogoChars,x
+    jsr drawCell
+    inx
+    iny
+    dec cornerCellsLeft
+    bne drawCornerCell
+    inc cornerRow
+    dec cornerRowsLeft
+    bne drawCornerRow
+    rts
+
+framesToNextLogoStep:   .byte FRAMES_BEFORE_CORNER_LOGOS
+logoStep:               .byte 0
+arrangementStart:       .byte 0
+cornerToDraw:           .byte CORNER_COUNT
+cornerRow:              .byte 0
+cornerColumn:           .byte 0
+cornerRowsLeft:         .byte 0
+cornerCellsLeft:        .byte 0
+cornerRows:             .fill CORNER_COUNT, cornerRowList.get(i)
+cornerColumns:          .fill CORNER_COUNT, cornerColumnList.get(i)
+logoStarts:             .fill cornerLogoCodes.size(), i * CORNER_LOGO_CELLS
+logoStepFrames:
+    .fill SINGLE_LOGO_STEPS, floor((i + 1) * SINGLE_LOGOS_FRAMES / SINGLE_LOGO_STEPS) - floor(i * SINGLE_LOGOS_FRAMES / SINGLE_LOGO_STEPS)
+    .byte CORNER_LOGOS_PAUSE_FRAMES
+    .fill shuffledLogos.size(), FRAMES_PER_SHUFFLE
+logoArrangements:       :CornerLogoArrangements()
+cornerLogoChars:        :CornerLogoChars()
+cornerLogoColors:       :CornerLogoColors()
+.assert "Corner logos must end below the picture bank data", * <= PICTURE_SCREEN, true
+.assert "Arrangements must fit one byte index", CORNER_LOGO_STEPS * CORNER_COUNT <= 256, true
+
+*=* "Ending"
+countEndingFrame:
+    dec endingFramesLeft
+    beq endDemo
+    lda endingFramesLeft
+    cmp #SILENT_FRAMES_BEFORE_RESET
+    beq stopMusic
+    rts
+endDemo:
+    jmp resetComputer
+
+stopMusic:
+    lda #1
+    sta musicStopped
+    lda #0
+    ldx #SID_REGISTER_COUNT - 1
+silenceSid:
+    sta SID,x
+    dex
+    bpl silenceSid
+    rts
+
+playTune:
+    lda musicStopped
+    bne tuneSkipped
+    jmp music.play
+tuneSkipped:
+    rts
+
+endingFramesLeft:       .byte 0
+musicStopped:           .byte 0
+.assert "Ending must fit one byte counter", ENDING_FRAMES < 256, true
+.assert "Ending must end below the picture bank data", * <= PICTURE_SCREEN, true
