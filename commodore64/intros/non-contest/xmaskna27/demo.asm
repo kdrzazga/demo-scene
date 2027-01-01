@@ -2,6 +2,7 @@
 #import "greeting_data.asm"
 #import "snow_caption.asm"
 #import "credits.asm"
+#import "snowman.asm"
 
 .var music = LoadSid("Xmas_87.sid")
 
@@ -33,6 +34,14 @@
 .const SCREEN_CONTROL = $d011
 .const RASTER = $d012
 .const MEMORY_SETUP = $d018
+.const HORIZONTAL_CONTROL = $d016
+.const VIDEO_BANK = $dd00
+.const VIDEO_BANK_BITS = $03
+.const TEXT_VIDEO_BANK = $03
+.const PICTURE_VIDEO_BANK = $02
+.const SINGLE_COLOR_40_COLUMNS = $c8
+.const MULTICOLOR_40_COLUMNS = $d8
+.const BITMAP_MODE = $20
 .const INTERRUPT_STATUS = $d019
 .const INTERRUPT_ENABLE = $d01a
 .const RASTER_INTERRUPT_ON = $01
@@ -79,6 +88,15 @@
 .const REMEMBERED_SCREEN = $2000
 .const REMEMBERED_COLORS = $2400
 .const ASTERISKS_IN_CELL = $2800
+
+.const PICTURE_BANK_START = $4000
+.const PICTURE_BITMAP = $6000
+.const PICTURE_SCREEN = $6000
+.const PICTURE_LOGO_SPRITES = $6400
+.const PICTURE_SPRITE_POINTERS = PICTURE_SCREEN + $03f8
+.const PICTURE_BORDER_PATTERN = $7fff
+.const PICTURE_MEMORY_SETUP = (PICTURE_SCREEN - PICTURE_BANK_START) / $0400 * 16 + (PICTURE_BITMAP - PICTURE_BANK_START) / $0400
+.const SNOWMAN_BITMAP = PICTURE_BITMAP + (SNOWMAN_TOP * SCREEN_COLUMNS + SNOWMAN_LEFT) * 8
 
 .const LOGO_WIDTH = KNA_SPRITE_COLUMNS * SPRITE_WIDTH
 .const LOGO_TOP = 20
@@ -266,6 +284,7 @@ BasicUpstart2(start)
 *=$0810 "Code"
 start:
     jsr unpackMusic
+    jsr unpackSnowman
     jsr rememberScreen
     lda CIA1_TIMER
     sta randomValue
@@ -390,6 +409,7 @@ waitForNextFrameTop:
 
 openBorders:
     lda #TEXT_MODE_24_ROWS | RASTER_COMPARE_ABOVE_255
+    ora pictureMode
     sta SCREEN_CONTROL
     lda spritesFromBorderOpening
     sta SPRITES_ENABLED
@@ -401,11 +421,14 @@ openBorders:
     jsr drawTree
     jsr showGreeting
     jsr showCredits
+    jsr showSnowman
     jmp IRQ_EXIT
 
 showLogo:
     lda #TEXT_MODE_25_ROWS
+    ora pictureMode
     sta SCREEN_CONTROL
+    jsr selectVideoBank
     jsr placeLogo
     lda spritesFromFrameTop
     sta SPRITES_ENABLED
@@ -893,6 +916,8 @@ treeStanding:
 greetingWritten:
     jmp typeWishes
 treeWiped:
+    lda finalePhase
+    bne greetingIdle
     lda clearingRow
     cmp #SCREEN_ROWS
     bne greetingIdle
@@ -1811,3 +1836,114 @@ creditsFont:
 .label glyphPixels = GREETING_CHARSET + GLYPH_FIRST_CHAR * 8
 .assert "Glyphs must be prepared before the circles end", glyphList.size() < CIRCLE_STEPS, true
 .assert "Glyph pages must be aligned", mod(glyphPixels, 256), 0
+
+*=* "Snowman"
+unpackSnowman:
+    ldx #0
+preparePicturePage:
+    lda #BACKGROUND_COLOR * 16 + BACKGROUND_COLOR
+    .for (var page = 0; page < 4; page++) {
+        sta PICTURE_SCREEN + page * 256,x
+    }
+    .for (var page = 0; page < KNA_SPRITE_COUNT * 64 / 256; page++) {
+        lda LOGO_SPRITES + page * 256,x
+        sta PICTURE_LOGO_SPRITES + page * 256,x
+    }
+    inx
+    bne preparePicturePage
+    stx PICTURE_BORDER_PATTERN
+    ldx #KNA_SPRITE_COUNT - 1
+setPictureSpritePointer:
+    txa
+    clc
+    adc #(PICTURE_LOGO_SPRITES - PICTURE_BANK_START) / 64
+    sta PICTURE_SPRITE_POINTERS,x
+    dex
+    bpl setPictureSpritePointer
+    ldx #SNOWMAN_ROW_BYTES - 1
+copySnowmanBitmap:
+    .for (var row = 0; row < SNOWMAN_ROWS; row++) {
+        lda snowmanBitmap + row * SNOWMAN_ROW_BYTES,x
+        sta SNOWMAN_BITMAP + row * SCREEN_COLUMNS * 8,x
+    }
+    dex
+    bmi snowmanBitmapCopied
+    jmp copySnowmanBitmap
+snowmanBitmapCopied:
+    ldx #SNOWMAN_COLUMNS - 1
+copySnowmanScreen:
+    .for (var row = 0; row < SNOWMAN_ROWS; row++) {
+        lda snowmanScreen + row * SNOWMAN_COLUMNS,x
+        sta PICTURE_SCREEN + (SNOWMAN_TOP + row) * SCREEN_COLUMNS + SNOWMAN_LEFT,x
+    }
+    dex
+    bpl copySnowmanScreen
+    rts
+
+showSnowman:
+    lda finalePhase
+    cmp #FINALE_CIRCLES
+    beq blinkSnowman
+    lda #0
+    sta pictureMode
+snowmanIdle:
+    rts
+blinkSnowman:
+    ldx snowmanBlinkStep
+    cpx #SNOWMAN_BLINK_STEPS
+    beq snowmanIdle
+    dec framesToNextSnowmanBlink
+    bne snowmanIdle
+    lda #FRAMES_PER_BLINK_STEP
+    sta framesToNextSnowmanBlink
+    inc snowmanBlinkStep
+    cpx #0
+    bne toggleSnowman
+    jsr colorSnowman
+toggleSnowman:
+    lda pictureMode
+    eor #BITMAP_MODE
+    sta pictureMode
+    rts
+
+colorSnowman:
+    ldx #SNOWMAN_COLUMNS - 1
+copySnowmanColors:
+    .for (var row = 0; row < SNOWMAN_ROWS; row++) {
+        lda snowmanColors + row * SNOWMAN_COLUMNS,x
+        sta COLOR_RAM + (SNOWMAN_TOP + row) * SCREEN_COLUMNS + SNOWMAN_LEFT,x
+    }
+    dex
+    bpl copySnowmanColors
+    rts
+
+selectVideoBank:
+    lda finalePhase
+    beq videoBankSelected
+    ldx #0
+    lda pictureMode
+    beq pictureModeChosen
+    inx
+pictureModeChosen:
+    lda VIDEO_BANK
+    and #$ff - VIDEO_BANK_BITS
+    ora videoBanks,x
+    sta VIDEO_BANK
+    lda memorySetups,x
+    sta MEMORY_SETUP
+    lda horizontalControls,x
+    sta HORIZONTAL_CONTROL
+videoBankSelected:
+    rts
+
+pictureMode:            .byte 0
+snowmanBlinkStep:       .byte 0
+framesToNextSnowmanBlink: .byte FRAMES_PER_BLINK_STEP
+videoBanks:             .byte TEXT_VIDEO_BANK, PICTURE_VIDEO_BANK
+memorySetups:           .byte SCREEN_0400_CHARSET_3000, PICTURE_MEMORY_SETUP
+horizontalControls:     .byte SINGLE_COLOR_40_COLUMNS, MULTICOLOR_40_COLUMNS
+snowmanBitmap:          :SnowmanBitmap()
+snowmanScreen:          :SnowmanScreen()
+snowmanColors:          :SnowmanColors()
+.assert "Program must end below the picture bank data", * <= PICTURE_SCREEN, true
+.assert "Picture sprites must end above the snowman", PICTURE_LOGO_SPRITES + KNA_SPRITE_COUNT * 64 <= SNOWMAN_BITMAP, true
