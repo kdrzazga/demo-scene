@@ -8,6 +8,8 @@ class PolandMap extends CityMap {
             startCities: { 'van-helsing': 'krakow', 'zdenek': 'lublin', 'zagloba': 'warsaw' },
             startDistance: 2,
             lureRange: { nearest: 3, farthest: 4 },
+            garlicNeighbours: 0,
+            victimsWithoutGarlic: 1,
             seaNames: [
                 { text: 'Baltic Sea', x: 250, y: 62, size: 19 }
             ],

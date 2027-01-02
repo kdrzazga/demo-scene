@@ -8,6 +8,8 @@ class CityMap {
         this.startCities = design.startCities;
         this.startDistance = design.startDistance;
         this.lureRange = design.lureRange;
+        this.garlicNeighbours = design.garlicNeighbours ?? null;
+        this.victimsWithoutGarlic = design.victimsWithoutGarlic ?? 0;
         this.seaNames = design.seaNames;
         this.regions = design.regions;
         this.cities = design.cities;

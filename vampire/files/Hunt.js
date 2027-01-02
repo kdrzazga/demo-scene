@@ -26,7 +26,8 @@ class Hunt {
         this.sightingTurnsOfDay = humanSide === 'hunters' ? ruleset.sightingTurnsOfDay : [];
         this.garlicDelay = ruleset.garlicDelay;
         this.garlicTurns = ruleset.garlicTurns;
-        this.garlicNeighbours = ruleset.garlicNeighbours;
+        this.garlicNeighbours = cityMap.garlicNeighbours ?? ruleset.garlicNeighbours;
+        this.victimsWithoutGarlic = cityMap.victimsWithoutGarlic;
         this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2, 'thief': 0 };
         this.thiefTurns = ruleset.thiefTurns;
         this.valuableChips = ['silver-bullet', 'crucifix', 'holy-water', 'peg'];
@@ -435,15 +436,22 @@ class Hunt {
         if (withered.length > 0) {
             this.record(`The garlic has withered in ${this.nameCities(withered)}.`);
         }
-        Object.keys(this.turnedCities)
+        this.citiesAfraidOfVampire()
             .filter(city => this.turnedCities[city] + this.garlicDelay === this.turn)
             .forEach(city => this.hangGarlicAround(city));
     }
 
+    citiesAfraidOfVampire() {
+        return Object.keys(this.turnedCities)
+            .sort((first, second) => this.turnedCities[first] - this.turnedCities[second])
+            .slice(this.victimsWithoutGarlic);
+    }
+
     hangGarlicAround(city) {
         const neighbours = this.shuffle(this.cityMap.roadNeighbours[city].filter(key => !this.hasGarlic(key)));
+        const candidates = this.garlicNeighbours > 0 ? [city, ...neighbours] : [city];
         const protectedCities = [];
-        for (const candidate of [city, ...neighbours]) {
+        for (const candidate of candidates) {
             if (protectedCities.length <= this.garlicNeighbours && this.leavesWaysOut(candidate)) {
                 this.hangGarlic(candidate);
                 protectedCities.push(candidate);

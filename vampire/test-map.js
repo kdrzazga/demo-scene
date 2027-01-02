@@ -73,6 +73,7 @@ class MapChecks {
         this.checkGarlic();
         this.checkNewMaps();
         this.checkZagloba();
+        this.checkPolishGarlic();
         this.checkShips();
         this.checkAssassin();
     }
@@ -679,6 +680,16 @@ class MapChecks {
         hunt.visits.warsaw = 1;
         this.check('no false trail misleads Zagłoba', !hunt.canPlot('false-trail', zagloba) && hunt.canPlot('false-trail', hunt.hunters[0]));
         this.check('but a corrupt mayor can jail him', hunt.canPlot('corrupt-mayor', zagloba));
+    }
+
+    checkPolishGarlic() {
+        const hunt = this.huntAt(16, 'szczecin', 'new', this.newMaps.poland);
+        hunt.turnedCities = { opole: 11, gorzow: 5 };
+        hunt.submitMoves({});
+        this.check('Poland: the 1st victim hangs no garlic', hunt.turn === 17 && hunt.garlicCities().length === 0);
+        hunt.turn = 22;
+        hunt.submitMoves({});
+        this.check('Poland: later only the city of the kill hangs garlic', hunt.turn === 23 && hunt.garlicCities().join() === 'opole');
     }
 
     checkShips() {

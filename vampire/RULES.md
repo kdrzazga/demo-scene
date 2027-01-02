@@ -400,6 +400,7 @@ Both maps work with the New and the Classic rules. Everything not mentioned here
 - Van Helsing starts in Kraków, Zdenek in Lublin and Zagłoba in Warsaw.
 - The vampire's lair must be at least **2 roads** from every hunter.
 - A false trail leads 3-4 roads away.
+- Garlic hangs only in the city where the vampire fed, not in its neighbours. The **1st victim's city hangs no garlic** at all.
 
 **Onufry Zagłoba** replaces Lord Holmwood and has the same chips.
 
