@@ -354,6 +354,7 @@ startFrameInterrupt:
     rts
 
 frameInterrupt:
+    jsr anniversary.checkShortcuts
     lda #1
     sta INTERRUPT_STATUS
     lda framesToWait
@@ -452,6 +453,7 @@ startMusic:
     rts
 
 pictureInterrupt:
+    jsr anniversary.checkShortcuts
     lda INTERRUPT_STATUS
     and #1
     beq checkMusicTimer

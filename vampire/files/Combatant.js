@@ -4,6 +4,7 @@ class Combatant {
         this.name = profile.name;
         this.maxHp = profile.maxHp;
         this.chipCopies = profile.chipCopies;
+        this.traits = profile.traits ?? {};
         this.hp = profile.maxHp;
         this.infected = false;
         this.wounds = [];

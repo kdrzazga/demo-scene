@@ -12,7 +12,8 @@ class FightMatrix {
             'knife': '1/4 1/3 2/3 1/2 2/1 0/2 0/1 2/0 0/0:leaves',
             'sword': '2/3 2/2 2/3 3/1 3/1 0/2 1/1 0/0 0/0:leaves',
             'pike': '3/2 2/2 2/3 3/1 0/2 0/2 0/1 0/0 0/0:leaves',
-            'axe': '4/4 3/4 3/4 3/2 2/1 0/2 0/1 0/0 0/0:leaves'
+            'axe': '4/4 3/4 3/4 3/2 2/1 0/2 0/1 0/0 0/0:leaves',
+            'sneak-attack': '5/2 5/1 5/2 5/1 5/1 5/1 5/1 5/0 5/0:leaves'
         };
         this.dayRows = {
             'crucifix': '2/2 2/1 3/0 1/2 1/1 2/0 1/0 1/0:blocked',
@@ -24,7 +25,8 @@ class FightMatrix {
             'knife': '2/3 1/2 2/2 1/1 2/1 1/1 2/0 1/0:leaves',
             'sword': '3/2 3/1 3/2 3/1 3/1 1/1 0/0 1/0:leaves',
             'pike': '3/1 3/1 2/2 4/1 0/2 0/1 0/0 1/0:leaves',
-            'axe': '4/3 4/2 4/3 3/1 2/1 1/1 0/0 1/0:leaves'
+            'axe': '4/3 4/2 4/3 3/1 2/1 1/1 0/0 1/0:leaves',
+            'sneak-attack': '5/2 5/1 5/2 5/1 5/1 5/1 5/0 5/0:leaves'
         };
         this.fixedVampireLoss = ruleset.fixedVampireLoss;
         this.vampireLossMultipliers = ruleset.vampireLossMultipliers;

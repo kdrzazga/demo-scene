@@ -1,6 +1,7 @@
+.const CREDITS_FONT_SIZE = 64 * 8
+.var creditsFontFile = LoadBinary("comic_sans.bin")
 .const POLISH_L = "@"
-.const POLISH_L_CHAR = 0
-.var polishLRows = List().add($60, $60, $68, $70, $60, $e0, $7e, $00).lock()
+.var polishLRows = List().add($20, $20, $28, $30, $60, $26, $38, $00).lock()
 .var creditNames = List().add(
     "KOMEK", "TOMXX", "KD", "TECT", "LEON", "VOID", "PHOWIEC", "PIANA",
     "DON RAFITO", "ARI", "RETRO CH" + POLISH_L + "OP", "ERIK", "BESZCZA", "LOUIE", "SLEEVA",

@@ -3,7 +3,6 @@
 .const CHARACTER_ROM_AND_KERNAL = $33
 .const LOWERCASE_CHARACTER_ROM = $d800
 .const BITMAP_25_ROWS_MODE = $3b
-.const DELAY_BEFORE_MATH_FRAMES = 1 * FRAMES_PER_SECOND
 .const FRAMES_PER_MATH_CHARACTER = 4
 .const FRAMES_PER_BIG_DIGIT = 10
 .const FLASHES_PER_NUMBER = 2
@@ -87,8 +86,6 @@
 }
 
 showMath:
-    ldx #DELAY_BEFORE_MATH_FRAMES
-    jsr waitFrames
     lda #BITMAP_25_ROWS_MODE
     sta SCREEN_CONTROL
     lda visibleBuffer

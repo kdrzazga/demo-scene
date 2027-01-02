@@ -1,7 +1,8 @@
 class MapChecks {
     constructor() {
         this.results = [];
-        this.cityMap = new CityMap();
+        this.cityMap = new ClassicMap();
+        this.newMaps = { poland: new PolandMap(), blackSea: new BlackSeaMap() };
     }
 
     check(description, passed) {
@@ -17,10 +18,10 @@ class MapChecks {
         }
     }
 
-    newHunt(humanSide = 'hunters', rulesetKind = 'new') {
+    newHunt(humanSide = 'hunters', rulesetKind = 'new', cityMap = this.cityMap) {
         const ruleset = new Ruleset(rulesetKind);
-        const characters = new CharacterCatalog(ruleset);
-        return new Hunt(this.cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide, ruleset);
+        const characters = new CharacterCatalog(ruleset, cityMap.hunterKeys());
+        return new Hunt(cityMap, characters.hunters.map(profile => new Combatant(profile)), new Combatant(characters.vampire), Math.random, humanSide, ruleset);
     }
 
     vampireHuntAt(turn, city) {
@@ -31,8 +32,8 @@ class MapChecks {
         return hunt;
     }
 
-    huntAt(turn, vampireCity, rulesetKind = 'new') {
-        const hunt = this.newHunt('hunters', rulesetKind);
+    huntAt(turn, vampireCity, rulesetKind = 'new', cityMap = this.cityMap) {
+        const hunt = this.newHunt('hunters', rulesetKind, cityMap);
         hunt.turn = turn;
         hunt.vampireCity = vampireCity;
         hunt.visits = { [vampireCity]: turn };
@@ -70,6 +71,11 @@ class MapChecks {
         this.checkClassicRules();
         this.checkSightings();
         this.checkGarlic();
+        this.checkNewMaps();
+        this.checkZagloba();
+        this.checkPolishGarlic();
+        this.checkShips();
+        this.checkAssassin();
     }
 
     checkSightings() {
@@ -448,8 +454,8 @@ class MapChecks {
         return kinds.slice(first, first + 3);
     }
 
-    playRandomHunt() {
-        const hunt = this.newHunt();
+    playRandomHunt(cityMap = this.cityMap, rulesetKind = 'new') {
+        const hunt = this.newHunt('hunters', rulesetKind, cityMap);
         while (hunt.phase !== 'over') {
             if (hunt.phase === 'moving') {
                 hunt.submitMoves(this.randomDestinations(hunt));
@@ -595,8 +601,8 @@ class MapChecks {
         return items[Math.floor(Math.random() * items.length)];
     }
 
-    playRandomVampire() {
-        const hunt = this.newHunt('vampire');
+    playRandomVampire(cityMap = this.cityMap, rulesetKind = 'new') {
+        const hunt = this.newHunt('vampire', rulesetKind, cityMap);
         hunt.submitLair(this.pickRandom(hunt.lairs()));
         while (hunt.phase !== 'over') {
             if (hunt.phase === 'vampire') {
@@ -616,6 +622,139 @@ class MapChecks {
         hunt.encounter.hunters.forEach(hunter => hunter.changeHp(-Math.floor(Math.random() * 5)));
         hunt.vampire.changeHp(-Math.floor(Math.random() * 7));
         hunt.finishFight(this.fakeFight(hunt, hunt.encounter.hunters.filter(hunter => hunter.isAlive() && Math.random() < 0.7)));
+    }
+
+    checkNewMaps() {
+        const { poland, blackSea } = this.newMaps;
+        this.check('Poland has 16 cities, 4 on each side of the world', poland.cities.length === 16
+            && Object.keys(poland.regions).every(region => poland.cities.filter(city => city.region === region).length === 4));
+        this.check('the Black Sea has 23 cities', blackSea.cities.length === 23 && new Set(blackSea.cities.map(city => city.key)).size === 23);
+        for (const map of [poland, blackSea]) {
+            const links = [...map.roads, ...map.railways, ...map.seaRoutes];
+            const bends = [[map.roadBends, map.roads], [map.railwayBends, map.railways], [map.seaBends, map.seaRoutes]];
+            this.check(`${map.name}: every city can be reached by road`, Object.keys(map.roadDistances(map.cities[0].key)).length === map.cities.length);
+            this.check(`${map.name}: every city has 2 to 5 roads`, Object.values(map.roadNeighbours).every(list => list.length >= 2 && list.length <= 5));
+            this.check(`${map.name}: every city belongs to a region`, map.cities.every(city => city.region in map.regions));
+            this.check(`${map.name}: no link is listed twice`, new Set(links.map(link => [...link].sort().join())).size === links.length);
+            this.check(`${map.name}: every bend belongs to a link`, bends.every(([bend, lines]) => Object.keys(bend).every(key => lines.some(line => line.join('-') === key))));
+            this.check(`${map.name}: the vampire has at least 6 lairs to choose from`, this.newHunt('vampire', 'new', map).lairs().length >= 6);
+            for (const rulesetKind of ['new', 'classic']) {
+                this.check(`${map.name}, ${rulesetKind} rules: 60 hunts finish without breaking a rule`, !this.isRejected(() => {
+                    for (let attempt = 0; attempt < 30; attempt += 1) {
+                        this.playRandomHunt(map, rulesetKind);
+                        this.playRandomVampire(map, rulesetKind);
+                    }
+                }));
+            }
+        }
+    }
+
+    zaglobaHunt(turn, vampireCity = 'szczecin') {
+        const hunt = this.huntAt(turn, vampireCity, 'new', this.newMaps.poland);
+        hunt.random = () => 0.1;
+        return { hunt, zagloba: hunt.hunters[2] };
+    }
+
+    checkZagloba() {
+        const classicRules = this.newHunt('hunters', 'classic', this.newMaps.poland);
+        let { hunt, zagloba } = this.zaglobaHunt(4);
+        this.check('Zagłoba replaces Holmwood and has twice his HP', this.keysOf(hunt.hunters) === 'van-helsing,zdenek,zagloba' && zagloba.maxHp === 40 && classicRules.hunters[2].maxHp === 24);
+        this.check('he hunts on the 1st turn of the night', hunt.activeHunters().includes(zagloba));
+        hunt.submitMoves({});
+        this.check('on the 2nd he may join a feast', hunt.turn === 5 && hunt.isFeasting(zagloba) && !hunt.movers().includes(zagloba)
+            && hunt.journal.some(entry => entry.text === 'Onufry Zagłoba joined a feast in Warsaw, and currently cannot take part in the hunt.'));
+        hunt.vampireCity = 'warsaw';
+        this.check('a feasting hunter does not stop the vampire', hunt.huntersIn('warsaw').length === 0 && hunt.vampireCanFeed());
+        hunt.vampireCity = 'szczecin';
+        hunt.submitMoves({});
+        const feastsOnThirdTurn = hunt.turn === 6 && hunt.isFeasting(zagloba);
+        hunt.submitMoves({});
+        this.check('the feast lasts until dawn', feastsOnThirdTurn && hunt.turn === 7 && !hunt.isFeasting(zagloba) && hunt.movers().includes(zagloba));
+        ({ hunt, zagloba } = this.zaglobaHunt(4));
+        hunt.random = () => 0.2;
+        hunt.submitMoves({});
+        this.check('4 nights out of 5 he stays sober', !hunt.isFeasting(zagloba));
+        ({ hunt, zagloba } = this.zaglobaHunt(8));
+        hunt.turnedCities = { gorzow: 4, poznan: 5 };
+        hunt.vampireDaySight = 99;
+        hunt.visits.warsaw = 1;
+        this.check('no false trail misleads Zagłoba', !hunt.canPlot('false-trail', zagloba) && hunt.canPlot('false-trail', hunt.hunters[0]));
+        this.check('but a corrupt mayor can jail him', hunt.canPlot('corrupt-mayor', zagloba));
+    }
+
+    checkPolishGarlic() {
+        const hunt = this.huntAt(16, 'szczecin', 'new', this.newMaps.poland);
+        hunt.turnedCities = { opole: 11, gorzow: 5 };
+        hunt.submitMoves({});
+        this.check('Poland: the 1st victim hangs no garlic', hunt.turn === 17 && hunt.garlicCities().length === 0);
+        hunt.turn = 22;
+        hunt.submitMoves({});
+        this.check('Poland: later only the city of the kill hangs garlic', hunt.turn === 23 && hunt.garlicCities().join() === 'opole');
+    }
+
+    checkShips() {
+        const map = this.newMaps.blackSea;
+        const hunt = this.huntAt(1, 'konya', 'new', map);
+        this.check('by day hunters sail from port to port', hunt.destinationsFor(hunt.hunters[2]).includes('batumi') && map.isPort('batumi') && !map.isPort('ankara'));
+        hunt.submitMoves({ 'assassin': 'batumi' });
+        this.check('a hunter arrives by ship', hunt.hunterCities.assassin === 'batumi');
+        const sailor = this.huntAt(4, 'constantinople', 'new', map);
+        sailor.hunterCities.assassin = 'konya';
+        this.check('no ships sail at night', !map.hunterMoves('constantinople', true).includes('batumi'));
+        this.check('the vampire cannot sail', !sailor.vampireMoves().includes('batumi') && !sailor.vampireMoves().includes('sevastopol')
+            && this.isRejected(() => sailor.playVampireNight({ feeds: false, city: 'batumi' })));
+    }
+
+    assassinFight(hunters, zombieCount = 0) {
+        const vampire = new Combatant(new CharacterCatalog().vampire);
+        return new Fight(hunters, vampire, true, zombieCount, () => 0.5);
+    }
+
+    checkAssassin() {
+        const hunt = this.huntAt(4, 'yerevan', 'new', this.newMaps.blackSea);
+        const [vanHelsing, , assassin] = hunt.hunters;
+        this.check('the Assassin walks 2 roads at night, others 1', hunt.destinationsFor(assassin).includes('bursa')
+            && hunt.destinationsFor(vanHelsing).every(city => this.newMaps.blackSea.roadDistances('bucharest')[city] <= 1));
+        const planFor = (chips, targets) => chips.map((chip, step) => ({ chip: chip, targets: targets[step] }));
+        let fight = this.assassinFight([vanHelsing, assassin]);
+        const hunterPlans = { 'van-helsing': ['knife', 'knife', 'knife'], 'assassin': ['knife', 'knife', 'knife'] };
+        this.check('he cannot be a target of the first hit', this.isRejected(() => fight.startClash(hunterPlans, planFor(['claw', 'claw', 'claw'], [['assassin'], ['assassin'], ['assassin']]))));
+        fight.startClash(hunterPlans, planFor(['bats', 'claw', 'claw'], [['van-helsing'], ['assassin'], ['assassin']]));
+        fight.playAction();
+        const isUnhurt = assassin.hp === assassin.maxHp;
+        fight.playAction();
+        this.check('even bats miss him in the first action, later attacks do not', isUnhurt && assassin.hp < assassin.maxHp);
+        assassin.restore();
+        fight = this.assassinFight([assassin]);
+        fight.startClash({ assassin: ['knife', 'knife', 'knife'] }, planFor(['claw', 'claw', 'claw'], [[], ['assassin'], ['assassin']]));
+        fight.playAction();
+        this.check('the first blow against a lone Assassin hits nobody', assassin.hp === assassin.maxHp);
+        assassin.restore();
+        fight = this.assassinFight([assassin], 1);
+        fight.placeZombies(['assassin']);
+        fight.startClash({ assassin: ['sneak-attack', 'knife', 'knife'] }, planFor(['vampire-dodge', 'claw', 'claw'], [[], ['assassin'], ['assassin']]));
+        const sneakAttack = fight.playAction();
+        this.check('neither a zombie nor a dodge blocks the sneak attack', sneakAttack.vampireLoss === 5 && fight.copiesLeft(assassin, 'sneak-attack') === 0);
+        this.check('nobody else has a sneak attack', new CharacterCatalog().allHunters.filter(hunter => new ChipCatalog().chipsFor(hunter).some(chip => chip.key === 'sneak-attack')).length === 1);
+        this.check('computer fights with the Assassin finish without breaking a rule', !this.isRejected(() => {
+            for (const humanSide of ['hunters', 'vampire', 'hunters', 'vampire', 'hunters', 'vampire']) {
+                this.playComputerFight(humanSide);
+            }
+        }));
+    }
+
+    playComputerFight(humanSide) {
+        const hunters = this.newHunt('hunters', 'new', this.newMaps.blackSea).hunters.slice(humanSide === 'vampire' ? 1 : 2);
+        const fight = this.assassinFight(hunters, 1);
+        const vampireMind = new VampireMind(fight, Math.random);
+        const hunterMind = new HunterMind(fight, Math.random);
+        while (!fight.outcome) {
+            vampireMind.placeZombies();
+            fight.startClash(hunterMind.planHunters(), vampireMind.planClash());
+            while (fight.clashIsRunning()) {
+                fight.playAction();
+            }
+        }
     }
 
     summary() {

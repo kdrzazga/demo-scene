@@ -16,8 +16,8 @@ class GalleryScene extends Phaser.Scene {
     create() {
         const hunterRow = [...this.chips.hunterChips, ...this.chips.weaponChips, this.chips.hunterBack];
         const vampireRow = [...this.chips.vampireChips, this.chips.vampireBack];
-        this.showRow(this.characters.all(), 154, 280, this.portraitWidth, this.portraitHeight, '20px');
-        this.showRow(hunterRow, 396, 112, this.chipSize, this.chipSize, '15px');
+        this.showRow(this.characters.everyone(), 154, 212, this.portraitWidth, this.portraitHeight, '20px');
+        this.showRow(hunterRow, 396, 105, this.chipSize, this.chipSize, '15px');
         this.showRow(vampireRow, 540, 112, this.chipSize, this.chipSize, '15px');
     }
 

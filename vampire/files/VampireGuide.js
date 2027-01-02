@@ -34,7 +34,7 @@ class VampireGuide {
     }
 
     choosePlot() {
-        const victims = this.hunt.livingHunters().filter(hunter => this.hunt.canPlot('false-trail', hunter));
+        const victims = this.hunt.livingHunters().filter(hunter => ['false-trail', 'corrupt-mayor'].some(kind => this.hunt.canPlot(kind, hunter)));
         if (victims.length === 0) {
             return this.chooseTheft();
         }

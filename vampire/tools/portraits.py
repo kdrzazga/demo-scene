@@ -1,8 +1,9 @@
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from painter import Painter, ellipse, mirror, ribbon, smooth, transform
+from painter import Painter, ellipse, mirror, rgb, ribbon, smooth, transform
 
 CENTER = 240
 OUTPUT = Path(__file__).resolve().parent.parent / 'resources' / 'portraits'
@@ -382,6 +383,224 @@ def holmwood():
     portrait.finish('holmwood')
 
 
+def raised_hand(portrait, sleeve_light, sleeve_dark):
+    p = portrait.painter
+    sleeve = smooth([(352, 470), (372, 400), (384, 330), (392, 262), (440, 258), (452, 340), (456, 430), (440, 520), (380, 540)], True)
+    p.shape_fill(sleeve, '#000000', 0.55, 9)
+    area = p.mask(sleeve)
+    p.paint(area, p.linear(sleeve_light, sleeve_dark, (370, 360), (456, 400)))
+    for y in (310, 352, 398, 446):
+        p.stroke([(372, y + 18), (408, y + 6), (452, y - 10)], 1, 2, '#3a0508', 0.55, 3, area, 8)
+    cuff = smooth([(384, 268), (388, 240), (440, 234), (448, 264), (418, 278)], True)
+    p.emboss(p.mask(cuff), p.linear('#e8b04c', '#84501a', (386, 240), (446, 272)), 0.7, 3, 0.4)
+    skin = p.linear(portrait.skin_light, portrait.skin_dark, (380, 150), (450, 220))
+    fingers = [([(400, 190), (392, 150), (384, 112)], 14, 10), ([(412, 184), (408, 138), (403, 92)], 15, 10),
+               ([(424, 186), (425, 142), (424, 98)], 15, 10), ([(435, 194), (442, 156), (446, 120)], 13, 9), ([(398, 222), (376, 204), (364, 178)], 15, 11)]
+    for spine, root, tip in fingers:
+        finger = np.vstack([ribbon(smooth(spine), root, tip)])
+        p.shape_fill(finger, '#2c0f08', 0.9, 1.6)
+        p.shape_fill(ellipse(*spine[-1], tip / 2, tip / 2), skin, 1, 0.4)
+        p.shape_fill(finger, skin, 1, 0.4)
+        p.stroke([(x - 2.5, y) for x, y in spine], 2, 1.5, '#ffe2c4', 0.4, 1.4)
+    palm = smooth([(393, 186), (418, 178), (442, 190), (440, 222), (432, 246), (400, 248), (392, 222)], True)
+    p.shape_fill(palm, skin, 1, 0.8)
+    for crease in ([(398, 206), (414, 200), (436, 206)], [(404, 198), (402, 220), (410, 240)]):
+        p.stroke(crease, 0.8, 0.8, portrait.shadow, 0.5, 0.8, None, 2)
+
+
+def wine_flask(portrait, sleeve_light, sleeve_dark):
+    p = portrait.painter
+    sleeve = smooth([(-10, 500), (20, 470), (52, 462), (74, 486), (66, 530), (40, 590), (20, 630), (-10, 630)], True)
+    p.shape_fill(sleeve, '#000000', 0.6, 8)
+    area = p.mask(sleeve)
+    p.paint(area, p.linear(sleeve_light, sleeve_dark, (0, 480), (70, 600)))
+    for y in (510, 540, 572):
+        p.stroke([(4, y - 14), (32, y - 4), (66, y - 12)], 1, 2, '#3a0508', 0.55, 3, area, 8)
+    back_of_hand = smooth([(58, 462), (76, 440), (100, 440), (112, 466), (104, 498), (78, 504), (60, 490)], True)
+    p.shape_fill(back_of_hand, '#2c0f08', 0.85, 2)
+    p.shape_fill(back_of_hand, p.linear(portrait.skin_light, portrait.skin_dark, (60, 440), (110, 500)), 1, 0.6)
+    cuff = smooth([(48, 456), (66, 450), (80, 490), (70, 510), (54, 504)], True)
+    p.emboss(p.mask(cuff), p.linear('#e8b04c', '#84501a', (48, 456), (78, 506)), 0.7, 3, 0.4)
+    gold = p.linear('#ffe58a', '#7d5512', (60, 470), (160, 580))
+    p.emboss(p.mask(rectangle_between(95, 424, 121, 478)), gold, 1, 3)
+    p.emboss(p.mask(smooth([(92, 418), (124, 418), (126, 430), (90, 430)], True)), gold, 0.8, 2)
+    p.emboss(p.mask(ellipse(108, 530, 48, 54)), gold, 1, 7)
+    p.emboss(p.mask(ellipse(108, 532, 30, 34)), p.radial('#f4cf62', '#8b5f16', (98, 518), 40), 0.8, 3, 0, 0)
+    p.shape_fill(ellipse(88, 508, 9, 18, 24), '#fff8d2', 0.6, 4)
+    skin = p.linear(portrait.skin_light, portrait.skin_dark, (70, 450), (150, 490))
+    for index, y in enumerate((448, 463, 478, 492)):
+        finger = smooth([(78, y + 2), (100, y - 5), (132, y - 3), (142, y + 5), (130, y + 10), (98, y + 9)], True)
+        p.shape_fill(finger, '#2c0f08', 0.85, 2)
+        p.shape_fill(finger, skin, 1, 0.6)
+        p.stroke([(90, y - 1), (110, y - 3), (128, y)], 1, 1, '#ffe2c4', 0.35, 1.2, None, 3)
+        if index == 1:
+            p.emboss(p.mask(ellipse(118, y + 2, 7, 6)), p.radial('#9ff0c0', '#0b5a34', (116, y), 8), 1, 1.4)
+
+
+def rectangle_between(left, top, right, bottom):
+    return [(left, top), (right, top), (right, bottom), (left, bottom)]
+
+
+def zupan(portrait, light, dark):
+    p = portrait.painter
+    half = [(CENTER, 410), (292, 420), (344, 440), (410, 458), (452, 500), (474, 620), (CENTER, 620)]
+    outline = smooth(mirror(half, CENTER), True)
+    p.shape_fill(outline, '#000000', 0.6, 14)
+    area = p.mask(outline)
+    p.paint(area, p.linear(light, dark, (70, 440), (430, 570)))
+    for _ in range(80):
+        x, y = p.random.uniform(10, 470), p.random.uniform(440, 600)
+        p.stroke([(x, y), (x + p.random.uniform(8, 22), y + p.random.uniform(-9, 9)), (x + 34, y + p.random.uniform(-12, 12))], 1, 1, '#4a060a', 0.22, 2.4, area, 7)
+    for side, fold in both_sides([(120, 470), (100, 530), (112, 610)]):
+        p.stroke(fold, 2, 3, '#2c0305', 0.6, 4, area, 9)
+    p.stroke([(CENTER, 440), (CENTER + 3, 520), (CENTER, 620)], 1.6, 1.6, '#3a0508', 0.9, 0.8, area)
+    for y in (462, 494, 526, 558):
+        for side in (-1, 1):
+            p.stroke([(CENTER, y), (CENTER + side * 20, y - 3), (CENTER + side * 38, y)], 2, 2, '#e0aa4a', 0.9, 0.4, area, 3)
+        p.emboss(p.mask(ellipse(CENTER, y, 6, 6)), p.radial('#fff0b0', '#8a5a18', (CENTER - 2, y - 2), 8), 1, 1.6)
+    sash = p.mask(smooth([(120, 578), (240, 592), (360, 578), (400, 572), (400, 620), (80, 620), (80, 572)], True))
+    p.paint(sash, p.linear('#f0c05a', '#9a5a20', (100, 580), (380, 610)))
+    for x in range(84, 400, 15):
+        p.stroke([(x, 570), (x + 5, 620)], 3, 3, '#b8421f', 0.6, 0.6, sash)
+
+
+def standing_collar(portrait, light, dark):
+    p = portrait.painter
+    for _, collar in both_sides([(70, 384), (78, 438), (4, 462), (2, 428), (40, 416)]):
+        p.shape_fill(collar, '#000000', 0.5, 5)
+        p.shape_fill(collar, p.linear(light, dark, (170, 400), (310, 440)))
+        p.stroke([collar[0], collar[4], collar[3]], 1.8, 1.8, '#e0aa4a', 0.95, 0.4)
+
+
+def zagloba():
+    portrait = Portrait(53, '#eeb48e', '#8a4630', jaw=95, chin=408, cheek=96, hollow=0.04)
+    p = portrait.painter
+    portrait.backdrop('#d9c264', '#3c3420', (250, 130), 430)
+    for _ in range(70):
+        x, y, size = p.random.uniform(0, 480), p.random.uniform(0, 600), p.random.uniform(24, 70)
+        tint = ['#f0e094', '#8c7c3c', '#55503c', '#c8a848'][p.random.integers(4)]
+        p.shape_fill(ellipse(x, y, size, size * p.random.uniform(0.5, 1), p.random.uniform(0, 180)), tint, 0.16, 12)
+    red, dark_red = '#d8282a', '#5e080e'
+    raised_hand(portrait, red, dark_red)
+    portrait.neck()
+    zupan(portrait, red, dark_red)
+    standing_collar(portrait, '#e03a36', '#74101a')
+    portrait.ears()
+    portrait.head()
+    face = portrait.face
+    p.shape_fill(ellipse(240, 388, 62, 17), '#ffcfa8', 0.28, 8, face)
+    p.stroke([(172, 356), (204, 392), (240, 400), (276, 392), (308, 356)], 1, 1, portrait.shadow, 0.5, 3, face, 6)
+    for side in (-1, 1):
+        p.shape_fill(ellipse(CENTER + side * 56, 300, 30, 21), '#d8402e', 0.42, 10, face)
+        p.shape_fill(ellipse(CENTER + side * 54, 292, 17, 8), '#ffd8b8', 0.26, 5, face)
+    p.shape_fill(ellipse(240, 306, 24, 17), '#cf3f30', 0.5, 6, face)
+    p.shape_fill(ellipse(234, 300, 8, 5), '#ffe6d0', 0.55, 3, face)
+    p.strands([(162, 190), (160, 230), (166, 276)], [(158, 214), (157, 256), (162, 300)], 260, ['#6c6660', '#8f8880', '#45403c'], 1, 2, 2, 0.5, face)
+    p.strands([(318, 190), (320, 230), (314, 276)], [(322, 214), (323, 256), (318, 300)], 260, ['#45403c', '#6c6660', '#2b2724'], 1, 2, 2, 0.5, face)
+    portrait.wrinkles(0.42)
+    portrait.eyes('#6a4a2a', squint=0.78)
+    mouth = smooth([(212, 352), (240, 346), (268, 352), (262, 372), (240, 380), (218, 372)], True)
+    p.shape_fill(mouth, '#8a3028', 1, 1)
+    p.shape_fill(smooth([(219, 355), (240, 351), (261, 355), (255, 368), (240, 372), (225, 368)], True), '#2a0705', 1, 0.8)
+    p.shape_fill([(224, 353), (256, 353), (253, 359), (227, 359)], '#efe4cc', 0.95, 0.5)
+    p.shape_fill(ellipse(240, 369, 11, 4), '#c4584a', 0.9, 1)
+    grizzled = ['#4a443f', '#8d867d', '#2c2825', '#b8b0a4', '#6a635c']
+    p.strands([(214, 378), (240, 384), (266, 378)], [(208, 404), (240, 424), (272, 404)], 620, grizzled, 1.5, 4, 3)
+    portrait.moustache(grizzled, 68, 34, -6, 19)
+    portrait.brows(['#2c2825', '#5a534d', '#1c1917'], 13, -4, -4, 9)
+    hair = smooth([(160, 196), (150, 166), (158, 128), (184, 104), (216, 92), (252, 88), (288, 96), (316, 118), (330, 156), (322, 196),
+                   (312, 168), (290, 152), (262, 158), (236, 148), (208, 156), (184, 152), (168, 170)], True)
+    p.shape_fill(hair, '#000000', 0.5, 6)
+    area = p.mask(hair, blur=0.8)
+    p.paint(area, p.linear('#4b423b', '#14100e', (170, 100), (326, 180)))
+    for _ in range(190):
+        angle, reach = p.random.uniform(np.pi, 2 * np.pi), p.random.uniform(0.68, 1.02)
+        x, y = 240 + np.cos(angle) * 84 * reach, 166 + np.sin(angle) * 72 * reach
+        radius = p.random.uniform(5, 10)
+        curl = [(x + np.cos(t) * radius, y + np.sin(t) * radius) for t in np.linspace(0, p.random.uniform(3.5, 5.5), 12) + p.random.uniform(0, 6)]
+        p.paint_small(ribbon(curl, 2.6, 1), rgb(['#2a2320', '#5f554c', '#14100e', '#857a6e'][p.random.integers(4)]), 0.85)
+    wine_flask(portrait, red, dark_red)
+    portrait.finish('zagloba')
+
+
+def harbour_by_night(p):
+    p.shape_fill(ellipse(372, 104, 92, 92), '#9fc4e8', 0.4, 24, mode='screen')
+    crescent = (p.mask(ellipse(372, 104, 40, 40)) - p.mask(ellipse(388, 96, 37, 37))).clip(0, 1)
+    p.paint(p.soften(crescent, 0.8), '#eef3ea', 0.95)
+    for _ in range(60):
+        p.shape_fill(ellipse(p.random.uniform(0, 480), p.random.uniform(0, 260), 1.1, 1.1), '#ffffff', p.random.uniform(0.2, 0.9), 0.3)
+    skyline = [(0, 400), (0, 300), (22, 300), (22, 282), (40, 282)] + [(40 + 50 * (1 - np.cos(t)), 282 - 46 * np.sin(t)) for t in np.linspace(0, np.pi, 24)]
+    skyline += [(160, 282), (160, 318), (300, 318), (330, 300)] + [(330 + 40 * (1 - np.cos(t)), 300 - 36 * np.sin(t)) for t in np.linspace(0, np.pi, 24)]
+    skyline += [(430, 300), (430, 322), (480, 322), (480, 400)]
+    p.shape_fill(skyline, '#0c1524', 1, 0.8)
+    for x, top in ((18, 168), (156, 190), (318, 206), (438, 176)):
+        p.shape_fill([(x - 5, 330), (x - 5, top + 26), (x, top), (x + 5, top + 26), (x + 5, 330)], '#0c1524', 1, 0.6)
+        p.shape_fill(rectangle_between(x - 8, top + 52, x + 8, top + 58), '#0c1524', 1, 0.4)
+    for x, y in ((60, 308), (96, 314), (124, 304), (352, 318), (396, 312), (452, 340)):
+        p.shape_fill(ellipse(x, y, 9, 9), '#ffb04a', 0.4, 5, mode='screen')
+        p.shape_fill(ellipse(x, y, 2, 3.4), '#ffd98a', 1, 0.4)
+    p.shape_fill(rectangle_between(0, 360, 480, 600), '#122b42', 1, 3)
+    for y in range(370, 600, 11):
+        p.stroke([(300, y), (372, y + 2), (450, y)], 0.6, 0.6, '#a9c9e4', 0.35, 1, None, 2.4)
+
+
+def throwing_knife(p, x, y, angle):
+    blade = transform([(-6, 0), (6, 0), (5, -52), (0, -70), (-5, -52)], x, y, 1, angle)
+    p.emboss(p.mask(blade), p.linear('#eef4fa', '#5d6a78', (x - 20, y - 60), (x + 20, y)), 1, 2)
+    p.emboss(p.mask(transform(rectangle_between(-13, 0, 13, 6), x, y, 1, angle)), '#c29a4c', 0.8, 1.4)
+    p.emboss(p.mask(transform(rectangle_between(-5, 6, 5, 44), x, y, 1, angle)), '#3a2018', 0.9, 2)
+
+
+def assassin():
+    portrait = Portrait(71, '#cf9a70', '#5d3320', jaw=60, chin=398, cheek=73, hollow=0.3, shadow='#241018')
+    p = portrait.painter
+    portrait.backdrop('#3a5878', '#060a14', (350, 130), 430)
+    harbour_by_night(p)
+    portrait.torso('#2c3440', '#07090d')
+    p.shape_fill(smooth([(170, 470), (140, 380), (134, 290), (146, 210), (186, 160), (240, 148), (294, 160), (334, 210), (346, 290), (340, 380), (310, 470)], True), '#05070b', 1, 2)
+    portrait.neck()
+    portrait.head()
+    portrait.eyes('#3f8f86', squint=0.82)
+    portrait.brows(['#17100d', '#2c201a', '#0a0706'], 9, 6, 0, 6)
+    scar = [(192, 214), (200, 242), (196, 284)]
+    p.stroke(scar, 1, 1, '#f4c8a4', 0.8, 0.5, portrait.face, 2.6)
+    veil = smooth([(160, 284), (200, 296), (240, 288), (280, 296), (320, 284), (316, 350), (286, 410), (240, 446), (194, 410), (164, 350)], True)
+    p.shape_fill(veil, '#000000', 0.55, 6)
+    area = p.mask(veil)
+    p.paint(area, p.linear('#8d1f2a', '#2c060c', (170, 300), (310, 400)))
+    for offset in range(6):
+        p.stroke([(164, 302 + offset * 22), (236, 322 + offset * 23), (316, 302 + offset * 22)], 1, 1, '#1c0306', 0.6, 2.4, area, 7)
+        p.stroke([(170, 297 + offset * 22), (232, 315 + offset * 23), (290, 304 + offset * 22)], 0.8, 0.8, '#ec7a78', 0.3, 1.6, area, 3)
+    p.stroke([(240, 292), (246, 322), (240, 350)], 4, 8, '#e06a68', 0.25, 6, area)
+    hood = np.vstack([smooth([(126, 470), (112, 380), (112, 270), (134, 164), (184, 90), (240, 62), (296, 90), (346, 164), (368, 270), (368, 380), (354, 470)]),
+                      smooth([(300, 452), (322, 380), (327, 300), (320, 226), (294, 186), (240, 168), (186, 186), (160, 226), (153, 300), (158, 380), (180, 452)])])
+    p.shape_fill(ellipse(240, 190, 96, 42), '#000000', 0.75, 12, portrait.face)
+    p.shape_fill(hood, '#000000', 0.7, 9)
+    area = p.mask(hood)
+    p.paint(area, p.linear('#465264', '#0a0d13', (120, 150), (360, 330)))
+    for side in (-1, 1):
+        for inset in (14, 28):
+            fold = [(CENTER + side * (128 - inset), 440), (CENTER + side * (126 - inset), 300), (CENTER + side * (104 - inset * 0.7), 190), (CENTER + side * (50 - inset * 0.4), 112 + inset)]
+            p.stroke(fold, 1, 1, '#04060a', 0.7, 3, area, 7)
+            p.stroke([(x - 5, y) for x, y in fold], 0.8, 0.8, '#a4b6cc', 0.3 if side < 0 else 0.12, 2, area, 4)
+    rim = smooth([(300, 452), (322, 380), (327, 300), (320, 226), (294, 186), (240, 168), (186, 186), (160, 226), (153, 300), (158, 380), (180, 452)])
+    p.shape_fill(ribbon(rim, 4, 4), p.linear('#d8b260', '#6a4818', (160, 200), (320, 400)), 0.95, 0.4)
+    cloak = smooth([(60, 620), (86, 520), (140, 462), (196, 448), (240, 492), (284, 448), (340, 462), (394, 520), (420, 620)], True)
+    p.shape_fill(cloak, '#000000', 0.6, 9)
+    area = p.mask(cloak)
+    p.paint(area, p.linear('#3c4758', '#0a0d13', (90, 480), (390, 580)))
+    for side, fold in both_sides([(60, 460), (30, 520), (6, 560)]):
+        p.stroke(fold, 1, 2, '#04060a', 0.8, 3, area, 9)
+    strap = smooth([(112, 500), (210, 556), (330, 620)])
+    p.shape_fill(ribbon(strap, 32, 32), '#000000', 0.6, 4, area)
+    p.shape_fill(ribbon(strap, 28, 28), p.linear('#7a4a26', '#2c160a', (120, 500), (320, 600)), 1, 0.5, area)
+    for x, y in ((166, 540), (214, 566), (262, 592)):
+        throwing_knife(p, x, y, 24)
+    p.emboss(p.mask(ellipse(240, 486, 15, 15)), p.linear('#ffe6a0', '#8a5a1c', (230, 474), (252, 500)), 1, 2)
+    p.emboss(p.mask(ellipse(240, 486, 8, 8)), p.radial('#7ff0dc', '#0a4c48', (237, 483), 11), 1, 2, 0)
+    portrait.finish('assassin')
+
+
 def blood_moon_castle(p):
     p.shape_fill(ellipse(240, 190, 190, 190), '#ff4a2c', 0.5, 34, mode='screen')
     moon = p.mask(ellipse(240, 190, 172, 172), blur=0.8)
@@ -469,5 +688,6 @@ def vampire():
 
 
 if __name__ == '__main__':
-    for draw_portrait in (van_helsing, zdenek, holmwood, vampire):
-        draw_portrait()
+    portraits = {'van-helsing': van_helsing, 'zdenek': zdenek, 'holmwood': holmwood, 'zagloba': zagloba, 'assassin': assassin, 'vampire': vampire}
+    for wanted in sys.argv[1:] or portraits:
+        portraits[wanted]()

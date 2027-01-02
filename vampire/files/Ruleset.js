@@ -3,7 +3,8 @@ class Ruleset {
         const isNew = kind === 'new';
         this.kind = isNew ? 'new' : 'classic';
         this.name = isNew ? 'New' : 'Classic';
-        this.hunterHp = isNew ? { 'van-helsing': 10, 'zdenek': 24, 'holmwood': 20 } : { 'van-helsing': 10, 'zdenek': 16, 'holmwood': 12 };
+        this.hunterHp = isNew ? { 'van-helsing': 10, 'zdenek': 24, 'holmwood': 20, 'zagloba': 40, 'assassin': 20 }
+            : { 'van-helsing': 10, 'zdenek': 16, 'holmwood': 12, 'zagloba': 24, 'assassin': 12 };
         this.vampireHp = isNew ? 58 : 45;
         this.fixedVampireLoss = isNew ? { 'crucifix': 6, 'holy-water': 5, 'peg': 7 } : {};
         this.vampireLossMultipliers = isNew ? { 'silver-bullet': 3 } : {};

@@ -136,7 +136,3 @@ decruncherEnd:
 packedData:
     .fill PACKED_SIZE, packedFile.get(i + PACKED_HEADER_SIZE)
 .assert "Packed data must load below its decrunching position", * <= PACKED_TARGET, true
-
-.disk [filename="happynew27-single.d64", name="HAPPY NEW 2027", id="27"] {
-    [name="HAPPYNEW27", type="prg", segments="Default"],
-}

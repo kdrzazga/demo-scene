@@ -17,6 +17,7 @@ class MapView {
         this.paintMap();
         this.paintRoads();
         this.paintRailways();
+        this.paintSeaRoutes();
         this.rumourRings = scene.add.graphics();
         this.moveRings = scene.add.graphics();
         this.plotRing = scene.add.graphics();
@@ -26,12 +27,12 @@ class MapView {
     }
 
     paintMap() {
-        this.scene.add.image(this.width / 2, this.height / 2, 'map').setDisplaySize(this.width, this.height);
+        this.scene.add.image(this.width / 2, this.height / 2, this.cityMap.textureKey).setDisplaySize(this.width, this.height);
         this.darkness = this.scene.add.rectangle(this.width / 2, this.height / 2, this.width, this.height, 0x0b1440, 0.42);
         const styles = new TextStyles();
-        const seaName = { ...styles.make(19, '#33515a'), fontStyle: 'italic' };
-        this.scene.add.text(884, 528, 'Black Sea', seaName).setOrigin(0.5);
-        this.scene.add.text(66, 654, 'Adriatic Sea', { ...seaName, fontSize: '15px' }).setOrigin(0.5);
+        for (const sea of this.cityMap.seaNames) {
+            this.scene.add.text(sea.x, sea.y, sea.text, { ...styles.make(sea.size, '#33515a'), fontStyle: 'italic' }).setOrigin(0.5);
+        }
     }
 
     paintRoads() {
@@ -39,17 +40,15 @@ class MapView {
         for (const [width, color, alpha] of [[5, 0xecdcb0, 0.55], [2.5, 0x6b4423, 1]]) {
             roads.lineStyle(width, color, alpha);
             for (const [from, to] of this.cityMap.roads) {
-                const start = this.cityMap.find(from);
-                const end = this.cityMap.find(to);
-                roads.lineBetween(start.x, start.y, end.x, end.y);
+                this.curveBetween(from, to, this.cityMap.roadBends).draw(roads, 40);
             }
         }
     }
 
-    railwayCurve(from, to) {
+    curveBetween(from, to, bends) {
         const start = new Phaser.Math.Vector2(this.cityMap.find(from));
         const end = new Phaser.Math.Vector2(this.cityMap.find(to));
-        const bend = this.cityMap.railwayBends[`${from}-${to}`];
+        const bend = bends[`${from}-${to}`] ?? 0;
         const direction = end.clone().subtract(start).normalize();
         const middle = start.clone().add(end).scale(0.5);
         middle.x -= direction.y * bend;
@@ -60,7 +59,7 @@ class MapView {
     paintRailways() {
         const railways = this.scene.add.graphics();
         for (const [from, to] of this.cityMap.railways) {
-            const curve = this.railwayCurve(from, to);
+            const curve = this.curveBetween(from, to, this.cityMap.railwayBends);
             railways.lineStyle(2, this.ink, 0.85);
             curve.draw(railways, 40);
             const tieCount = Math.round(curve.getLength() / 9);
@@ -68,6 +67,20 @@ class MapView {
                 const point = curve.getPointAt(tie / tieCount);
                 const direction = curve.getTangentAt(tie / tieCount);
                 railways.lineBetween(point.x - direction.y * 4, point.y + direction.x * 4, point.x + direction.y * 4, point.y - direction.x * 4);
+            }
+        }
+    }
+
+    paintSeaRoutes() {
+        const routes = this.scene.add.graphics();
+        for (const [from, to] of this.cityMap.seaRoutes) {
+            const curve = this.curveBetween(from, to, this.cityMap.seaBends);
+            const dashCount = Math.round(curve.getLength() / 13);
+            routes.lineStyle(2.5, 0xf3e6c0, 0.9);
+            for (let dash = 0; dash < dashCount; dash += 1) {
+                const start = curve.getPointAt((dash + 0.2) / dashCount);
+                const end = curve.getPointAt((dash + 0.75) / dashCount);
+                routes.lineBetween(start.x, start.y, end.x, end.y);
             }
         }
     }

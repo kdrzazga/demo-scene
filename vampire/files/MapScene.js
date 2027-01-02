@@ -70,7 +70,7 @@ class MapScene extends Phaser.Scene {
             const company = this.hunt.livingHunters().filter(other => this.cityOf(other) === city.key);
             const shift = (company.indexOf(hunter) - (company.length - 1) / 2) * this.tokenSpacing;
             token.place(city.x + shift, city.y - this.tokenLift, animated);
-            token.setVisible(hunter.isAlive()).setJailed(this.hunt.inJail(hunter));
+            token.setVisible(hunter.isAlive()).setJailed(this.hunt.inJail(hunter) || this.hunt.isFeasting(hunter));
             token.setSelected(hunter === this.selected);
         }
     }
@@ -132,6 +132,9 @@ class MapScene extends Phaser.Scene {
 
     describeCity(cityKey) {
         const facts = [`${this.hunt.cityName(cityKey)}, ${this.cityMap.regionName(cityKey)}`];
+        if (this.cityMap.isPort(cityKey)) {
+            facts.push('a port: hunters can sail from here by day');
+        }
         const victims = this.hunt.visibleVictims();
         if (cityKey in victims) {
             facts.push(`victim on turn ${victims[cityKey]}`);

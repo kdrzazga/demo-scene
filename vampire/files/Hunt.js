@@ -26,16 +26,17 @@ class Hunt {
         this.sightingTurnsOfDay = humanSide === 'hunters' ? ruleset.sightingTurnsOfDay : [];
         this.garlicDelay = ruleset.garlicDelay;
         this.garlicTurns = ruleset.garlicTurns;
-        this.garlicNeighbours = ruleset.garlicNeighbours;
+        this.garlicNeighbours = cityMap.garlicNeighbours ?? ruleset.garlicNeighbours;
+        this.victimsWithoutGarlic = cityMap.victimsWithoutGarlic;
         this.plotCosts = { 'false-trail': 1, 'corrupt-mayor': 2, 'thief': 0 };
         this.thiefTurns = ruleset.thiefTurns;
         this.valuableChips = ['silver-bullet', 'crucifix', 'holy-water', 'peg'];
         this.chipCatalog = new ChipCatalog(ruleset);
         this.arrestTurns = 4;
         this.turnsBetweenPlots = 12;
-        this.lureRange = { nearest: 4, farthest: 6 };
+        this.lureRange = cityMap.lureRange;
         this.guardMaxHp = 2;
-        this.startDistance = 3;
+        this.startDistance = cityMap.startDistance;
         this.turn = 0;
         this.phase = 'moving';
         this.result = null;
@@ -49,6 +50,7 @@ class Hunt {
         this.heading = null;
         this.garlic = {};
         this.plot = null;
+        this.feast = null;
         this.plotPointsSpent = 0;
         this.nextPlotTurn = 0;
         this.lastPlotVictim = null;
@@ -59,7 +61,7 @@ class Hunt {
         this.foughtToday = new Set();
         this.fleeingKeys = new Set();
         this.fedTonight = false;
-        this.hunterCities = { 'van-helsing': 'vienna', 'zdenek': 'bucharest', 'holmwood': 'lwow' };
+        this.hunterCities = { ...cityMap.startCities };
         this.startCities = Object.values(this.hunterCities);
         this.vampireCity = null;
         this.cityAtTurnStart = null;
@@ -136,6 +138,10 @@ class Hunt {
         return this.plot !== null && this.plot.kind === 'corrupt-mayor' && this.plot.hunterKey === hunter.key;
     }
 
+    isFeasting(hunter) {
+        return this.feast !== null && this.feast.hunterKey === hunter.key;
+    }
+
     isLured(hunter) {
         return this.plot !== null && this.plot.kind === 'false-trail' && this.plot.hunterKey === hunter.key;
     }
@@ -194,7 +200,7 @@ class Hunt {
     }
 
     activeHunters() {
-        return this.livingHunters().filter(hunter => !this.inJail(hunter));
+        return this.livingHunters().filter(hunter => !this.inJail(hunter) && !this.isFeasting(hunter));
     }
 
     huntersIn(cityKey) {
@@ -216,7 +222,7 @@ class Hunt {
         if (this.phase === 'fleeing') {
             return this.cityMap.roadNeighbours[city];
         }
-        const reachable = this.cityMap.hunterMoves(city, this.isNight());
+        const reachable = this.cityMap.hunterMoves(city, this.isNight(), hunter.traits.nightRoads);
         return this.isLured(hunter) ? this.closestTo(this.plot.city, reachable) : reachable;
     }
 
@@ -240,6 +246,8 @@ class Hunt {
         if (this.phase === 'over') {
             return;
         }
+        this.endFeast();
+        this.inviteToFeast();
         if (this.vampireIsHuman()) {
             this.phase = 'vampire';
             return;
@@ -313,6 +321,27 @@ class Hunt {
         return this.hunters.find(hunter => hunter.key === key);
     }
 
+    endFeast() {
+        if (this.feast && this.turn >= this.feast.endTurn) {
+            const guest = this.findHunter(this.feast.hunterKey);
+            this.feast = null;
+            if (guest.isAlive()) {
+                this.record(`${guest.name} is back from the feast.`);
+            }
+        }
+    }
+
+    inviteToFeast() {
+        if (this.turnOfDay() !== this.dayTurns + 1) {
+            return;
+        }
+        const guest = this.activeHunters().filter(hunter => hunter.traits.feastChance).find(hunter => this.random() < hunter.traits.feastChance);
+        if (guest) {
+            this.feast = { hunterKey: guest.key, city: this.hunterAt(guest), endTurn: this.turn + this.turnsPerDay - this.turnOfDay() };
+            this.record(`${guest.name} joined a feast in ${this.cityName(this.feast.city)}, and currently cannot take part in the hunt.`, 'danger');
+        }
+    }
+
     releasePrisoner() {
         if (this.plot && this.plot.kind === 'corrupt-mayor' && this.plot.releaseTurn === this.turn) {
             this.record(`${this.findHunter(this.plot.hunterKey).name} is released from jail in ${this.cityName(this.plot.city)}.`);
@@ -322,7 +351,8 @@ class Hunt {
 
     canPlot(kind, hunter) {
         return this.plot === null && this.turn >= this.nextPlotTurn && this.seesHunter(hunter) && this.plotPoints() >= this.plotCosts[kind]
-            && hunter.isAlive() && hunter.key !== this.lastPlotVictim
+            && hunter.isAlive() && !this.isFeasting(hunter) && hunter.key !== this.lastPlotVictim
+            && (kind !== 'false-trail' || (!hunter.traits.ignoresFalseTrails && this.lureCities(hunter).length > 0))
             && (kind !== 'corrupt-mayor' || this.hunterAt(hunter) in this.visits)
             && (kind !== 'thief' || (this.thiefIsAvailable() && this.valuablesOf(hunter).length > 0));
     }
@@ -406,15 +436,22 @@ class Hunt {
         if (withered.length > 0) {
             this.record(`The garlic has withered in ${this.nameCities(withered)}.`);
         }
-        Object.keys(this.turnedCities)
+        this.citiesAfraidOfVampire()
             .filter(city => this.turnedCities[city] + this.garlicDelay === this.turn)
             .forEach(city => this.hangGarlicAround(city));
     }
 
+    citiesAfraidOfVampire() {
+        return Object.keys(this.turnedCities)
+            .sort((first, second) => this.turnedCities[first] - this.turnedCities[second])
+            .slice(this.victimsWithoutGarlic);
+    }
+
     hangGarlicAround(city) {
         const neighbours = this.shuffle(this.cityMap.roadNeighbours[city].filter(key => !this.hasGarlic(key)));
+        const candidates = this.garlicNeighbours > 0 ? [city, ...neighbours] : [city];
         const protectedCities = [];
-        for (const candidate of [city, ...neighbours]) {
+        for (const candidate of candidates) {
             if (protectedCities.length <= this.garlicNeighbours && this.leavesWaysOut(candidate)) {
                 this.hangGarlic(candidate);
                 protectedCities.push(candidate);

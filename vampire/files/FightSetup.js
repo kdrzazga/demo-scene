@@ -17,6 +17,10 @@ class FightSetup extends VampireBattle {
 
     finish() {}
 
+    hunterTeam() {
+        return this.hunters;
+    }
+
     fightingHunters() {
         return this.hunters.filter(hunter => hunter.isAlive() && this.fightingKeys.has(hunter.key));
     }

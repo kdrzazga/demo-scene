@@ -1,4 +1,5 @@
 import re
+import sys
 from pathlib import Path
 
 import cv2
@@ -36,17 +37,19 @@ MOUNTAINS = [
 ]
 
 
-def read_cities():
-    text = (ROOT / 'files' / 'CityMap.js').read_text(encoding='utf-8')
+def read_cities(file_name):
+    text = (ROOT / 'files' / file_name).read_text(encoding='utf-8')
     colors = {key: '#' + color for key, color in re.findall(r"'([\w-]+)': \{ name: '[^']+', color: 0x(\w{6})", text)}
     cities = re.findall(r"region: '([\w-]+)', x: (\d+), y: (\d+)", text)
     return colors, [(region, int(x), int(y)) for region, x, y in cities]
 
 
 class MapPainting(Painter):
-    def __init__(self):
+    def __init__(self, design):
         super().__init__(WIDTH, HEIGHT, 2, 11)
-        self.region_colors, self.cities = read_cities()
+        self.design = design
+        self.coasts = design['coasts']
+        self.region_colors, self.cities = read_cities(design['cities'])
 
     def noise(self, size):
         rows, columns = int(HEIGHT / size) + 3, int(WIDTH / size) + 3
@@ -63,16 +66,29 @@ class MapPainting(Painter):
         nearest = distances.argmin(0)
         owners = np.array([list(self.region_colors).index(region) for region, _, _ in self.cities])[nearest]
         for index, color in enumerate(self.region_colors.values()):
-            area = (owners == index).astype(np.float32)
+            area = (owners == index).astype(np.float32) * self.homeland()
             edge = (area - self.soften(area, 9)).clip(0, 1)
             self.paint(self.soften(area, 1.5), color, 0.17)
             self.paint(edge, color, 0.75)
 
+    def homeland(self):
+        return self.mask(self.design['border']) if 'border' in self.design else 1
+
+    def border(self):
+        if 'border' not in self.design:
+            return
+        line = np.vstack([self.design['border'], self.design['border'][:1]])
+        for start, end in zip(line, line[1:]):
+            dashes = max(1, round(np.hypot(*(end - start)) / 9))
+            for dash in range(dashes):
+                points = [start + (end - start) * (dash + share) / dashes for share in (0.15, 0.75)]
+                self.paint_small(ribbon(points, 2.6, 2.6), rgb('#7a1020'), 0.85)
+
     def seas(self):
-        for coast in COASTS.values():
+        for coast in self.coasts.values():
             shore = self.roughen(smooth(coast, steps=10))
             sea = self.mask(shore)
-            self.paint(sea, self.linear('#9fb0a0', '#6f8c8c', (500, 300), (980, 720)))
+            self.paint(sea, self.linear('#9fb0a0', '#6f8c8c', *self.design.get('sea_light', ((500, 300), (980, 720)))))
             for distance, opacity in ((5, 0.5), (11, 0.32), (18, 0.2)):
                 size = int(distance * self.scale) * 2 + 1
                 inner = cv2.erode(sea, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
@@ -87,7 +103,7 @@ class MapPainting(Painter):
         return points + wobble
 
     def rivers(self):
-        for points, start, end in RIVERS:
+        for points, start, end in self.design['rivers']:
             course = self.roughen(smooth(points, steps=12)) * 0.5 + smooth(points, steps=12) * 0.5
             self.shape_fill(ribbon(course, start + 1.6, end + 1.6), INK, 0.6, 0.3)
             self.shape_fill(ribbon(course, start, end), '#86a09a', 1, 0.3)
@@ -97,7 +113,7 @@ class MapPainting(Painter):
 
     def mountains(self):
         peaks = []
-        for points, count, spread in MOUNTAINS:
+        for points, count, spread in self.design['mountains']:
             ridge = smooth(points)
             for position in np.linspace(0, 1, count):
                 x, y = self.along(ridge, position) + self.random.normal(0, spread * 0.5, 2)
@@ -128,7 +144,7 @@ class MapPainting(Painter):
                 self.tree(x, y, self.random.uniform(4, 6.5))
 
     def is_land(self, x, y):
-        return not any(cv2.pointPolygonTest(np.array(coast, np.float32), (x, y), True) > -12 for coast in COASTS.values())
+        return not any(cv2.pointPolygonTest(np.array(coast, np.float32), (x, y), True) > -12 for coast in self.coasts.values())
 
     def tree(self, x, y, size):
         crown = np.array([(x - size * 0.6, y), (x, y - size * 2), (x + size * 0.6, y)])
@@ -195,12 +211,10 @@ class MapPainting(Painter):
         self.seas()
         self.forests()
         self.mountains()
-        self.castle(676, 252, 13)
-        self.ship(888, 470, 25)
-        self.compass(890, 630, 40)
-        self.ship(84, 600, 17)
+        self.border()
+        self.design['details'](self)
         self.age()
-        self.save(ROOT / 'resources' / 'map.png', WIDTH * 2)
+        self.save(ROOT / 'resources' / self.design['picture'], WIDTH * 2)
 
 
 def paint_token(name, center_x, center_y, radius, rim):
@@ -218,10 +232,108 @@ def paint_token(name, center_x, center_y, radius, rim):
     token.save(ROOT / 'resources' / 'tokens' / f'{name}.png', size, (79 - distance).clip(0, 1).astype(np.float32))
 
 
+def classic_details(painting):
+    painting.castle(676, 252, 13)
+    painting.ship(888, 470, 25)
+    painting.compass(890, 630, 40)
+    painting.ship(84, 600, 17)
+
+
+def poland_details(painting):
+    painting.castle(884, 640, 13)
+    painting.ship(340, 44, 15)
+    painting.compass(104, 610, 38)
+
+
+def black_sea_details(painting):
+    painting.castle(70, 130, 13)
+    painting.ship(572, 440, 19)
+    painting.compass(700, 622, 38)
+
+
+CLASSIC = {
+    'cities': 'ClassicMap.js', 'picture': 'map.png', 'coasts': COASTS, 'rivers': RIVERS, 'mountains': MOUNTAINS, 'details': classic_details
+}
+POLAND = {
+    'cities': 'PolandMap.js',
+    'picture': 'map-poland.png',
+    'coasts': {
+        'baltic': [(-20, -20), (-20, 92), (28, 104), (66, 124), (100, 138), (130, 134), (186, 117), (258, 101), (306, 70), (378, 46), (430, 43),
+                   (452, 60), (440, 78), (456, 91), (476, 97), (506, 95), (534, 84), (566, 74), (596, 40), (640, 6), (652, -20)]
+    },
+    'rivers': [
+        ([(470, 622), (500, 590), (557, 574), (642, 560), (706, 497), (710, 430), (650, 362), (636, 322), (586, 310), (530, 288), (458, 244),
+          (418, 227), (440, 186), (462, 176), (470, 124), (478, 98)], 2, 7),
+        ([(426, 579), (398, 502), (322, 447), (250, 398), (210, 354), (142, 343), (130, 298), (98, 254), (122, 200), (130, 161), (122, 136)], 2, 7),
+        ([(498, 486), (466, 398), (418, 332), (316, 307), (234, 288), (181, 274), (134, 290)], 1.5, 4.5),
+        ([(850, 409), (850, 348), (762, 304), (682, 293), (624, 313)], 2, 4.5),
+        ([(754, 618), (778, 574), (738, 519), (708, 496)], 1.5, 4)
+    ],
+    'mountains': [
+        ([(180, 470), (232, 504), (282, 540)], 15, 12),
+        ([(480, 626), (548, 656), (640, 638), (700, 650), (770, 664)], 32, 16),
+        ([(616, 452), (660, 470), (676, 486)], 6, 8)
+    ],
+    'border': [(100, 138), (130, 134), (186, 117), (258, 101), (306, 70), (378, 46), (430, 43), (452, 60), (440, 78), (456, 91), (506, 95),
+               (534, 84), (602, 89), (682, 97), (778, 94), (842, 139), (846, 166), (874, 232), (874, 276), (830, 309), (818, 326), (854, 348),
+               (846, 397), (854, 430), (890, 480), (882, 518), (842, 546), (778, 617), (790, 678), (722, 640), (666, 640), (610, 640),
+               (570, 662), (546, 662), (522, 620), (478, 628), (446, 584), (394, 573), (370, 546), (314, 527), (298, 562), (270, 518),
+               (226, 490), (162, 463), (148, 474), (164, 430), (138, 403), (130, 353), (138, 342), (130, 293), (94, 260), (114, 222), (102, 166)],
+    'details': poland_details
+}
+BLACK_SEA = {
+    'cities': 'BlackSeaMap.js',
+    'picture': 'map-black-sea.png',
+    'coasts': {
+        'black-sea': [(265, 156), (290, 158), (316, 150), (345, 168), (394, 179), (412, 190), (396, 200), (372, 206), (349, 219), (376, 229),
+                      (392, 244), (390, 263), (400, 272), (412, 280), (435, 267), (459, 248), (492, 242), (525, 237), (537, 222), (551, 229),
+                      (566, 245), (593, 260), (611, 272), (647, 302), (678, 332), (712, 356), (742, 378), (764, 400), (770, 424), (766, 446),
+                      (746, 464), (716, 478), (684, 482), (639, 485), (598, 483), (566, 471), (526, 466), (508, 440), (476, 433), (467, 419),
+                      (443, 425), (394, 425), (353, 437), (312, 464), (271, 479), (222, 477), (192, 476), (172, 464), (164, 446), (150, 428),
+                      (136, 416), (120, 404), (122, 390), (138, 378), (144, 352), (158, 326), (176, 300), (182, 276), (200, 256), (216, 246),
+                      (222, 224), (218, 208), (230, 186), (251, 171)],
+        'azov': [(482, 216), (462, 196), (456, 168), (474, 148), (504, 140), (526, 132), (558, 125), (582, 114), (602, 108), (592, 122),
+                 (598, 136), (612, 150), (606, 176), (590, 200), (568, 216), (542, 218), (508, 221)],
+        'marmara': [(90, 522), (100, 502), (132, 494), (164, 500), (184, 504), (206, 504), (236, 511), (212, 519), (178, 521), (152, 526), (118, 532)],
+        'aegean': [(-20, 448), (16, 470), (48, 484), (62, 500), (58, 520), (70, 544), (48, 562), (62, 584), (80, 600), (76, 616), (90, 630),
+                   (82, 644), (70, 654), (88, 676), (100, 700), (104, 740), (-20, 740)]
+    },
+    'rivers': [
+        ([(520, -10), (492, 30), (474, 64), (440, 96), (404, 108), (366, 138), (334, 158)], 4, 6),
+        ([(-20, 300), (30, 302), (84, 308), (128, 296), (150, 262), (174, 236), (222, 224)], 5, 7),
+        ([(146, -10), (176, 50), (214, 100), (246, 140), (252, 172)], 2, 4),
+        ([(760, -10), (726, 40), (672, 76), (624, 96), (598, 110)], 4, 6),
+        ([(818, 300), (760, 262), (700, 232), (640, 224), (590, 200)], 1.5, 4.5),
+        ([(980, 470), (938, 452), (876, 436), (812, 424), (768, 418)], 1.5, 4),
+        ([(420, 600), (398, 560), (420, 510), (406, 462), (396, 428)], 1.5, 4.5),
+        ([(92, 522), (72, 536), (58, 548)], 4, 5)
+    ],
+    'mountains': [
+        ([(630, 276), (690, 302), (744, 336), (800, 352), (858, 380), (930, 398), (972, 420)], 46, 14),
+        ([(800, 474), (850, 484), (912, 484), (960, 506)], 14, 14),
+        ([(300, 480), (370, 458), (450, 452), (530, 496), (620, 508), (710, 502)], 30, 12),
+        ([(200, 690), (290, 694), (400, 686), (500, 664), (590, 640)], 28, 16),
+        ([(20, 388), (64, 386), (92, 372)], 9, 9),
+        ([(14, 200), (32, 232), (20, 258)], 10, 14),
+        ([(418, 262), (446, 250), (474, 236)], 6, 4)
+    ],
+    'details': black_sea_details
+}
+
+
 if __name__ == '__main__':
-    MapPainting().run()
     gold = ('#ffe6a0', '#8a5a1c')
-    paint_token('van-helsing', 360, 375, 215, gold)
-    paint_token('zdenek', 360, 375, 235, gold)
-    paint_token('holmwood', 360, 375, 215, gold)
-    paint_token('vampire', 360, 375, 215, ('#ff8078', '#5a0a10'))
+    paintings = {'classic': CLASSIC, 'poland': POLAND, 'black-sea': BLACK_SEA}
+    tokens = {
+        'van-helsing': (360, 375, 215, gold),
+        'zdenek': (360, 375, 235, gold),
+        'holmwood': (360, 375, 215, gold),
+        'zagloba': (360, 350, 235, gold),
+        'assassin': (360, 360, 235, gold),
+        'vampire': (360, 375, 215, ('#ff8078', '#5a0a10'))
+    }
+    for wanted in sys.argv[1:] or [*paintings, *tokens]:
+        if wanted in paintings:
+            MapPainting(paintings[wanted]).run()
+        else:
+            paint_token(wanted, *tokens[wanted])

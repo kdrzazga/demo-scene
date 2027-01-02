@@ -46,7 +46,7 @@
 <main>
     <h1>VAMPIRE</h1>
     <p class="subtitle">How to play</p>
-    <nav><a href="#chips">Chips</a><a href="#matrices">Who beats what</a><a href="#rules">Rules</a></nav>
+    <nav><a href="#chips">Chips</a><a href="#matrices">Who beats what</a><a href="#rules">Rules</a><a href="#maps">Maps</a></nav>
     <p class="versions">There are two versions of the rules. Choose one with <strong>Rules</strong> on the start screen. Text marked <span class="tag classic">Classic</span> applies only to the Classic rules, text marked <span class="tag new">New</span> only to the New rules. Everything unmarked applies to both.</p>
 
     <h2 id="chips">Chips</h2>
@@ -204,8 +204,28 @@
         <tr><td>Dodge, escape</td><td>Work as usual</td></tr>
     </table>
 
-    <h4>Map</h4>
+    <h2 id="maps">Maps</h2>
+    <p>Choose one with <strong>Map</strong> on the start screen. Every map works with both versions of the rules.</p>
+    <h4>Classic</h4>
     <p>40 cities in 5 regions: Transylvania, Black Sea, Balkans, Danube and North, joined by 70 roads. Railway lines are drawn on the map. Each line counts as one day move.</p>
+    <h4>Poland</h4>
+    <p>16 cities in 4 regions: North, East, South and West. The map is small, so it is easier for the hunters. The vampire's lair must be at least 2 roads from every hunter, and a false trail leads 3-4 roads away.</p>
+    <p><span class="tag new">New</span> Garlic hangs only in the city where the vampire fed, not in its neighbours. The 1st victim's city hangs no garlic at all.</p>
+    <p><strong>Onufry Zagłoba</strong> replaces Lord Holmwood, with the same chips:</p>
+    <ul>
+        <li>He has twice Holmwood's HP.</li>
+        <li>At the start of the 2nd night turn there is a 20% chance that he joins a feast. He then misses the 2nd and 3rd night turn: he can't move, fight or be attacked, and the vampire can feed in his city. He is back at dawn.</li>
+        <li>No false trail can mislead him. The corrupt mayor and the thief still work.</li>
+    </ul>
+    <h4>Black Sea</h4>
+    <p>23 cities in 5 regions: Steppe, Balkans, Anatolia, North Caucasus and South Caucasus. There are no railways.</p>
+    <p><strong>Ships.</strong> By day, a hunter in a port can sail along one sea route, drawn as a dashed line, instead of walking. No ships sail at night, and the vampire can never sail.</p>
+    <p><strong>The Assassin</strong> replaces Lord Holmwood, with the same HP and chips plus 1 sneak attack:</p>
+    <ul>
+        <li>He walks up to 2 roads in a night turn. Other hunters walk 1.</li>
+        <li>The vampire can't target him in the first action of a fight. Attacks on all hunters miss him too.</li>
+        <li>His sneak attack always deals 5 damage. No zombie, dodge, escape or scare blocks it.</li>
+    </ul>
 </main>
 <script src="files/Ruleset.js"></script>
 <script src="files/CharacterCatalog.js"></script>

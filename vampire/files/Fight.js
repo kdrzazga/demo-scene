@@ -13,6 +13,7 @@ class Fight {
         this.teethHealing = 2;
         this.stakeChance = 0.02;
         this.scareMinHunters = 2;
+        this.unstoppableChips = ['sneak-attack'];
         this.scared = [];
         this.clashNumber = 1;
         this.actionNumber = 1;
@@ -64,9 +65,14 @@ class Fight {
         }
     }
 
-    targetCount(vampireChip) {
+    targetableHunters(step = this.actionNumber - 1) {
+        const isFirstHit = this.clashNumber === 1 && step === 0;
+        return this.activeHunters().filter(hunter => !(isFirstHit && hunter.traits.evadesFirstHit));
+    }
+
+    targetCount(vampireChip, step = this.actionNumber - 1) {
         const chip = this.chipCatalog.vampireChips.find(candidate => candidate.key === vampireChip);
-        return Math.min(chip.targets, this.activeHunters().length);
+        return Math.min(chip.targets, this.targetableHunters(step).length);
     }
 
     placeZombies(hunterKeys) {
@@ -102,7 +108,7 @@ class Fight {
             throw new Error('No clash is running');
         }
         const planned = this.vampirePlan[this.actionNumber - 1];
-        const vampireChoice = { chip: planned.chip, targets: this.presentTargets(planned) };
+        const vampireChoice = { chip: planned.chip, targets: this.retarget(planned) };
         const hunterChips = {};
         for (const hunter of this.activeHunters()) {
             hunterChips[hunter.key] = this.hunterPlans[hunter.key][this.actionNumber - 1];
@@ -135,10 +141,11 @@ class Fight {
         return report;
     }
 
-    presentTargets(planned) {
-        const standing = planned.targets.filter(key => this.presentKeys.has(key));
-        const others = this.activeHunters().map(hunter => hunter.key).filter(key => !standing.includes(key));
-        return [...standing, ...others].slice(0, this.targetCount(planned.chip));
+    retarget(planned, step = this.actionNumber - 1) {
+        const targetable = this.targetableHunters(step).map(hunter => hunter.key);
+        const standing = planned.targets.filter(key => targetable.includes(key));
+        const others = targetable.filter(key => !standing.includes(key));
+        return [...standing, ...others].slice(0, this.targetCount(planned.chip, step));
     }
 
     advance() {
@@ -164,7 +171,7 @@ class Fight {
         if (vampirePlan.some(choice => choice.chip === 'scare') && !this.scareWorks()) {
             throw new Error('The vampire can scare only 2 or more hunters');
         }
-        vampirePlan.forEach(choice => this.validateTargets(choice));
+        vampirePlan.forEach((choice, step) => this.validateTargets(choice, step));
     }
 
     validateChips(combatant, chips) {
@@ -174,10 +181,11 @@ class Fight {
         }
     }
 
-    validateTargets(vampireChoice) {
-        const targetsArePresent = vampireChoice.targets.every(key => this.presentKeys.has(key));
+    validateTargets(vampireChoice, step) {
+        const targetable = this.targetableHunters(step).map(hunter => hunter.key);
+        const targetsArePresent = vampireChoice.targets.every(key => targetable.includes(key));
         const targetsAreUnique = new Set(vampireChoice.targets).size === vampireChoice.targets.length;
-        if (!targetsArePresent || !targetsAreUnique || vampireChoice.targets.length !== this.targetCount(vampireChoice.chip)) {
+        if (!targetsArePresent || !targetsAreUnique || vampireChoice.targets.length !== this.targetCount(vampireChoice.chip, step)) {
             throw new Error('The vampire chose wrong targets');
         }
     }
@@ -191,7 +199,7 @@ class Fight {
             hunter: hunter,
             chip: chip,
             targeted: targeted,
-            vampireLoss: scared ? 0 : this.vampireLossFrom(chip, cell, zombie),
+            vampireLoss: scared && !this.unstoppableChips.includes(chip) ? 0 : this.vampireLossFrom(chip, cell, zombie),
             hunterLoss: targeted ? cell.hunterLoss : 0,
             zombie: scared ? null : zombie,
             fled: scared,
@@ -219,7 +227,7 @@ class Fight {
     }
 
     chipCanBeIntercepted(chip) {
-        return !['hunter-dodge', 'hunter-escape', 'pike'].includes(chip);
+        return !['hunter-dodge', 'hunter-escape', 'pike', ...this.unstoppableChips].includes(chip);
     }
 
     vampireLossFrom(chip, cell, zombie) {

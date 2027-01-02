@@ -179,7 +179,7 @@ class VampireMapScene extends MapScene {
             return this.hunt.isNight() ? `Night. Go to a ringed city, stay, or feed where you are. ${sight}` : `Day. You must sleep, but you can still plot. ${sight}`;
         }
         const hints = {
-            lair: 'Choose your lair: one of the ringed cities, at least 3 roads from every hunter.',
+            lair: `Choose your lair: one of the ringed cities, at least ${this.hunt.startDistance} roads from every hunter.`,
             retreating: 'The fight is over. Choose a city 1 or 2 roads away.',
             fighting: 'The hunters are upon you!'
         };

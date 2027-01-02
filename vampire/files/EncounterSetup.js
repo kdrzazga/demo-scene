@@ -12,6 +12,10 @@ class EncounterSetup extends VampireBattle {
         this.finishLabel = 'Back to the map';
     }
 
+    hunterTeam() {
+        return this.hunt.hunters;
+    }
+
     fightingHunters() {
         return this.hunt.encounter.hunters;
     }

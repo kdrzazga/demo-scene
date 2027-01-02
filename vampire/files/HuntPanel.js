@@ -86,6 +86,9 @@ class HuntPanel {
         if (this.hunt.inJail(hunter)) {
             return `In jail in ${city} until turn ${this.hunt.plot.releaseTurn}`;
         }
+        if (this.hunt.isFeasting(hunter)) {
+            return `At a feast in ${city} until dawn`;
+        }
         if (cityKey !== this.hunt.hunterAt(hunter)) {
             return `${this.hunt.cityName(this.hunt.hunterAt(hunter))} to ${city}`;
         }

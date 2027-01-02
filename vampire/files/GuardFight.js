@@ -8,6 +8,10 @@ class GuardFight extends Fight {
         this.chipsLeft[guard.key] = { zombie: this.actionsPerClash };
     }
 
+    targetableHunters() {
+        return this.activeHunters();
+    }
+
     targetCount() {
         return Math.min(1, this.activeHunters().length);
     }

@@ -11,6 +11,8 @@ class HelpPage {
             'van-helsing': 'A priest. The only one with crucifix and holy water. No pike or axe.',
             'zdenek': 'A strong boy. The only one with pike and axe. Cannot shoot, so no silver bullet. Only 1 dodge.',
             'holmwood': 'A gentleman. 2 silver bullets. Pike and axe are not weapons for a gentleman.',
+            'zagloba': 'Only on the Poland map, in place of Lord Holmwood. Twice his HP. No false trail can mislead him, but he may spend the 2nd and 3rd turn of a night at a feast.',
+            'assassin': 'Only on the Black Sea map, in place of Lord Holmwood. Walks up to 2 roads at night. The vampire cannot target him in the first action of a fight. The only one with the sneak attack.',
             'vampire': 'Moves in secret. Feeds on cities, plots against the hunters and raises zombies.'
         };
         this.targetNames = { 0: 'No target', 1: '1 target', 2: '2 targets', 3: 'Every hunter' };
@@ -64,7 +66,7 @@ class HelpPage {
     }
 
     describeOwners(chip) {
-        const owners = this.characterCatalog.hunters.filter(hunter => this.copiesFor(hunter, chip) > 0)
+        const owners = this.characterCatalog.allHunters.filter(hunter => this.copiesFor(hunter, chip) > 0)
             .map(hunter => `${hunter.name} ${this.copiesFor(hunter, chip)}`);
         return `Copies: ${owners.join(', ')}`;
     }
@@ -74,12 +76,12 @@ class HelpPage {
     }
 
     characterTable() {
-        const rows = this.characterCatalog.all().map((character, index) => {
+        const rows = this.characterCatalog.everyone().map((character, index) => {
             const isVampire = character === this.characterCatalog.vampire;
             const chips = isVampire ? this.classicChips.vampireChips : this.hunterChips();
             const chipCount = chips.reduce((sum, chip) => sum + this.copiesFor(character, chip), 0);
             const scareNote = isVampire ? ` (${this.tag(this.modern)} +2 scare)` : '';
-            const classicHp = this.classicCharacters.all()[index].maxHp;
+            const classicHp = this.classicCharacters.everyone()[index].maxHp;
             return `<tr><td><img class="portrait" src="resources/portraits/small/${character.key}.png" alt=""></td><th>${character.name}</th>`
                 + `<td>${classicHp}</td><td>${character.maxHp}</td><td>${chipCount}${scareNote}</td><td>${this.characterNotes[character.key]}</td></tr>`;
         });

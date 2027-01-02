@@ -10,8 +10,8 @@ class HunterMind extends VampireMind {
     planHunters() {
         const hunters = this.fight.activeHunters();
         this.plans = Object.fromEntries(hunters.map(hunter => [hunter.key, []]));
-        const options = this.listOptions();
         for (let step = 0; step < this.fight.actionsPerClash; step += 1) {
+            const options = this.listOptions(step);
             const previousChip = step === 0 ? this.fight.previousVampireChip : null;
             const escapeValue = this.valueOfEscape(options, previousChip, step);
             const rehearsal = this.rehearse(options, escapeValue, previousChip);
