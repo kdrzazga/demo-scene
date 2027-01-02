@@ -33,9 +33,9 @@ class Hunt {
         this.chipCatalog = new ChipCatalog(ruleset);
         this.arrestTurns = 4;
         this.turnsBetweenPlots = 12;
-        this.lureRange = { nearest: 4, farthest: 6 };
+        this.lureRange = cityMap.lureRange;
         this.guardMaxHp = 2;
-        this.startDistance = 3;
+        this.startDistance = cityMap.startDistance;
         this.turn = 0;
         this.phase = 'moving';
         this.result = null;
@@ -49,6 +49,7 @@ class Hunt {
         this.heading = null;
         this.garlic = {};
         this.plot = null;
+        this.feast = null;
         this.plotPointsSpent = 0;
         this.nextPlotTurn = 0;
         this.lastPlotVictim = null;
@@ -59,7 +60,7 @@ class Hunt {
         this.foughtToday = new Set();
         this.fleeingKeys = new Set();
         this.fedTonight = false;
-        this.hunterCities = { 'van-helsing': 'vienna', 'zdenek': 'bucharest', 'holmwood': 'lwow' };
+        this.hunterCities = { ...cityMap.startCities };
         this.startCities = Object.values(this.hunterCities);
         this.vampireCity = null;
         this.cityAtTurnStart = null;
@@ -136,6 +137,10 @@ class Hunt {
         return this.plot !== null && this.plot.kind === 'corrupt-mayor' && this.plot.hunterKey === hunter.key;
     }
 
+    isFeasting(hunter) {
+        return this.feast !== null && this.feast.hunterKey === hunter.key;
+    }
+
     isLured(hunter) {
         return this.plot !== null && this.plot.kind === 'false-trail' && this.plot.hunterKey === hunter.key;
     }
@@ -194,7 +199,7 @@ class Hunt {
     }
 
     activeHunters() {
-        return this.livingHunters().filter(hunter => !this.inJail(hunter));
+        return this.livingHunters().filter(hunter => !this.inJail(hunter) && !this.isFeasting(hunter));
     }
 
     huntersIn(cityKey) {
@@ -216,7 +221,7 @@ class Hunt {
         if (this.phase === 'fleeing') {
             return this.cityMap.roadNeighbours[city];
         }
-        const reachable = this.cityMap.hunterMoves(city, this.isNight());
+        const reachable = this.cityMap.hunterMoves(city, this.isNight(), hunter.traits.nightRoads);
         return this.isLured(hunter) ? this.closestTo(this.plot.city, reachable) : reachable;
     }
 
@@ -240,6 +245,8 @@ class Hunt {
         if (this.phase === 'over') {
             return;
         }
+        this.endFeast();
+        this.inviteToFeast();
         if (this.vampireIsHuman()) {
             this.phase = 'vampire';
             return;
@@ -313,6 +320,27 @@ class Hunt {
         return this.hunters.find(hunter => hunter.key === key);
     }
 
+    endFeast() {
+        if (this.feast && this.turn >= this.feast.endTurn) {
+            const guest = this.findHunter(this.feast.hunterKey);
+            this.feast = null;
+            if (guest.isAlive()) {
+                this.record(`${guest.name} is back from the feast.`);
+            }
+        }
+    }
+
+    inviteToFeast() {
+        if (this.turnOfDay() !== this.dayTurns + 1) {
+            return;
+        }
+        const guest = this.activeHunters().filter(hunter => hunter.traits.feastChance).find(hunter => this.random() < hunter.traits.feastChance);
+        if (guest) {
+            this.feast = { hunterKey: guest.key, city: this.hunterAt(guest), endTurn: this.turn + this.turnsPerDay - this.turnOfDay() };
+            this.record(`${guest.name} joined a feast in ${this.cityName(this.feast.city)}, and currently cannot take part in the hunt.`, 'danger');
+        }
+    }
+
     releasePrisoner() {
         if (this.plot && this.plot.kind === 'corrupt-mayor' && this.plot.releaseTurn === this.turn) {
             this.record(`${this.findHunter(this.plot.hunterKey).name} is released from jail in ${this.cityName(this.plot.city)}.`);
@@ -322,7 +350,8 @@ class Hunt {
 
     canPlot(kind, hunter) {
         return this.plot === null && this.turn >= this.nextPlotTurn && this.seesHunter(hunter) && this.plotPoints() >= this.plotCosts[kind]
-            && hunter.isAlive() && hunter.key !== this.lastPlotVictim
+            && hunter.isAlive() && !this.isFeasting(hunter) && hunter.key !== this.lastPlotVictim
+            && (kind !== 'false-trail' || (!hunter.traits.ignoresFalseTrails && this.lureCities(hunter).length > 0))
             && (kind !== 'corrupt-mayor' || this.hunterAt(hunter) in this.visits)
             && (kind !== 'thief' || (this.thiefIsAvailable() && this.valuablesOf(hunter).length > 0));
     }

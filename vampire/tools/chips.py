@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -188,6 +189,25 @@ def axe():
     chip.shape_fill(tilted(np.vstack([edge, inner[::-1]]), 24), '#ffffff', 0.6, 1)
     chip.metal([tilted(rounded(128, 77, 22, 36), 24)], ('#aab4be', '#3f4852'), radius=2.5)
     chip.finish('axe')
+
+
+def sneak_attack():
+    chip = hunter_chip(10)
+    hood = smooth([(70, 226), (62, 160), (80, 92), (128, 48), (176, 92), (194, 160), (186, 226)], True)
+    chip.flat([hood], '#000000', 0.6, 7)
+    chip.metal([hood], ('#4c5a70', '#0b0f17'), radius=5, clip=chip.field)
+    opening = smooth([(128, 84), (160, 108), (166, 146), (150, 182), (128, 194), (106, 182), (90, 146), (96, 108)], True)
+    chip.flat([opening], '#04060a', 1, 1.4)
+    for side in (-1, 1):
+        eye = smooth([(128 + side * 9, 134), (128 + side * 20, 124), (128 + side * 31, 125), (128 + side * 21, 136)], True)
+        chip.glow(ellipse(128 + side * 20, 130, 15, 9), '#6ff0dc', 0.5, 5)
+        chip.flat([eye], '#d8fff6', 1, 0.5)
+    blade = tilted([(118, 142), (116, 66), (128, 30), (140, 66), (138, 142)], 52)
+    blade = np.array(blade) + (4, 46)
+    chip.metal([blade], STEEL, (120, 110), (190, 170), 1.1, 3.5)
+    chip.metal([np.array(tilted(rounded(128, 147, 48, 11), 52)) + (4, 46)], GOLD, radius=2.4)
+    chip.metal([np.array(tilted(rectangle(121, 152, 135, 196), 52)) + (4, 46)], ('#7a2a2a', '#2a0b0b'), radius=3, clip=chip.field)
+    chip.finish('sneak-attack')
 
 
 def gentleman():
@@ -500,8 +520,10 @@ def zombie():
 
 
 if __name__ == '__main__':
-    for draw_chip in (crucifix, peg, silver_bullet, holy_water, knife, sword, pike, axe, hunter_escape, hunter_back,
-                      strength, claw, teeth, wolves, rats, bats, fog, scare, vampire_escape, vampire_back, zombie):
-        draw_chip()
-    dodge(hunter_chip(9), gentleman, '#bcd8ee', 'hunter-dodge')
-    dodge(vampire_chip(19), nobleman, '#ff9a9a', 'vampire-dodge')
+    chips = {draw_chip.__name__.replace('_', '-'): draw_chip for draw_chip in (
+        crucifix, peg, silver_bullet, holy_water, knife, sword, pike, axe, sneak_attack, hunter_escape, hunter_back,
+        strength, claw, teeth, wolves, rats, bats, fog, scare, vampire_escape, vampire_back, zombie)}
+    chips['hunter-dodge'] = lambda: dodge(hunter_chip(9), gentleman, '#bcd8ee', 'hunter-dodge')
+    chips['vampire-dodge'] = lambda: dodge(vampire_chip(19), nobleman, '#ff9a9a', 'vampire-dodge')
+    for wanted in sys.argv[1:] or chips:
+        chips[wanted]()

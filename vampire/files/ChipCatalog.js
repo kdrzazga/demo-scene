@@ -12,7 +12,8 @@ class ChipCatalog {
             { key: 'knife', name: 'Knife', copies: 4, description: 'Hits a dodging vampire. Deals 1 damage to a zombie.' },
             { key: 'sword', name: 'Sword', copies: 3, description: 'Good against wolves and rats. Kills up to two zombies.' },
             { key: 'pike', name: 'Pike', copies: 2, description: 'Zdenek only. Reaches past a zombie and hits the vampire.' },
-            { key: 'axe', name: 'Axe', copies: 2, description: 'Zdenek only. Heavy but risky. Kills a zombie and still wounds the vampire for 1.' }
+            { key: 'axe', name: 'Axe', copies: 2, description: 'Zdenek only. Heavy but risky. Kills a zombie and still wounds the vampire for 1.' },
+            { key: 'sneak-attack', name: 'Sneak attack', copies: 0, description: 'The Assassin only. Cannot be blocked: no zombie, dodge, scare or escape saves the vampire from it.' }
         ];
         this.vampireChips = [
             { key: 'strength', name: 'Strength', copies: 1, targets: 1, description: 'One target. His hardest blow.' },

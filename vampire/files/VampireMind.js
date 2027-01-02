@@ -30,7 +30,7 @@ class VampireMind {
     }
 
     chooseAction(plannedChips, previousChip) {
-        const options = this.listOptions().filter(option => this.copiesAfter(plannedChips, option.chip) > 0);
+        const options = this.listOptions(plannedChips.length).filter(option => this.copiesAfter(plannedChips, option.chip) > 0);
         const escapeValue = this.valueOfEscape(options, previousChip, plannedChips.length);
         return this.pick(options, this.rehearse(options, escapeValue, previousChip).weights);
     }
@@ -51,11 +51,11 @@ class VampireMind {
         return this.fight.copiesLeft(this.fight.vampire, chip) - plannedChips.filter(planned => planned === chip).length;
     }
 
-    listOptions() {
-        const hunterKeys = this.fight.activeHunters().map(hunter => hunter.key);
+    listOptions(step) {
+        const hunterKeys = this.fight.targetableHunters(step).map(hunter => hunter.key);
         const options = [];
         for (const chip of this.fight.availableChips(this.fight.vampire)) {
-            for (const targets of this.combinations(hunterKeys, this.fight.targetCount(chip))) {
+            for (const targets of this.combinations(hunterKeys, this.fight.targetCount(chip, step))) {
                 options.push({ chip, targets });
             }
         }
@@ -100,7 +100,8 @@ class VampireMind {
     payoff(hunter, hunterChip, option, escapeValue, previousChip) {
         const fight = this.fight;
         if (option.chip === 'scare' && option.targets.includes(hunter.key)) {
-            return this.repelValuePerAction * Math.max(0, fight.actionsLeft() - 1) - this.scareThrift;
+            const lastBlow = fight.unstoppableChips.includes(hunterChip) ? fight.matrix.lookup(fight.isNight, hunterChip, option.chip).vampireLoss : 0;
+            return this.repelValuePerAction * Math.max(0, fight.actionsLeft() - 1) - this.scareThrift - lastBlow / fight.vampire.maxHp;
         }
         const cell = fight.matrix.lookup(fight.isNight, hunterChip, option.chip);
         const zombie = fight.chipCanBeIntercepted(hunterChip) ? fight.zombieBlocking(hunter) : null;

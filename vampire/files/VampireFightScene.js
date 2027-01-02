@@ -54,12 +54,20 @@ class VampireFightScene extends FightScene {
         this.refreshChoice();
     }
 
+    targetableKeys() {
+        return this.fight.targetableHunters(this.vampirePanel.plan.length).map(hunter => hunter.key);
+    }
+
+    targetCount(key) {
+        return this.fight.targetCount(key, this.vampirePanel.plan.length);
+    }
+
     chooseChip(key) {
         if (this.step !== 'choosing' || this.vampirePanel.planIsComplete() || this.vampirePanel.copiesToPlan(key) === 0) {
             return;
         }
-        const targetCount = this.fight.targetCount(key);
-        const everyone = this.activeKeys();
+        const targetCount = this.targetCount(key);
+        const everyone = this.targetableKeys();
         if (targetCount === 0 || targetCount === everyone.length) {
             this.addChoice(key, everyone.slice(0, targetCount));
         } else {
@@ -68,11 +76,11 @@ class VampireFightScene extends FightScene {
     }
 
     chooseTarget(hunter) {
-        if (this.step !== 'choosing' || !this.aimedChip || !this.activeKeys().includes(hunter.key)) {
+        if (this.step !== 'choosing' || !this.aimedChip || !this.targetableKeys().includes(hunter.key)) {
             return;
         }
         this.aimedKeys = this.aimedKeys.includes(hunter.key) ? this.aimedKeys.filter(key => key !== hunter.key) : [...this.aimedKeys, hunter.key];
-        if (this.aimedKeys.length === this.fight.targetCount(this.aimedChip)) {
+        if (this.aimedKeys.length === this.targetCount(this.aimedChip)) {
             this.addChoice(this.aimedChip, this.aimedKeys);
         } else {
             this.refreshChoice();
@@ -88,7 +96,8 @@ class VampireFightScene extends FightScene {
         if (this.step !== 'choosing') {
             return;
         }
-        this.vampirePanel.changePlan(this.vampirePanel.plan.filter((choice, index) => index !== slotIndex));
+        const remaining = this.vampirePanel.plan.filter((choice, index) => index !== slotIndex);
+        this.vampirePanel.changePlan(remaining.map((choice, step) => ({ chip: choice.chip, targets: this.fight.retarget(choice, step) })));
         this.aimChip(null);
     }
 
@@ -96,7 +105,7 @@ class VampireFightScene extends FightScene {
         this.hunterPanels.forEach(panel => {
             const isAimed = this.aimedKeys.includes(panel.hunter.key);
             panel.setTargeted(isAimed);
-            panel.setAimable(this.aimedChip !== null && panel.isPresent() && !isAimed);
+            panel.setAimable(this.aimedChip !== null && this.targetableKeys().includes(panel.hunter.key) && !isAimed);
         });
         this.vampirePanel.changePlan(this.vampirePanel.plan);
         this.vampirePanel.showAimed(this.aimedChip);
@@ -106,12 +115,16 @@ class VampireFightScene extends FightScene {
 
     describeChoice() {
         if (this.aimedChip) {
-            const missing = this.fight.targetCount(this.aimedChip) - this.aimedKeys.length;
+            const missing = this.targetCount(this.aimedChip) - this.aimedKeys.length;
             const name = this.narrator.chipCatalog.find(this.aimedChip).name;
             const verb = this.aimedChip === 'scare' ? 'drive out of the fight' : 'attack';
             return `${name}: click the portrait of ${missing} ${missing === 1 ? 'hunter' : 'hunters'} to ${verb}.`;
         }
         const lines = ['Choose three of your chips, in the order you want to play them.', 'Click a chip in a slot to take it back.'];
+        const evaders = this.fight.activeHunters().filter(hunter => !this.fight.targetableHunters(0).includes(hunter));
+        if (evaders.length > 0) {
+            lines.push(`${evaders.map(hunter => hunter.name).join(' and ')} cannot be a target of your first chip.`);
+        }
         if (this.fight.zombies.length > 0) {
             lines.push('Each zombie stops the chips of the hunter it stands next to. Click a zombie to take it away, then click where it should stand.');
         }

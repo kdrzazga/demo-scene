@@ -15,6 +15,8 @@ Rules marked **[new]** were added while writing this rulebook, to close a gap. T
 - Rumours come once a day, at dawn, and name only the region he is in.
 - No garlic.
 
+**Three maps.** Choose one with Map on the start screen: **Classic** (sections 2-11), **Poland** or **Black Sea**. The two new maps replace Lord Holmwood with another hunter. Section 12 lists everything that differs there.
+
 ## 1. Goal
 
 **The vampire wins** as soon as he has turned 6 cities or all three hunters are dead, or if he is still alive after 10 days.
@@ -216,6 +218,7 @@ Each cell shows **vampire's HP loss / hunter's HP loss**. Whenever they hurt him
 | **Sword** | 2/3 | 2/2 | 2/3 | 3/1 | 3/1 | 0/2 | 1/1 | 0/0 | 0/0, gets away |
 | **Pike** | 3/2 | 2/2 | 2/3 | 3/1 | 0/2 | 0/2 | 0/1 | 0/0 | 0/0, gets away |
 | **Axe** | 4/4 | 3/4 | 3/4 | 3/2 | 2/1 | 0/2 | 0/1 | 0/0 | 0/0, gets away |
+| **Sneak attack** | 5/2 | 5/1 | 5/2 | 5/1 | 5/1 | 5/1 | 5/1 | 5/0 | 5/0, gets away |
 
 ### Day
 
@@ -231,6 +234,7 @@ Each cell shows **vampire's HP loss / hunter's HP loss**. Whenever they hurt him
 | **Sword** | 3/2 | 3/1 | 3/2 | 3/1 | 3/1 | 1/1 | 0/0 | 1/0, gets away |
 | **Pike** | 3/1 | 3/1 | 2/2 | 4/1 | 0/2 | 0/1 | 0/0 | 1/0, gets away |
 | **Axe** | 4/3 | 4/2 | 4/3 | 3/1 | 2/1 | 1/1 | 0/0 | 1/0, gets away |
+| **Sneak attack** | 5/2 | 5/1 | 5/2 | 5/1 | 5/1 | 5/1 | 5/0 | 5/0, gets away |
 
 ## 9. Plots
 
@@ -268,7 +272,7 @@ Each zombie either travels with the vampire or guards a city. He can leave a zom
 | Crucifix | Holds it back: no damage either way |
 | Dodge, escape | Work as usual, and can't be blocked by a zombie **[new]** |
 
-## 11. Map
+## 11. Map: Classic
 
 40 cities in 5 regions, joined by 70 roads. Every city has 3-5 roads.
 
@@ -377,3 +381,58 @@ The simulated hunters track the vampire perfectly, so real players should win le
 **If the vampire wins too often:** allow 2 servants instead of 3, or let hunters sense him from 1 road away. The last one is strong.
 
 **Watch in playtests:** hunters who travel alone usually die, so staying together may be the only good plan. Also, three copies of teeth heal him a lot against a lone hunter, and Van Helsing and Lord Holmwood do best alone by playing all three dodges.
+
+## 12. The other maps
+
+Both maps work with the New and the Classic rules. Everything not mentioned here stays the same.
+
+### Poland
+
+16 cities, 4 on each side of the world, joined by 29 roads and 4 railways. The map is small, so it is easier for the hunters.
+
+| Region | Cities |
+|---|---|
+| **North** | Szczecin, Gdańsk, Olsztyn, Bydgoszcz |
+| **East** | Białystok, Warsaw, Lublin, Kielce |
+| **South** | Opole, Katowice, Kraków, Rzeszów |
+| **West** | Gorzów, Poznań, Łódź, Wrocław |
+
+- Van Helsing starts in Kraków, Zdenek in Lublin and Zagłoba in Warsaw.
+- The vampire's lair must be at least **2 roads** from every hunter.
+- A false trail leads 3-4 roads away.
+
+**Onufry Zagłoba** replaces Lord Holmwood and has the same chips.
+
+- He has twice Holmwood's HP: **40**, or 24 with the Classic rules.
+- At the start of the 2nd night turn there is a **20% chance** that he joins a feast in the city he is in. He then misses the 2nd and 3rd night turn: he can't move, fight or be attacked, and doesn't stop the vampire from feeding there. He is back at dawn.
+- No false trail can mislead him. The corrupt mayor and the thief still work, but not while he feasts.
+
+### Black Sea
+
+23 cities in 5 regions, joined by 38 roads and 11 sea routes. There are no railways.
+
+| Region | Cities |
+|---|---|
+| **Steppe** | Chișinău, Odessa, Zaporozhye, Donetsk, Sevastopol |
+| **Balkans** | Bucharest, Constanța, Varna, Burgas, Constantinople |
+| **Anatolia** | Izmit, Bursa, Izmir, Ankara, Konya |
+| **North Caucasus** | Krasnodar, Sochi, Stavropol, Vladikavkaz |
+| **South Caucasus** | Kutaisi, Batumi, Tbilisi, Yerevan |
+
+- Van Helsing starts in Bucharest, Zdenek in Odessa and the Assassin in Constantinople.
+- **Ships.** In a day turn, a hunter in a port can sail along 1 sea route instead of walking. No ships sail at night. The vampire can never sail.
+
+| Port | Sea routes to |
+|---|---|
+| Odessa | Constantinople, Sevastopol, Constanța |
+| Varna | Sevastopol, Constantinople |
+| Burgas | Sevastopol |
+| Constantinople | Sevastopol, Batumi |
+| Sevastopol | Sochi, Batumi |
+| Sochi | Batumi |
+
+**The Assassin** replaces Lord Holmwood. He has the same HP and chips, plus 1 sneak attack.
+
+- He walks up to **2 roads** in a night turn.
+- The vampire can't target him in the **first action of a fight**. Attacks on all hunters miss him too, and if he fights alone, that attack hits nobody. Zombie guards can target him as usual.
+- **Sneak attack** can't be blocked: it always deals 5 damage, even if a zombie blocks him, or if the vampire dodges, escapes or scares him away. It kills a zombie guard.
